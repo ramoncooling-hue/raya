@@ -88,7 +88,7 @@ Requires **Node.js >= 22.5.0** (uses built-in `node:sqlite`, zero native compila
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/<your-username>/raya.git
+git clone https://github.com/ramoncooling-hue/raya.git
 cd raya
 
 # 2. Configure local environment (optional; defaults to ~/Documents/raya-workspaces)

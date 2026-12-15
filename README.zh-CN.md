@@ -91,7 +91,7 @@ flowchart TB
 环境要求：**Node.js >= 22.5.0**（使用 Node 原生 `node:sqlite`，零 C++ 原生编译依赖）：
 
 ```bash
-git clone https://github.com/<your-username>/raya.git
+git clone https://github.com/ramoncooling-hue/raya.git
 cd raya
 
 cp .env.example .env
