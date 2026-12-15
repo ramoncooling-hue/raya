@@ -1,0 +1,111 @@
+[
+  {
+    "id": "Antigravity",
+    "aliases": [
+      "agy",
+      "antigravity"
+    ],
+    "name": "Antigravity",
+    "role": "Architect & Planner · Spec breakdown & design review",
+    "roleTag": "planner",
+    "quotaTier": "scarce",
+    "kind": "agy",
+    "find": [
+      "agy"
+    ],
+    "envKey": "AGY_BIN",
+    "acceptsProactiveInput": true,
+    "nativeSteer": false,
+    "interactivePermission": false
+  },
+  {
+    "id": "Gemini",
+    "aliases": [
+      "gemini",
+      "flash"
+    ],
+    "name": "Gemini",
+    "role": "Frontend & Core Builder · UI/UX & rapid iteration",
+    "roleTag": "builder",
+    "quotaTier": "abundant",
+    "kind": "gemini",
+    "find": [
+      "gemini"
+    ],
+    "args": [
+      "--acp"
+    ],
+    "envKey": "GEMINI_BIN",
+    "acceptsProactiveInput": true,
+    "nativeSteer": false,
+    "interactivePermission": true
+  },
+  {
+    "id": "WorkBuddy",
+    "aliases": [
+      "workbuddy",
+      "codebuddy",
+      "wb"
+    ],
+    "name": "WorkBuddy",
+    "role": "Full-Stack Builder · ACP / Native Steer",
+    "roleTag": "builder",
+    "quotaTier": "abundant",
+    "kind": "wb-acp",
+    "find": [
+      "codebuddy"
+    ],
+    "args": [
+      "--acp"
+    ],
+    "envKey": "CODEBUDDY_BIN",
+    "acceptsProactiveInput": true,
+    "nativeSteer": true,
+    "interactivePermission": true
+  },
+  {
+    "id": "Codex",
+    "aliases": [
+      "codex",
+      "gpt"
+    ],
+    "name": "Codex",
+    "role": "Testing & Code Review · Headless CLI",
+    "roleTag": "tester",
+    "quotaTier": "abundant",
+    "kind": "codex",
+    "find": [
+      "codex"
+    ],
+    "envKey": "CODEX_BIN",
+    "login": [
+      "login"
+    ],
+    "acceptsProactiveInput": true,
+    "nativeSteer": false,
+    "interactivePermission": false
+  },
+  {
+    "id": "DSH",
+    "aliases": [
+      "dsh",
+      "steward"
+    ],
+    "name": "Steward CLI (ACP)",
+    "role": "Background Steward & QA · Streaming ACP",
+    "roleTag": "steward",
+    "quotaTier": "abundant",
+    "kind": "acp",
+    "find": [
+      "dsh"
+    ],
+    "args": [
+      "--profile",
+      "acp"
+    ],
+    "envKey": "DSH_BIN",
+    "acceptsProactiveInput": true,
+    "nativeSteer": false,
+    "interactivePermission": true
+  }
+]

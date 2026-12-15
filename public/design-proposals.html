@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="zh-CN" data-proposal="a">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Raya — 三套视觉与排版设计方案对比</title>
+<style>
+/* ==========================================================================
+   Raya Design Proposals — 3 Distinct Craft Directions
+   A: Apple Quiet Atomic Bento (56px icon rail + airy atomic cards + right todo)
+   B: Swiss Editorial Paper (224px integrated folder tree + hairline calm + bottom-right todo)
+   C: Midnight Navy Glass Flagship (Logo v8 native dark + luminous gold accent + 3-col balance)
+   ========================================================================== */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --navy: #0e1a33;
+  --gold: #e0a12b;
+  --ok: #1d8355;
+  --danger: #c63d3d;
+}
+
+/* Proposal A: Apple Quiet Atomic Bento */
+:root[data-proposal="a"] {
+  --bg-app: #f3f2ee;
+  --bg-side: #eceae4;
+  --bg-card: #ffffff;
+  --bg-card-2: #f9f8f5;
+  --bg-hover: #f0eee8;
+  --line: #e5e2da;
+  --line-2: #d6d2c8;
+  --ink: #121722;
+  --ink-2: #525b6b;
+  --ink-3: #8891a0;
+  --ink-inv: #faf9f6;
+  --accent: #0f1b33;
+  --accent-soft: #ecf0f8;
+  --gold-bg: #fdf5e3;
+  --gold-ink: #8c5c06;
+  --ok-bg: #e9f6ef;
+  --ok-ink: #177249;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+  --shadow-float: 0 12px 34px rgba(15, 27, 51, 0.08);
+  --radius-card: 18px;
+  --glow: radial-gradient(circle at 50% 45%, rgba(224, 161, 43, 0.16) 0%, rgba(15, 27, 51, 0.03) 55%, rgba(243, 242, 238, 0) 75%);
+}
+
+/* Proposal B: Swiss Editorial Paper (Things 3 / Notion / Linear Light) */
+:root[data-proposal="b"] {
+  --bg-app: #ffffff;
+  --bg-side: #f7f6f3;
+  --bg-card: #ffffff;
+  --bg-card-2: #faf9f7;
+  --bg-hover: #f3f2ee;
+  --line: #ebe9e4;
+  --line-2: #dcd9d0;
+  --ink: #16181d;
+  --ink-2: #575d69;
+  --ink-3: #9097a5;
+  --ink-inv: #ffffff;
+  --accent: #16181d;
+  --accent-soft: #f2f2f0;
+  --gold-bg: #fcf6e8;
+  --gold-ink: #8f600b;
+  --ok-bg: #edf8f2;
+  --ok-ink: #1b7c50;
+  --shadow-card: none;
+  --shadow-float: 0 2px 10px rgba(0, 0, 0, 0.04), 0 10px 28px rgba(0, 0, 0, 0.04);
+  --radius-card: 12px;
+  --glow: radial-gradient(circle at 50% 45%, rgba(224, 161, 43, 0.11) 0%, rgba(255, 255, 255, 0) 70%);
+}
+
+/* Proposal C: Midnight Navy Glass Flagship (Logo v8 Native Dark) */
+:root[data-proposal="c"] {
+  --bg-app: #0a101d;
+  --bg-side: #080d17;
+  --bg-card: #111a2c;
+  --bg-card-2: #152137;
+  --bg-hover: #1a2742;
+  --line: #1e2c47;
+  --line-2: #2d4066;
+  --ink: #f4f2ec;
+  --ink-2: #a5b1c7;
+  --ink-3: #687691;
+  --ink-inv: #0b1322;
+  --accent: #f4f2ec;
+  --accent-soft: #1a2844;
+  --gold-bg: #262014;
+  --gold-ink: #f6c453;
+  --ok-bg: #102921;
+  --ok-ink: #3dd598;
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --shadow-float: 0 16px 44px rgba(0, 0, 0, 0.45);
+  --radius-card: 16px;
+  --glow: radial-gradient(circle at 50% 45%, rgba(246, 196, 83, 0.22) 0%, rgba(61, 114, 214, 0.10) 50%, rgba(10, 16, 29, 0) 76%);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--bg-app);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg.ic { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.65; fill: none; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 99px; }
+
+/* ==========================================================================
+   Top Floating Proposal Switcher Bar (For Owner's Direct A/B/C Comparison)
+   ========================================================================== */
+.switcher-bar {
+  height: 44px;
+  background: var(--bg-side);
+  border-bottom: 1px solid var(--line);
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  user-select: none;
+}
+.sw-label { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.sw-pills {
+  display: inline-flex;
+  background: var(--bg-card-2);
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 99px;
+  gap: 2px;
+}
+.sw-pill {
+  border: none;
+  background: transparent;
+  padding: 4px 13px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: all 0.15s ease;
+}
+.sw-pill.active {
+  background: var(--accent);
+  color: var(--ink-inv);
+  font-weight: 600;
+}
+.sw-desc { font-size: 12px; color: var(--ink-2); }
+
+/* ==========================================================================
+   Main App Frame (Adapts Navigation Width per Proposal A vs B/C!)
+   ========================================================================== */
+.frame {
+  display: grid;
+  height: calc(100vh - 44px);
+  width: 100vw;
+  overflow: hidden;
+  transition: grid-template-columns 0.2s ease;
+}
+:root[data-proposal="a"] .frame { grid-template-columns: 58px 1fr; }
+:root[data-proposal="b"] .frame { grid-template-columns: 224px 1fr; }
+:root[data-proposal="c"] .frame { grid-template-columns: 220px 1fr; }
+
+/* Sidebar */
+.sidebar {
+  background: var(--bg-side);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 10px;
+  gap: 6px;
+  overflow: hidden;
+}
+:root[data-proposal="a"] .sidebar { align-items: center; padding: 14px 0; }
+
+.logo-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 4px 6px 12px;
+}
+.logo-btn svg { width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; }
+.logo-word { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+:root[data-proposal="a"] .logo-word,
+:root[data-proposal="a"] .nav-txt,
+:root[data-proposal="a"] .side-folders-wrap { display: none; }
+
+.nav-list { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+:root[data-proposal="a"] .nav-list { align-items: center; }
+
+.nav-btn {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: all 0.12s ease;
+}
+:root[data-proposal="a"] .nav-btn { width: 38px; height: 38px; padding: 0; justify-content: center; }
+.nav-btn:hover { background: var(--bg-hover); color: var(--ink); }
+.nav-btn.active { background: var(--bg-card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+
+.side-folders-wrap {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+}
+.side-cap { padding: 0 10px 6px; font-size: 11px; font-weight: 600; color: var(--ink-3); letter-spacing: 0.04em; }
+.side-folder {
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  text-align: left;
+  transition: all 0.12s ease;
+}
+.side-folder:hover { background: var(--bg-hover); color: var(--ink); }
+.side-folder.active { background: var(--bg-card); color: var(--ink); font-weight: 600; }
+.side-folder .fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); flex-shrink: 0; }
+.dot.gold { background: var(--gold); }
+.dot.ok { background: var(--ok); }
+
+.side-spacer { flex: 1; }
+.sync-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+:root[data-proposal="a"] .sync-btn { width: 36px; height: 36px; padding: 0; justify-content: center; }
+.sync-btn:hover { background: var(--bg-hover); color: var(--ink); }
+
+/* ==========================================================================
+   Main Stage & Shared Atomic Primitives
+   ========================================================================== */
+.main { height: 100%; overflow-y: auto; overflow-x: hidden; }
+.page { display: none; height: 100%; }
+.page.active { display: block; }
+
+.wrap {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 26px 32px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* Top Raya Companion Header + Sculpted Composer */
+.hero-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+.portrait-box {
+  position: relative;
+  width: 84px;
+  height: 108px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.portrait-box::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  background: var(--glow);
+  border-radius: 50%;
+}
+.portrait-box img {
+  position: relative;
+  width: 84px;
+  height: 108px;
+  object-fit: contain;
+  object-position: bottom center;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 82%, rgba(0,0,0,0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 82%, rgba(0,0,0,0) 100%);
+}
+.hero-meta { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hero-h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.2; }
+.hero-sub { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
+
+.composer {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 11px 14px;
+  box-shadow: var(--shadow-float);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.composer input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--ink);
+}
+.composer input::placeholder { color: var(--ink-3); }
+.send-round {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: var(--ink-inv);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Atomic Card */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+:root[data-proposal="b"] .card {
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 18px 0;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-more {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.card-more:hover { color: var(--ink); }
+
+/* ==========================================================================
+   LAYOUT VARIATIONS ACROSS PROPOSAL A / B / C
+   (All place Calendar + Progress in Center, Todo/Approvals on Right/Bottom-Right!)
+   ========================================================================== */
+.grid-body {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+/* Proposal A: Center (64%: Top Horizontal Calendar + Bottom 2-col Progress) | Right (36%: Dedicated Todo & Approvals) */
+:root[data-proposal="a"] .grid-body {
+  grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr);
+}
+:root[data-proposal="a"] .center-stack { display: flex; flex-direction: column; gap: 18px; }
+:root[data-proposal="a"] .cal-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+:root[data-proposal="a"] .prog-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+/* Proposal B: Swiss Editorial (60% Vertical Clean Calendar + Progress | 40% Right/Bottom-Right Todo Rail) */
+:root[data-proposal="b"] .grid-body {
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+  gap: 36px;
+}
+:root[data-proposal="b"] .center-stack { display: flex; flex-direction: column; gap: 22px; }
+:root[data-proposal="b"] .cal-cards { display: flex; flex-direction: column; gap: 2px; }
+:root[data-proposal="b"] .prog-cards { display: flex; flex-direction: column; gap: 2px; }
+
+/* Proposal C: 3-Column Balanced Flagship (Cal | Progress | Right Todo) */
+:root[data-proposal="c"] .grid-body {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(310px, 1fr);
+  gap: 16px;
+}
+:root[data-proposal="c"] .center-stack { display: contents; }
+:root[data-proposal="c"] .cal-cards { display: flex; flex-direction: column; gap: 10px; }
+:root[data-proposal="c"] .prog-cards { display: flex; flex-direction: column; gap: 10px; }
+
+/* Atomic Calendar Item */
+.cal-item {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-card-2);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: all 0.14s ease;
+}
+:root[data-proposal="b"] .cal-item {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 12px 4px;
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  align-items: center;
+  gap: 14px;
+}
+.cal-item:hover { background: var(--bg-hover); border-color: var(--line-2); }
+.cal-item.is-next { background: var(--gold-bg); border-color: var(--gold); }
+:root[data-proposal="b"] .cal-item.is-next { background: var(--gold-bg); border-radius: 8px; padding: 12px 10px; border: none; }
+.cal-t { font-size: 12px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cal-item.is-next .cal-t { color: var(--gold-ink); }
+.cal-n { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.cal-l { font-size: 12px; color: var(--ink-2); }
+
+/* Atomic Progress Item (ONLY Unread Done or Blocked) */
+.prog-item {
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-card-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:root[data-proposal="b"] .prog-item {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 13px 4px;
+}
+.prog-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.prog-name { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.prog-desc { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.prog-foot { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+
+.tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--ink-2);
+}
+.tag.gold { background: var(--gold-bg); color: var(--gold-ink); }
+.tag.ok { background: var(--ok-bg); color: var(--ok-ink); }
+
+/* Right Column: Todo & Approvals Checklist */
+.right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.todo-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-card-2);
+  transition: all 0.14s ease;
+}
+:root[data-proposal="b"] .todo-item {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 12px 2px;
+}
+.todo-item.is-gate { background: var(--gold-bg); border-color: var(--gold); }
+:root[data-proposal="b"] .todo-item.is-gate { border-radius: 10px; padding: 12px; border: 1px solid var(--gold); }
+
+.check-circle {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.6px solid var(--line-2);
+  background: transparent;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  transition: all 0.14s ease;
+}
+.check-circle:hover { border-color: var(--accent); }
+.todo-title { font-size: 13.5px; font-weight: 500; color: var(--ink); line-height: 1.4; }
+.todo-sub { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+.todo-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; gap: 6px; }
+.due { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.due.urgent { color: var(--gold-ink); font-weight: 600; }
+
+.btn-s {
+  height: 25px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.btn-s.pri { background: var(--accent); border-color: var(--accent); color: var(--ink-inv); }
+.btn-s.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn-s.ghost:hover { background: var(--bg-hover); color: var(--ink); }
+
+/* ==========================================================================
+   ZERO-DUPLICATION PROJECT FOLDER VIEW
+   Proposal A: [Folder Picker | Agent History | Chat]
+   Proposal B/C: Left Sidebar ALREADY IS Folder Picker -> ONLY [Agent History | Chat]!
+   ========================================================================== */
+.proj-layout {
+  display: grid;
+  height: 100%;
+  overflow: hidden;
+}
+:root[data-proposal="a"] .proj-layout { grid-template-columns: 220px 260px 1fr; }
+:root[data-proposal="b"] .proj-layout,
+:root[data-proposal="c"] .proj-layout { grid-template-columns: 270px 1fr; }
+:root[data-proposal="b"] .proj-col-folders,
+:root[data-proposal="c"] .proj-col-folders { display: none; }
+
+.p-col {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-app);
+}
+.p-col:last-child { border-right: none; background: var(--bg-card); }
+.p-head {
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+.p-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.p-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.p-item:hover { background: var(--bg-hover); }
+.p-item.active { background: var(--bg-card); border-color: var(--line); }
+
+/* Modal */
+.mask {
+  position: fixed; inset: 0;
+  background: rgba(10, 16, 29, 0.36);
+  backdrop-filter: blur(4px);
+  display: none; place-items: center; z-index: 90; padding: 20px;
+}
+.mask.open { display: grid; }
+.modal {
+  width: 100%; max-width: 440px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-float);
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+.toast {
+  position: fixed; bottom: 20px; left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: var(--accent); color: var(--ink-inv);
+  padding: 8px 16px; border-radius: 99px; font-size: 12.5px;
+  opacity: 0; pointer-events: none; transition: all 0.18s ease; z-index: 120;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 1080px) {
+  :root[data-proposal="a"] .grid-body,
+  :root[data-proposal="b"] .grid-body,
+  :root[data-proposal="c"] .grid-body { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<!-- Top Proposal Switcher -->
+<div class="switcher-bar">
+  <span class="sw-label">Raya 视觉与排版方案对比</span>
+  <div class="sw-pills">
+    <button class="sw-pill active" data-set-proposal="a">方案 A · Apple 静谧原子卡片</button>
+    <button class="sw-pill" data-set-proposal="b">方案 B · 瑞士极简纸感</button>
+    <button class="sw-pill" data-set-proposal="c">方案 C · 午夜蓝琉璃旗舰</button>
+  </div>
+  <span class="sw-desc" id="proposalDesc">极窄图标栏 (a) · 中间日历与进度上下原子卡片 · 右侧独立待办清单</span>
+</div>
+
+<div class="frame">
+  <!-- Adaptive Sidebar: 58px Icon-Only in Proposal A | 224px Integrated Folder Tree in Proposal B & C -->
+  <aside class="sidebar">
+    <button class="logo-btn" id="btnHomeLogo" title="Raya">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="bgN" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#132242"/><stop offset="100%" stop-color="#091225"/></linearGradient>
+          <radialGradient id="gG" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFE48F" stop-opacity="0.95"/><stop offset="55%" stop-color="#F6BC3D" stop-opacity="0.55"/><stop offset="100%" stop-color="#F6BC3D" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="120" height="120" rx="28" fill="url(#bgN)"/>
+        <circle cx="38" cy="34" r="17" fill="url(#gG)"/>
+        <rect x="30.5" y="26.5" width="15" height="15" rx="4.5" fill="#F8C64E"/>
+        <path d="M38 51 C37.2 66, 37.2 79, 38.4 91" stroke="#F7F5EE" stroke-width="11.5" stroke-linecap="round" fill="none"/>
+        <path d="M51 35 C65 28, 86 32, 86 48.5 C86 63.5, 68 68, 53 66.5 C64 71, 76 80, 87 91" stroke="#F7F5EE" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+      <span class="logo-word">Raya</span>
+    </button>
+
+    <nav class="nav-list">
+      <button class="nav-btn active" data-page="home" title="今日">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+        <span class="nav-txt">今日</span>
+      </button>
+      <button class="nav-btn" data-page="projects" title="项目文件夹">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span class="nav-txt">项目</span>
+      </button>
+    </nav>
+
+    <!-- Only shown in Proposal B & C: Integrated Folder Tree (ZERO duplicate column inside Projects!) -->
+    <div class="side-folders-wrap">
+      <div class="side-cap">项目文件夹（直达对话）</div>
+      <div id="sideFolderList"></div>
+    </div>
+
+    <div class="side-spacer"></div>
+
+    <button class="sync-btn" id="btnSync" title="同步刷新外部任务桥与本地工作区">
+      <svg class="ic" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      <span class="nav-txt">同步刷新</span>
+    </button>
+  </aside>
+
+  <!-- Main Stage -->
+  <main class="main">
+    <!-- PAGE 1: TODAY -->
+    <section class="page active" id="page-home">
+      <div class="wrap">
+        <!-- Raya Companion + Composer -->
+        <header class="hero-row">
+          <div class="portrait-box">
+            <img id="heroPortrait" alt="Raya" />
+          </div>
+          <div class="hero-meta">
+            <div>
+              <h1 class="hero-h1">下午好，Owner</h1>
+              <p class="hero-sub">今日 4 场日程 · 1 项待审批 · 3 项你负责的邮件任务 · 2 个项目待阅/卡点</p>
+            </div>
+            <div class="composer">
+              <input id="chatInput" placeholder="告诉 Raya 你想安排什么、拆解任务，或问某个项目的进展..." />
+              <button class="send-round" id="btnChatSend" title="发送">
+                <svg class="ic" style="width:14px;height:14px;" viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Adaptive Body: Center = Calendar + Filtered Progress | Right = Todo & Approvals -->
+        <div class="grid-body">
+          <div class="center-stack">
+            <!-- Center Block 1: Clean Today Calendar (Click for Details) -->
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">今日日历 · 12月10日 周四</h2>
+                <button class="card-more" onclick="showToast('完整 5 日周视图将与定稿方案一并集成')">周视图 →</button>
+              </div>
+              <div class="cal-cards" id="calCards"></div>
+            </section>
+
+            <!-- Center Block 2: Filtered Project Progress (ONLY Unread Done & Blocked) -->
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">项目进展 · 仅待阅与卡点</h2>
+                <button class="card-more" data-go-projects="true">全部文件夹 →</button>
+              </div>
+              <div class="prog-cards" id="progCards"></div>
+            </section>
+          </div>
+
+          <!-- Right Column: Dedicated Todo & Pending Approvals Checklist -->
+          <aside class="right-col">
+            <section class="card">
+              <div class="card-head">
+                <h2 class="card-title">待办与审批</h2>
+                <span class="tag gold" id="todoBadge">4 项</span>
+              </div>
+              <div id="todoList" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: PROJECTS (Zero-Duplication Folder -> Agent Conversation History) -->
+    <section class="page" id="page-projects">
+      <div class="proj-layout">
+        <!-- Shown ONLY in Proposal A (where left sidebar is 58px icon-only) -->
+        <div class="p-col proj-col-folders">
+          <div class="p-head"><span>项目文件夹</span></div>
+          <div class="p-list" id="projFoldersCol"></div>
+        </div>
+
+        <!-- Always Shown: Directly Lists Historical Conversations with Agents in Selected Folder -->
+        <div class="p-col">
+          <div class="p-head"><span id="projActiveFolderName">02-raya-control-tower</span><button class="btn-s pri">新派单</button></div>
+          <div class="p-list" id="projAgentHistory"></div>
+        </div>
+
+        <!-- Active Conversation Stage -->
+        <div class="p-col">
+          <div class="p-head"><span id="projActiveConvTitle">切换 Raya.app 默认入口至 8790</span><span class="tag">Agent 历史对话</span></div>
+          <div style="padding:20px 24px;display:flex;flex-direction:column;gap:12px;" id="projConvBody"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Clean Detail Modal for Calendar -->
+<div class="mask" id="evMask">
+  <div class="modal" id="evModal"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const PORTRAIT = '../../dsh-steward/lib/assets/steward-portrait.webp';
+  const img = document.getElementById('heroPortrait');
+  img.src = PORTRAIT;
+  img.onerror = () => { img.src = '/assets/raya-portrait.webp'; };
+
+  const PROPOSALS = {
+    a: '方案 A（nav a）：极窄 58px 图标栏 · 中区 2×2 静谧原子卡片（日历+进度）· 右侧独立待办审批栏',
+    b: '方案 B（nav b）：左栏直接展开项目文件夹（零重复列）· 瑞士极简纯白纸感细线排版 · 右侧 Things 3 式待办',
+    c: '方案 C（nav b）：Logo v8 同源深午夜蓝琉璃旗舰 · 左栏直达文件夹对话 · 中间日历与进度左右并排 + 右侧待办',
+  };
+
+  const FOLDERS = [
+    {
+      id: '02', name: '02-raya-control-tower', status: 'blocked',
+      summary: 'Codex 已就绪 8790 入口切换，卡在审批门禁等你拍板。',
+      convs: [
+        { agent: 'Codex', title: '切换 Raya.app 默认入口至 8790', step: '待审批', body: '已准备好将 Raya.app 默认入口切换至 8790（raya-core），等待你的确认。' },
+        { agent: 'DSH', title: '启动体检与 21 项单测验收', step: '已完成', body: 'Phase 0~4 全部 21 项单测通过，零报错。' },
+      ],
+    },
+    {
+      id: '03', name: '03-能源EnterpriseAI与香港AI平台', status: 'unread',
+      summary: 'WorkBuddy 已完成「明早香港 AI 平台终审 1 页执行摘要」，待你查阅。',
+      convs: [
+        { agent: 'WorkBuddy', title: '香港 AI 平台终审 1 页执行摘要', step: '已完成待阅', body: '已提炼「企业级多智能体架构」与「一厂双中心」双轨部署核心要点，可直接用于明早终审会。' },
+      ],
+    },
+    {
+      id: '04', name: '04-知识桥融资路演', status: 'unread',
+      summary: 'DSH 已整理完「路演彩排高频 Q&A 提纲」，待你过目。',
+      convs: [
+        { agent: 'DSH', title: '知识桥路演彩排 Q&A 提纲', step: '已完成待阅', body: '整理了 8 个高频投资人追问与财务应答口径。' },
+      ],
+    },
+    {
+      id: '05', name: '05-个人学习与周易笔记', status: 'idle',
+      summary: '空闲（首页自动隐藏）',
+      convs: [
+        { agent: 'DSH', title: '周三课堂笔记归档', step: '已完成', body: '本周课堂笔记已整理归档。' },
+      ],
+    },
+  ];
+
+  const EVENTS = [
+    { id: 'e1', time: '10:00 – 11:30', title: '能源 EnterpriseAI 架构评审', loc: '会议室 3B · 腾讯会议', next: false, detail: '会前补充了省公司私有化部署边界要求，已同步至 03 文件夹。' },
+    { id: 'e2', time: '15:30 – 17:00', title: '知识桥融资路演 BP 内部彩排', loc: '创客空间 · 线上同步', next: true, detail: 'FA 提示重点准备单客户毛利与算力成本拆解两个追问，建议 15:15 提前过一遍财务页。' },
+    { id: 'e3', time: '17:15 – 18:00', title: 'Raya.app 桌面版与 8790 切换确认', loc: '本机工作台', next: false, detail: '集中 10 分钟处理 Codex 审批单即可。' },
+    { id: 'e4', time: '19:00 – 20:30', title: '个人阅读与运动留白', loc: '个人时间', next: false, detail: '已为你保护晚间空档，非紧急事项留待明早外部桥汇总。' },
+  ];
+
+  let todos = [
+    { id: 'g1', gate: true, title: '批准将 Raya.app 默认入口切换至 8790', sub: '02-raya-control-tower · Codex 待审批', due: '阻塞中', done: false },
+    { id: 't1', gate: false, title: '拍板知识桥 BP 单客户毛利测算口径', sub: '供 FA 补入路演 Q&A 备忘页', due: '今天 18:00', urgent: true, done: false },
+    { id: 't2', gate: false, title: '锁定下周二（12/16）赴港交通', sub: '14:00 现场会，需预留通关时间', due: '明晚前', urgent: false, done: false },
+    { id: 't3', gate: false, title: '确认省公司 EnterpriseAI 私有化部署边界', sub: '明确 2 项信创适配口径回复售前', due: '周五 17:00', urgent: false, done: false },
+  ];
+
+  let activeFolderId = '02';
+  let activeConvIdx = 0;
+  let readSet = new Set();
+
+  let toastTimer;
+  window.showToast = (msg) => {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  };
+
+  function render() {
+    // Sidebar Folders (for B & C) + Projects Folder Col (for A)
+    const folderHtml = FOLDERS.map((f) => {
+      const dotCls = f.status === 'blocked' ? 'dot gold' : (f.status === 'unread' && !readSet.has(f.id) ? 'dot ok' : 'dot');
+      return `<button class="side-folder ${f.id === activeFolderId ? 'active' : ''}" data-open-folder="${f.id}"><span class="${dotCls}"></span><span class="fn">${f.name}</span></button>`;
+    }).join('');
+    document.getElementById('sideFolderList').innerHTML = folderHtml;
+    document.getElementById('projFoldersCol').innerHTML = folderHtml;
+
+    // Calendar
+    document.getElementById('calCards').innerHTML = EVENTS.map((e) => `
+      <button class="cal-item ${e.next ? 'is-next' : ''}" data-ev="${e.id}">
+        <span class="cal-t">${e.time}</span>
+        <span class="cal-n">${e.title}</span>
+        <span class="cal-l">${e.loc}</span>
+      </button>
+    `).join('');
+
+    // Filtered Project Progress (ONLY blocked or unread!)
+    const visibleProj = FOLDERS.filter((f) => f.status === 'blocked' || (f.status === 'unread' && !readSet.has(f.id)));
+    document.getElementById('progCards').innerHTML = visibleProj.map((f) => `
+      <div class="prog-item">
+        <div class="prog-top">
+          <span class="prog-name"><span class="dot ${f.status === 'blocked' ? 'gold' : 'ok'}"></span>${f.name}</span>
+          <span class="tag ${f.status === 'blocked' ? 'gold' : 'ok'}">${f.status === 'blocked' ? '卡住待处理' : '已完成待阅'}</span>
+        </div>
+        <div class="prog-desc">${f.summary}</div>
+        <div class="prog-foot">
+          <button class="btn-s" data-open-folder="${f.id}">打开对话</button>
+          ${f.status === 'unread' ? `<button class="btn-s ghost" data-mark-read="${f.id}">已阅</button>` : ''}
+        </div>
+      </div>
+    `).join('') || `<div class="prog-desc">所有项目产出均已查阅，无卡点。</div>`;
+
+    // Right Todo & Approvals
+    const activeTodos = todos.filter((x) => !x.done);
+    document.getElementById('todoBadge').textContent = `${activeTodos.length} 项`;
+    document.getElementById('todoList').innerHTML = activeTodos.map((t) => `
+      <div class="todo-item ${t.gate ? 'is-gate' : ''}">
+        <button class="check-circle" data-finish-todo="${t.id}" title="完成"></button>
+        <div>
+          <div class="todo-title">${t.title}</div>
+          <div class="todo-sub">${t.sub}</div>
+          <div class="todo-foot">
+            <span class="due ${t.urgent || t.gate ? 'urgent' : ''}">${t.due}</span>
+            <div style="display:flex;gap:5px;">
+              ${t.gate ? `<button class="btn-s pri" data-finish-todo="${t.id}">批准</button><button class="btn-s ghost" data-finish-todo="${t.id}">拒绝</button>` : `<button class="btn-s ghost" data-finish-todo="${t.id}">完成</button>`}
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join('') || `<div class="prog-desc">今日待办与审批已清空。</div>`;
+
+    // Projects View (Zero Duplication!)
+    const f = FOLDERS.find((x) => x.id === activeFolderId) || FOLDERS[0];
+    document.getElementById('projActiveFolderName').textContent = f.name;
+    document.getElementById('projAgentHistory').innerHTML = f.convs.map((c, idx) => `
+      <button class="p-item ${idx === activeConvIdx ? 'active' : ''}" data-pick-conv="${idx}">
+        <div style="font-size:13px;font-weight:600;">${c.title}</div>
+        <div style="font-size:11.5px;color:var(--ink-3);">${c.agent} · ${c.step}</div>
+      </button>
+    `).join('');
+    const cv = f.convs[activeConvIdx] || f.convs[0];
+    document.getElementById('projActiveConvTitle').textContent = `${cv.agent} · ${cv.title}`;
+    document.getElementById('projConvBody').innerHTML = `
+      <div class="prog-item" style="max-width:640px;">
+        <div style="font-size:12px;font-weight:600;color:var(--ink-3);">${cv.agent}</div>
+        <div style="font-size:14px;line-height:1.65;">${cv.body}</div>
+      </div>
+    `;
+  }
+
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${name}`));
+    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.page === name));
+  }
+
+  document.addEventListener('click', (e) => {
+    const prop = e.target.closest('[data-set-proposal]')?.dataset.setProposal;
+    if (prop) {
+      document.documentElement.setAttribute('data-proposal', prop);
+      document.querySelectorAll('.sw-pill').forEach((b) => b.classList.toggle('active', b.dataset.setProposal === prop));
+      document.getElementById('proposalDesc').textContent = PROPOSALS[prop];
+      return;
+    }
+    const pg = e.target.closest('[data-page]')?.dataset.page;
+    if (pg) { showPage(pg); return; }
+    if (e.target.closest('#btnHomeLogo')) { showPage('home'); return; }
+    if (e.target.closest('[data-go-projects]')) { showPage('projects'); return; }
+
+    const fid = e.target.closest('[data-open-folder]')?.dataset.openFolder;
+    if (fid) { activeFolderId = fid; activeConvIdx = 0; render(); showPage('projects'); return; }
+
+    const cidx = e.target.closest('[data-pick-conv]')?.dataset.pickConv;
+    if (cidx !== undefined) { activeConvIdx = Number(cidx); render(); return; }
+
+    const mr = e.target.closest('[data-mark-read]')?.dataset.markRead;
+    if (mr) { readSet.add(mr); render(); showToast('已标为已阅'); return; }
+
+    const tid = e.target.closest('[data-finish-todo]')?.dataset.finishTodo;
+    if (tid) { const t = todos.find((x) => x.id === tid); if (t) t.done = true; render(); showToast('已处理'); return; }
+
+    const evId = e.target.closest('[data-ev]')?.dataset.ev;
+    if (evId) {
+      const ev = EVENTS.find((x) => x.id === evId);
+      document.getElementById('evModal').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:15px;">${ev.title}</strong>
+          <button class="card-more" onclick="document.getElementById('evMask').classList.remove('open')">关闭</button>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-2);">${ev.time} · ${ev.loc}</div>
+        <div style="font-size:13px;line-height:1.6;color:var(--ink);padding:12px;border-radius:10px;background:var(--bg-card-2);border:1px solid var(--line);">${ev.detail}</div>
+      `;
+      document.getElementById('evMask').classList.add('open');
+      return;
+    }
+    if (e.target.id === 'evMask') { document.getElementById('evMask').classList.remove('open'); }
+  });
+
+  document.getElementById('btnSync').addEventListener('click', () => showToast('已同步最新外部任务桥摘要与本地工作区'));
+  document.getElementById('btnChatSend').addEventListener('click', () => {
+    const v = document.getElementById('chatInput').value.trim();
+    if (!v) return;
+    document.getElementById('chatInput').value = '';
+    showToast(`Raya 已收到：「${v}」`);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

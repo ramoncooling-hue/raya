@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="champagne">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Raya Mobile · /m</title>
+  <style>
+    :root[data-theme="champagne"] {
+      --bg: #f6f3ee;
+      --surface: #ffffff;
+      --surface-soft: #faf7f2;
+      --ink: #1e1b18;
+      --muted: #6c655d;
+      --border: #e5ddd2;
+      --accent: #8c6a3f;
+      --accent-soft: #efe7dc;
+      --ok: #2e7d4f;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.5;
+      padding-bottom: 92px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.2px; }
+    .pill {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 15px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    select, input, textarea {
+      width: 100%;
+      font: inherit;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+      color: var(--ink);
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+    button.danger { background: var(--danger); color: var(--surface); border-color: var(--danger); }
+    button.ok { background: var(--ok); color: var(--surface); border-color: var(--ok); }
+    .approval { border-left: 4px solid var(--warn); background: var(--surface-soft); }
+    .confirm-card { border-left: 4px solid var(--accent); background: var(--surface-soft); }
+    .relay-bar { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); display: flex; flex-direction: column; gap: 8px; }
+    .msg { padding: 10px 12px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--border); margin-top: 8px; }
+    .msg-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    details { margin-top: 6px; font-size: 13px; }
+    summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+    .step { padding: 6px 0; border-top: 1px dashed var(--border); font-size: 12px; }
+    .composer {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Raya · Mobile /m</div>
+    <span id="connBadge" class="pill">连接中...</span>
+  </header>
+
+  <main class="wrap">
+    <!-- 首屏 Token 换取 HttpOnly Cookie（不挂 URL query） -->
+    <section id="authCard" class="card hidden">
+      <h3>安全解锁（Tailscale / LAN）</h3>
+      <p class="muted">请输入本机 <code>~/.config/raya/api-token</code> 中的高熵 Token，换取 HttpOnly 会话凭证。</p>
+      <div class="row" style="margin-top:8px;">
+        <input id="tokenInput" type="password" placeholder="粘贴 Raya API Token" />
+        <button id="authBtn" class="primary">解锁进入</button>
+      </div>
+      <div id="authErr" class="muted" style="margin-top:6px;color:var(--danger);"></div>
+    </section>
+
+    <!-- 工作区与会话选择 -->
+    <section id="mainArea" class="hidden">
+      <div class="card">
+        <div class="row">
+          <select id="wsSelect" style="flex:1;"></select>
+          <select id="agentSelect" style="flex:1;"></select>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <select id="sessSelect" style="flex:1;"></select>
+          <button id="refreshBtn">刷新</button>
+        </div>
+      </div>
+
+      <!-- 置顶审批区 -->
+      <div id="approvalsBox"></div>
+
+      <!-- 黄灯自动流转待拍板卡 -->
+      <div id="yellowBox"></div>
+
+      <!-- Step 4: 歧义归位待确认卡（严禁盲目新建零散对话） -->
+      <div id="pendingBox"></div>
+
+      <!-- 实时对话与 3 行主管汇报接力条 -->
+      <div id="messagesBox" class="card">
+        <h3>实时轨迹与结论</h3>
+        <div id="liveStep" class="muted">等待选择会话...</div>
+        <div id="msgList"></div>
+        <div id="relayBar"></div>
+      </div>
+    </section>
+  </main>
+
+  <form id="composer" class="composer hidden">
+    <input id="promptInput" placeholder="口语发指令（默认智能粘性续旧，歧义先弹确认卡）" />
+    <button type="submit" class="primary">发送</button>
+    <button type="button" id="steerBtn">Steer</button>
+  </form>
+
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const state = { wsId: '02', sessId: '', workspaces: [], sessions: [], agents: [], pendingDispatches: [] }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      })
+      if (res.status === 401 || res.status === 403) {
+        $('authCard').classList.remove('hidden')
+        $('mainArea').classList.add('hidden')
+        $('composer').classList.add('hidden')
+        throw new Error('auth_required')
+      }
+      return res.json()
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+    }
+
+    async function loadPendingDispatches() {
+      try {
+        const res = await api('/api/v6/mobile/pending-dispatches')
+        state.pendingDispatches = res.items || []
+      } catch {
+        state.pendingDispatches = []
+      }
+    }
+
+    async function loadWorkspaces() {
+      const data = await api('/api/v6/workspaces')
+      state.workspaces = data.workspaces || []
+      state.agents = (data.agents || []).filter((a) => a.id !== 'ExternalBridge')
+      $('wsSelect').innerHTML = state.workspaces
+        .map((w) => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.name)}${w.needsYouCount ? ` (${w.needsYouCount}待批)` : ''}</option>`)
+        .join('')
+      $('wsSelect').value = state.wsId
+      $('agentSelect').innerHTML = state.agents
+        .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.id)} (${escapeHtml(a.status || a.mode)})</option>`)
+        .join('')
+      await Promise.all([loadContext(state.wsId), loadPendingDispatches()])
+      renderCurrent()
+    }
+
+    async function loadContext(wsId) {
+      state.wsId = wsId
+      const data = await api(`/api/v6/workspaces/${encodeURIComponent(wsId)}/context`)
+      state.sessions = data.sessions || []
+      $('sessSelect').innerHTML =
+        `<option value="">智能粘性续接（默认续旧 / 歧义确认）</option>` +
+        state.sessions
+          .map(
+            (s) =>
+              `<option value="${escapeHtml(s.id)}">${s.origin === 'imported' ? '[导入] ' : ''}${escapeHtml(s.title)} [${escapeHtml(s.state.phase)}]</option>`,
+          )
+          .join('')
+      if (state.sessId && !state.sessions.some((s) => s.id === state.sessId)) {
+        state.sessId = state.sessions[0] ? state.sessions[0].id : ''
+      }
+      $('sessSelect').value = state.sessId
+      renderCurrent()
+    }
+
+    function renderCurrent() {
+      const sess = state.sessions.find((s) => s.id === state.sessId)
+      const approvals = state.sessions.flatMap((s) => s.pendingApprovals || [])
+      $('approvalsBox').innerHTML = approvals
+        .map(
+          (ap) => `<div class="card approval">
+            <h3>待审批：${escapeHtml(ap.title)}</h3>
+            <div class="muted">${escapeHtml(ap.detail)}</div>
+            <div class="row" style="margin-top:8px;">
+              <button class="ok" onclick="decide('${escapeHtml(ap.id)}','approve')">批准</button>
+              <button class="danger" onclick="decide('${escapeHtml(ap.id)}','reject')">驳回</button>
+            </div>
+          </div>`,
+        )
+        .join('')
+
+      const yellows = (state.pipelines || []).filter((p) => p.status === 'awaiting_decision')
+      if ($('yellowBox')) {
+        $('yellowBox').innerHTML = yellows
+          .map((p) => {
+            const opts = Array.isArray(p.escalation?.options) && p.escalation.options.length
+              ? p.escalation.options
+              : [{ id: 'A', label: '方案 A：继续推进' }, { id: 'B', label: '方案 B：暂停介入' }]
+            const btns = opts
+              .map((o, i) => {
+                const val = typeof o === 'string' ? o : (o.id || o.value || o.label)
+                const lbl = typeof o === 'string' ? o : (o.label || o.id)
+                return `<button class="${i === 0 ? 'primary' : ''}" onclick="decidePipeline('${escapeHtml(p.id)}','${escapeHtml(val)}')">${escapeHtml(lbl)}</button>`
+              })
+              .join('')
+            return `<div class="card approval">
+              <h3>黄灯待拍板：${escapeHtml(p.title || p.id)}</h3>
+              <div class="muted">${escapeHtml(p.escalation?.summary || p.escalation?.reason || '等待拍板后自动恢复流转')}</div>
+              <div class="row" style="margin-top:8px;">${btns}</div>
+            </div>`
+          })
+          .join('')
+      }
+
+      $('pendingBox').innerHTML = (state.pendingDispatches || [])
+        .map((pd) => {
+          const cands = (pd.plan && pd.plan.candidates) || []
+          const candBtns = cands
+            .map(
+              (c) =>
+                `<button class="primary" onclick="confirmPending('confirm_resume','${escapeHtml(pd.id)}','${escapeHtml(c.sessionId)}')">续接 #${escapeHtml(c.workspaceId)} ${escapeHtml(c.agent)}：${escapeHtml(String(c.title || '').slice(0, 14))}</button>`,
+            )
+            .join('')
+          return `<div class="card confirm-card">
+            <h3>归位确认：请选要续接的会话</h3>
+            <div class="muted">指令：「${escapeHtml(pd.rawText)}」</div>
+            <div class="row" style="margin-top:8px;">
+              ${candBtns}
+              <button onclick="confirmPending('confirm_new','${escapeHtml(pd.id)}','','${escapeHtml(pd.plan?.workspaceId || state.wsId)}','${escapeHtml(pd.plan?.agent || 'DSH')}')">在 #${escapeHtml(pd.plan?.workspaceId || state.wsId)} 新建会话</button>
+            </div>
+          </div>`
+        })
+        .join('')
+
+      if (!sess) {
+        $('liveStep').textContent = '智能粘性模式：直接口语发指令，Raya 自动归位到已有历史会话，歧义先弹确认卡'
+        $('msgList').innerHTML = ''
+        $('relayBar').innerHTML = ''
+        return
+      }
+      $('liveStep').textContent = `${sess.agent}${sess.origin === 'imported' ? ' · 本机导入' : ''} · ${sess.state.phase} · ${sess.liveStep}`
+      $('msgList').innerHTML = (sess.messages || [])
+        .map((m) => {
+          const stepsHtml = (m.steps || []).length
+            ? `<details><summary>展开轨迹（${m.steps.length} 步）</summary>${m.steps
+                .map((st) => `<div class="step"><strong>${escapeHtml(st.op)}</strong> ${escapeHtml(st.target)} — ${escapeHtml(st.detail)}</div>`)
+                .join('')}</details>`
+            : ''
+          return `<div class="msg">
+            <div class="msg-head"><span>${escapeHtml(m.who)}</span><span>${escapeHtml(m.traceMeta || '')}</span></div>
+            <div style="white-space:pre-wrap;">${escapeHtml(m.content)}</div>
+            ${stepsHtml}
+          </div>`
+        })
+        .join('')
+
+      $('relayBar').innerHTML =
+        sess.state.phase === 'idle'
+          ? `<div class="relay-bar">
+              <div class="muted">本轮已结束 · 下一步接力：</div>
+              <div class="row">
+                <button class="primary" onclick="relayNext('${escapeHtml(sess.id)}','${escapeHtml(sess.workspaceId)}','Gemini')">递交 Gemini 开发</button>
+                <button onclick="relayNext('${escapeHtml(sess.id)}','${escapeHtml(sess.workspaceId)}','WorkBuddy')">递交 WorkBuddy 开发</button>
+              </div>
+            </div>`
+          : ''
+    }
+
+    window.decide = async (apId, decision) => {
+      let reason = decision === 'approve' ? '移动轻页 /m 批准' : prompt('请输入至少 4 字拒绝理由：', '方向需调整重做')
+      if (decision === 'reject' && (!reason || [...reason.trim()].length < 4)) return
+      await api(`/api/v6/approvals/${encodeURIComponent(apId)}/decide`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, reason }),
+      })
+      await loadWorkspaces()
+    }
+
+    window.confirmPending = async (action, pendingDispatchId, sessionId = '', workspaceId = '', agent = '') => {
+      const res = await api('/api/v6/mobile/card-action', {
+        method: 'POST',
+        body: JSON.stringify({ action, pendingDispatchId, sessionId, workspaceId, agent }),
+      })
+      if (res.sessionId) state.sessId = res.sessionId
+      else if (res.session) state.sessId = res.session.id
+      await loadWorkspaces()
+    }
+
+    window.relayNext = async (sessionId, workspaceId, targetAgent) => {
+      const res = await api('/api/v6/mobile/card-action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'relay_next', sessionId, workspaceId, targetAgent }),
+      })
+      if (res.session) state.sessId = res.session.id
+      await loadWorkspaces()
+    }
+
+    async function sendPrompt(mode) {
+      const text = $('promptInput').value.trim()
+      if (!text) return
+      $('promptInput').value = ''
+      if (!state.sessId) {
+        const res = await api('/api/v6/mobile/dispatch', {
+          method: 'POST',
+          body: JSON.stringify({ text, defaultWorkspaceId: state.wsId, defaultAgent: $('agentSelect').value }),
+        })
+        if (res.sessionId) state.sessId = res.sessionId
+        else if (res.session) state.sessId = res.session.id
+      } else {
+        await api(`/api/v6/sessions/${encodeURIComponent(state.sessId)}/send`, {
+          method: 'POST',
+          body: JSON.stringify({ text, mode }),
+        })
+      }
+      await loadWorkspaces()
+    }
+
+    function connectSse() {
+      const es = new EventSource('/api/v6/events', { withCredentials: true })
+      es.addEventListener('realtime.connected', () => { $('connBadge').textContent = 'SSE 实时在线' })
+      const refresh = () => loadWorkspaces().catch(() => {})
+      es.addEventListener('session.traceStep', refresh)
+      es.addEventListener('session.stateChanged', refresh)
+      es.addEventListener('approval.created', refresh)
+      es.addEventListener('pipeline.updated', refresh)
+      es.addEventListener('pipeline.yellowEscalated', refresh)
+      es.addEventListener('conversation.turnCompleted', refresh)
+      es.onerror = () => { $('connBadge').textContent = 'SSE 重连中...' }
+    }
+
+    window.decidePipeline = async (pipeId, option) => {
+      await api(`/api/v6/pipelines/${encodeURIComponent(pipeId)}/decide`, {
+        method: 'POST',
+        body: JSON.stringify({ option, actor: 'Owner' }),
+      })
+      await loadWorkspaces()
+    }
+
+    $('authBtn').onclick = async () => {
+      $('authErr').textContent = ''
+      const token = $('tokenInput').value.trim()
+      const res = await fetch('/api/v6/auth/session', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token }),
+      })
+      if (!res.ok) {
+        $('authErr').textContent = 'Token 校验失败，请检查 ~/.config/raya/api-token'
+        return
+      }
+      $('authCard').classList.add('hidden')
+      $('mainArea').classList.remove('hidden')
+      $('composer').classList.remove('hidden')
+      await loadWorkspaces()
+      connectSse()
+    }
+
+    $('wsSelect').onchange = () => loadContext($('wsSelect').value)
+    $('sessSelect').onchange = () => { state.sessId = $('sessSelect').value; renderCurrent() }
+    $('refreshBtn').onclick = () => loadWorkspaces()
+    $('composer').onsubmit = (e) => { e.preventDefault(); sendPrompt('queue') }
+    $('steerBtn').onclick = () => sendPrompt('steer')
+
+    ;(async () => {
+      try {
+        await loadWorkspaces()
+        $('mainArea').classList.remove('hidden')
+        $('composer').classList.remove('hidden')
+        connectSse()
+      } catch {
+        $('connBadge').textContent = '等待解锁'
+      }
+    })()
+  </script>
+</body>
+</html>

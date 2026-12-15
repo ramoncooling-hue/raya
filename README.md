@@ -1,0 +1,125 @@
+# Raya 4.0 — Local-First Multi-Agent Control Tower
+
+[中文文档 (README.zh-CN.md)](./README.zh-CN.md) · [Architecture Guide](./docs/ARCHITECTURE.md) · [Interactive Offline Demo](./demo/index.html)
+
+> **You don't necessarily need another heavy all-in-one AI wrapper. First figure out what you actually need.**
+>
+> **Raya** is a lightweight, local-first multi-agent **Control Tower & Flight Recorder**. Deep reasoning, chat history, and native harnesses stay inside your favorite native Agents (Antigravity, Claude, Codex, Gemini, WorkBuddy). Raya only tracks four things on your local machine: **commitments, dependencies, status receipts, and deliverables**.
+
+---
+
+## Why Raya?
+
+Most people working with multiple AI Agents don't actually want another heavyweight chat wrapper that locks their workflows into a single app:
+
+- **Native Agents evolve fastest**: Every time an upstream Agent ships better tools, skills, or UX, third-party wrappers lag behind.
+- **Zero migration lock-in**: What happens if an Agent tool shuts down, changes pricing, or gets replaced next quarter? With Raya, your tasks, decisions, and artifacts live in plain local **Markdown + SQLite WAL**. Swap any Agent in 5 minutes without losing your project memory.
+- **Calm, glanceable control**: Built for builders, creators, PMs, and researchers — not just terminal purists.
+
+---
+
+## Visual Tour
+
+### 1. Global Control Tower (Warm Paper & Dark Carbon Themes)
+See all active projects, 5-Agent load bars, and pulse KPIs at a glance. Active workspaces show rich progress cards; idle workspaces fold cleanly into quiet pills.
+
+![Global Control Tower - Light](./docs/screenshots/01-overview-light.png)
+
+![Global Control Tower - Dark](./docs/screenshots/05-overview-dark.png)
+
+### 2. Four-Color Thermal Receipts & Atomic DAG Pipelines
+Every Agent execution prints a tactile thermal receipt:
+- **Blue (`head-run`)**: Running in progress
+- **Amber (`head-warn`)**: Waiting for your approval / decision (`P0`)
+- **Red (`head-err`)**: Blocked / circuit-broken (`P0`)
+- **Green (`head-ok`)**: Delivered & ready to tear off (`P1`)
+
+Inside each receipt, an SVG Bezier timeline records parallel branches, auto-recovered transient errors (folded so they don't spam alerts), decisions, and output artifacts.
+
+![Thermal Receipts & DAG Pipeline](./docs/screenshots/02-receipts-dag.png)
+
+### 3. Tactile Receipt Wall & Mechanical Flip Counter
+Approve right on the receipt, then **tear it off** with a burst of paper particles and pin it onto your full-viewport corkboard/magnetic Receipt Wall — complete with washi tape, 3D pins, and a live 5-digit mechanical flip odometer (`NO. 000XX`).
+
+![Full-Viewport Receipt Wall](./docs/screenshots/03-receipt-wall.png)
+
+### 4. 420px Narrow HUD Companion Dock
+Shrink Raya into a zero-overflow `420px` side dock while you write or code. Only `P0` decisions and `P1` reviews pop to the top; background `P2` tasks stay quietly folded.
+
+![420px Narrow HUD](./docs/screenshots/04-narrow-hud.png)
+
+### 5. Local Knowledge Constellation Star-Map (Propose-Only)
+Visualize 1,000+ local Markdown notes and `[[wikilinks]]` at 60fps. Agents are strictly restricted to `propose-only` drafts in `proposals/` — human confirmation is required before anything enters your canonical knowledge base.
+
+![Local Wiki Constellation Star-Map](./docs/screenshots/06-wiki-starmap-real.png)
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart TB
+    P["Any Native Agent or Human"] -->|"Register plan / link active session"| S
+    subgraph R["Raya · Single Local Process (127.0.0.1:8790)"]
+        S["Orchestration Core · DAG, Dispatch, Receipts, Acceptance"]
+        DB[("SQLite WAL · Tasks, Runs, Events, Leases")]
+        V["Control Tower UI · Overview, Receipts, 420px HUD, Receipt Wall, Wiki Graph"]
+        S <-->|"Atomic Tx"| DB
+        DB --> V
+        V -->|"Approve, Reassign, Retry, Tear"| S
+    end
+    S -->|"Minimal Task Contract"| X["Pluggable Agent Adapters (CLI / ACP)"]
+    X -->|"Accept, Block, Deliver"| S
+    X <--> N["Native Agent Sessions"]
+    N -->|"Write artifacts"| W["Local Project Folders & Markdown"]
+```
+
+Read the full technical specification in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
+
+---
+
+## Quick Start
+
+### Option A: Zero-Setup Interactive Demo (Instant)
+Open [`demo/index.html`](./demo/index.html) directly in any modern browser — 100% offline, pre-populated with anonymized projects, 4-color receipts, tear-off animations, receipt wall, narrow HUD, and knowledge star-map.
+
+### Option B: Run Local Control Tower Server
+Requires **Node.js >= 22.5.0** (uses built-in `node:sqlite`, zero native compilation required):
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/<your-username>/raya.git
+cd raya
+
+# 2. Configure local environment (optional; defaults to ~/Documents/raya-workspaces)
+cp .env.example .env
+
+# 3. Start the local control tower (127.0.0.1:8790)
+npm start
+```
+
+Then open `http://127.0.0.1:8790` in your browser.
+
+### Verification Commands
+```bash
+# Run test suite
+npm test
+
+# Run zero-hardcoded-hex visual token gate
+npm run check:visual
+```
+
+---
+
+## Privacy & Security Principles
+
+- **Localhost by default**: Listens strictly on `127.0.0.1:8790`.
+- **Externalized secrets**: Runtime state and optional channel credentials live outside the repository in `~/.config/raya/`.
+- **Propose-Only knowledge guard**: `src/fs-guard.mjs` prevents Agents from overwriting canonical wiki notes directly.
+- **Write-lease concurrency protection**: Concurrent write dispatches to the same workspace are guarded with `409 Conflict` while read-only tasks run freely in parallel.
+
+---
+
+## License
+
+MIT © 2026 Raya Contributors

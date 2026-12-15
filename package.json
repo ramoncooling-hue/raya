@@ -1,0 +1,24 @@
+{
+  "name": "raya-control-tower",
+  "version": "4.0.0",
+  "description": "Raya — Local-First Multi-Agent Control Tower & Flight Recorder (Thermal Receipts, DAG Pipelines, 420px Narrow HUD, Tactile Receipt Wall & Local Wiki Graph)",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check:visual": "node scripts/check-visual.mjs public/index.html"
+  },
+  "keywords": [
+    "ai-agents",
+    "multi-agent",
+    "control-tower",
+    "local-first",
+    "sqlite",
+    "workflow",
+    "orchestration"
+  ]
+}

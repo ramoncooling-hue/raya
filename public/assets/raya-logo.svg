@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Raya Logo v8">
+  <defs>
+    <linearGradient id="rayaNavyBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#132242"/>
+      <stop offset="55%" stop-color="#0d1831"/>
+      <stop offset="100%" stop-color="#081022"/>
+    </linearGradient>
+    <radialGradient id="rayaGoldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE699" stop-opacity="0.95"/>
+      <stop offset="48%" stop-color="#F6BC3D" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#F6BC3D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rayaSpark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE38A"/>
+      <stop offset="100%" stop-color="#F5B835"/>
+    </linearGradient>
+  </defs>
+  <!-- Borderless deep midnight-navy macOS squircle -->
+  <rect width="512" height="512" rx="116" fill="url(#rayaNavyBg)"/>
+  <!-- Luminous warm golden-yellow spark dot -->
+  <circle cx="162" cy="145" r="74" fill="url(#rayaGoldGlow)"/>
+  <rect x="130" y="113" width="64" height="64" rx="19" fill="url(#rayaSpark)"/>
+  <!-- Organic 2-stroke bold pearl i + R -->
+  <path d="M162 218 C158.6 282, 158.6 337, 163.8 388" stroke="#F7F5EE" stroke-width="50" stroke-linecap="round" fill="none"/>
+  <path d="M218 149 C278 119, 368 136, 368 207 C368 271, 290 290, 226 284 C273 303, 325 341, 372 388" stroke="#F7F5EE" stroke-width="50" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
