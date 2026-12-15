@@ -43,6 +43,10 @@ Approve right on the receipt, then **tear it off** with a burst of paper particl
 
 ![Full-Viewport Receipt Wall](./docs/screenshots/03-receipt-wall.png)
 
+Failed tickets with the same root cause stack into one pile (`×N`), each carrying a "lesson learned" note; a live Markdown ledger recaps every root cause.
+
+![Lessons-Learned Receipt Wall & Ledger](./docs/screenshots/07-lessons-learned-wall.png)
+
 ### 4. 420px Narrow HUD Companion Dock
 Shrink Raya into a zero-overflow `420px` side dock while you write or code. Only `P0` decisions and `P1` reviews pop to the top; background `P2` tasks stay quietly folded.
 
