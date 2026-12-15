@@ -102,6 +102,20 @@ npm start
 
 ---
 
+## GeminiDock 接入与配置方式（调度本机 `Gemini.app`）
+
+Raya 的 `Gemini` 席位支持通过 **GeminiDock** 桥接命令行（`gemini-app-run`）直接调度本机 macOS 桌面端 `Gemini.app`，同时保持对标准 `gemini` CLI（`--acp`）的无缝兼容：
+
+- **席位自动发现顺序（`config/agents.json`）**：`Gemini` 席位默认配置 `"find": ["gemini-app-run", "gemini"]`。当 `PATH` 中存在 `gemini-app-run`（或通过 `GEMINI_BIN` 显式指定）时，Raya 会优先走 GeminiDock 调度本机 `Gemini.app`；未安装时自动回退到标准 `gemini` CLI。
+- **环境变量覆盖（`.env` 或 `~/.config/raya/env`）**：
+  ```bash
+  # 显式指定本机 GeminiDock 入口路径（不配置则按 PATH 自动发现）
+  GEMINI_BIN=/usr/local/bin/gemini-app-run
+  ```
+- **多分支小票融合与终态回写**：GeminiDock 执行时会在 `/tmp/gemini-app-run-state/tasks/` 写入任务状态清单；Raya 控制塔会自动按 `parentRunId` 与上游对话 `conversationId` 将同源并行分支融合成单张多分支热敏小票，并在回合结束、报错或取消时自动回写终态（`delivered` / `failed` / `cancelled`）。
+
+---
+
 ## 开源协议
 
 MIT License © 2026 Raya Contributors

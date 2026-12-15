@@ -75,7 +75,17 @@ When handing work from one Agent to another, Raya passes only what is required f
 
 ---
 
-## 5. Directory Structure
+## 5. GeminiDock Bridge Architecture (`gemini-app-run` + `GEMINI_BIN`)
+
+To schedule the local macOS **`Gemini.app`** desktop client without coupling Raya to proprietary UI internals, the `Gemini` seat in `config/agents.json` declares `"find": ["gemini-app-run", "gemini"]` with `"envKey": "GEMINI_BIN"`:
+
+1. **Adapter Resolution**: At runtime, Raya checks `process.env.GEMINI_BIN` first, then searches `PATH` for `gemini-app-run` before falling back to `gemini`.
+2. **State Manifests & Cross-Source Fusion**: GeminiDock persists per-task run records under `/tmp/gemini-app-run-state/tasks/`. `ControlTower` ingests these manifests alongside SQLite `ct_runs` and fuses branches sharing the same `parentRunId` or Antigravity `conversationId` into a single multi-branch thermal receipt.
+3. **Lifecycle Writeback**: Control-tower dispatches bind each active session to its `ct_runs` record; `onDone`, `onError`, `cancel`, `handoff`, and server shutdown deterministically record terminal events (`delivered` / `failed` / `cancelled`), with startup reconciliation cleaning up any orphaned `running` records after a crash.
+
+---
+
+## 6. Directory Structure
 
 ```text
 .

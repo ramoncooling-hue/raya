@@ -327,9 +327,41 @@ export function createRayaServer({
   const apiToken = loadOrCreateApiToken(dataDir, customApiToken)
   const sseClients = new Set()
   const pendingPermissionWaiters = new Map() // approvalId -> { resolve, sessionId }
+  const controlTowerTurnBindings = new Map() // sessionId -> { runId, taskId, workspaceId, agent, settled }
   let gateway = null
   let pipelineRunner = null
   let homeSteward = null
+  let taskGraph = null
+
+  const settleControlTowerTurn = (sessionId, { type = 'delivered', summary = '', artifacts = [] } = {}) => {
+    const binding = controlTowerTurnBindings.get(sessionId)
+    if (!binding || binding.settled || !taskGraph) return null
+    binding.settled = true
+    controlTowerTurnBindings.delete(sessionId)
+    const evType = type === 'delivered' || type === 'failed' || type === 'cancelled' ? type : 'delivered'
+    try {
+      const res = taskGraph.recordEvent({
+        runId: binding.runId,
+        taskId: binding.taskId,
+        type: evType,
+        summary: String(summary || '').slice(0, 260),
+        artifacts: Array.isArray(artifacts) ? artifacts.map(String).filter(Boolean) : [],
+        source: 'control-tower-lifecycle',
+      })
+      broadcast('controlTower.updated', {
+        reason: `turn_${evType}`,
+        workspaceId: binding.workspaceId,
+        sessionId,
+        runId: binding.runId,
+        taskId: binding.taskId,
+        agent: binding.agent,
+        at: new Date().toISOString(),
+      })
+      return res
+    } catch {
+      return null
+    }
+  }
 
   const rejectSessionPermissionWaiters = (sessionId, reason = 'session_aborted') => {
     for (const [apId, waiter] of pendingPermissionWaiters.entries()) {
@@ -594,6 +626,11 @@ export function createRayaServer({
         try {
           orchEngine.settleChildSessionExit(sessionId, { failed: false, reason: 'exited_without_receipt' })
         } catch { /* ignore */ }
+        settleControlTowerTurn(sessionId, {
+          type: 'delivered',
+          summary: summary || `${cur.agent} 执行完成`,
+          artifacts: touchedFiles,
+        })
         if (readonlyViolation.length > 0) {
           const ap = store.createApproval({
             sessionId,
@@ -657,6 +694,10 @@ export function createRayaServer({
         try {
           orchEngine.settleChildSessionExit(sessionId, { failed: true, reason })
         } catch { /* ignore */ }
+        settleControlTowerTurn(sessionId, {
+          type: 'failed',
+          summary: String(reason || '任务执行异常退出'),
+        })
         broadcast('session.stateChanged', { sessionId, state: sErr })
         if (gateway) {
           gateway.notify('alert', {
@@ -1147,7 +1188,30 @@ export function createRayaServer({
     },
   })
 
-  const taskGraph = new TaskGraph({ db: store.db, broadcast })
+  taskGraph = new TaskGraph({ db: store.db, broadcast })
+
+  // Startup Reconcile：收敛上次崩溃/重启时仍停留在 running 的控制塔直派 run，防止僵尸进行中小票
+  if (Array.isArray(recoveredSessions) && recoveredSessions.length > 0 && store.db) {
+    try {
+      const recoveredSet = new Set(recoveredSessions)
+      const staleCtRuns = store.db
+        .prepare("SELECT id, task_id, session_ref FROM ct_runs WHERE status = 'running'")
+        .all()
+      for (const row of staleCtRuns) {
+        if (row.session_ref && recoveredSet.has(row.session_ref)) {
+          taskGraph.recordEvent({
+            runId: row.id,
+            taskId: row.task_id,
+            type: 'failed',
+            summary: '进程重启中断，已自动收敛',
+            source: 'startup-reconcile',
+          })
+        }
+      }
+    } catch {
+      // ignore startup reconcile errors
+    }
+  }
 
   const controlTower = new ControlTower({
     store,
@@ -1688,6 +1752,7 @@ export function createRayaServer({
         const { state: sIdle, ignored } = reduceSessionEvent(sess.state, { type: 'TURN_CANCELLED' })
         if (ignored) return json(res, 409, { ok: false, error: '当前会话未在运行中，无需取消' }, req)
         store.updateSessionState(sessionId, sIdle, { liveStep: '已被人工取消（空闲）' })
+        settleControlTowerTurn(sessionId, { type: 'cancelled', summary: '已被人工取消' })
         store.addMessage({ sessionId, role: 'system', who: 'System', content: '⏹ 已按你的指令中止当前回合。' })
         broadcast('session.stateChanged', { sessionId, state: sIdle })
         return json(res, 200, { ok: true, state: sIdle }, req)
@@ -1772,6 +1837,7 @@ export function createRayaServer({
           store.clearActiveProcess(srcId)
           const { state: sIdle } = reduceSessionEvent(src.state, { type: 'RESET_TO_IDLE' })
           store.updateSessionState(srcId, sIdle, { liveStep: `已交接给 ${targetAgent} 并释放租约` })
+          settleControlTowerTurn(srcId, { type: 'cancelled', summary: `已交接给 ${targetAgent}` })
         }
 
         const lastAgentMsg = [...(src.messages || [])].reverse().find((m) => m.role === 'agent')
@@ -2684,6 +2750,16 @@ export function createRayaServer({
         })
         store.addMessage({ sessionId, role: 'user', who: 'Owner', content: effectivePrompt })
 
+        const rawParentRunId = String(body.parentRunId || '').trim()
+        const rawParentTaskId = String(body.parentTaskId || '').trim()
+        const rawConversationId = String(body.conversationId || body.convId || body.parentConversationId || '').trim()
+        const groupTarget = controlTower.findActiveGroupTarget({
+          workspaceId: resolvedWsId,
+          parentRunId: rawParentRunId,
+          parentTaskId: rawParentTaskId,
+          conversationId: rawConversationId,
+        })
+
         const ctTaskId = `ct-${resolvedWsId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
         taskGraph.submitPlan({
           workspaceId: resolvedWsId,
@@ -2702,6 +2778,14 @@ export function createRayaServer({
           sessionRef: sessionId,
         })
         const runId = dispatched.run.id
+        controlTower.registerDispatchGroup({
+          taskId: ctTaskId,
+          runId,
+          workspaceId: resolvedWsId,
+          parentRunId: groupTarget.parentRunId,
+          parentTaskId: groupTarget.parentTaskId,
+          conversationId: groupTarget.conversationId,
+        })
         taskGraph.recordEvent({
           runId,
           taskId: ctTaskId,
@@ -2710,6 +2794,13 @@ export function createRayaServer({
           source: 'control-tower',
         })
 
+        controlTowerTurnBindings.set(sessionId, {
+          runId,
+          taskId: ctTaskId,
+          workspaceId: resolvedWsId,
+          agent: normAgent,
+          settled: false,
+        })
         startTurn(sessionId, effectivePrompt, { mode: 'control-tower-dispatch', model: effectiveModel })
         broadcast('conversation.listChanged', { workspaceId: resolvedWsId, sessionId })
         broadcast('controlTower.updated', {
@@ -2718,6 +2809,10 @@ export function createRayaServer({
           sessionId,
           runId,
           taskId: ctTaskId,
+          parentRunId: groupTarget.parentRunId || null,
+          parentTaskId: groupTarget.parentTaskId || null,
+          conversationId: groupTarget.conversationId || null,
+          grouped: Boolean(groupTarget.matched),
           agent: normAgent,
           at: new Date().toISOString(),
         })
@@ -2747,6 +2842,10 @@ export function createRayaServer({
             sessionId,
             runId,
             taskId: ctTaskId,
+            parentRunId: groupTarget.parentRunId || null,
+            parentTaskId: groupTarget.parentTaskId || null,
+            conversationId: groupTarget.conversationId || null,
+            grouped: Boolean(groupTarget.matched),
             nativeJump,
           },
           req,
@@ -2815,6 +2914,7 @@ export function createRayaServer({
       await feishu.stop()
       for (const sid of [...runtime.activeChildren.keys()]) {
         rejectSessionPermissionWaiters(sid, 'server_closing')
+        settleControlTowerTurn(sid, { type: 'cancelled', summary: '服务关闭中止任务' })
         await runtime.abort(sid, 300)
       }
       if (runtime.t3Bridge && typeof runtime.t3Bridge.close === 'function') {

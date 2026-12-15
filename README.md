@@ -111,6 +111,20 @@ npm run check:visual
 
 ---
 
+## GeminiDock Integration & Configuration (macOS `Gemini.app`)
+
+Raya supports dispatching tasks directly to your local macOS **`Gemini.app`** desktop client via the **GeminiDock** CLI bridge (`gemini-app-run`), alongside the standard Gemini CLI (`gemini --acp`).
+
+- **Seat Resolution Order (`config/agents.json`)**: The `Gemini` seat resolves `"find": ["gemini-app-run", "gemini"]` in order. When `gemini-app-run` is available on `PATH` (or pointed to by `GEMINI_BIN`), Raya dispatches through GeminiDock into your local `Gemini.app` and streams progress/artifacts back as thermal receipts. Otherwise, it falls back seamlessly to the standard `gemini` CLI.
+- **Explicit Binary Override (`.env` / `~/.config/raya/env`)**:
+  ```bash
+  # Point explicitly to a local GeminiDock wrapper (or leave unset for PATH auto-discovery)
+  GEMINI_BIN=/usr/local/bin/gemini-app-run
+  ```
+- **Multi-Branch Receipt Fusion**: Dispatched GeminiDock runs write per-task state manifests to `/tmp/gemini-app-run-state/tasks/`. Raya's `ControlTower` automatically correlates runs sharing the same `parentRunId` or Antigravity `conversationId` into a single multi-branch thermal receipt, and writes terminal lifecycle events (`delivered` / `failed` / `cancelled`) back to SQLite when turns conclude.
+
+---
+
 ## Privacy & Security Principles
 
 - **Localhost by default**: Listens strictly on `127.0.0.1:8790`.

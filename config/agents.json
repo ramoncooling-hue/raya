@@ -30,6 +30,7 @@
     "quotaTier": "abundant",
     "kind": "gemini",
     "find": [
+      "gemini-app-run",
       "gemini"
     ],
     "args": [

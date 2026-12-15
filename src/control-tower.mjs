@@ -219,6 +219,10 @@ export class ControlTower {
     qaNodesFilePath = stateFilePath
       ? path.join(path.dirname(stateFilePath), 'control-tower-qa-nodes.jsonl')
       : path.join(os.homedir(), '.config', 'raya', 'data', 'control-tower-qa-nodes.jsonl'),
+    antigravityBrainDirs = [
+      path.join(os.homedir(), '.gemini', 'antigravity', 'brain'),
+      path.join(os.homedir(), '.gemini', 'antigravity-cli', 'brain'),
+    ],
   } = {}) {
     this.store = store
     this.registry = registry
@@ -227,11 +231,305 @@ export class ControlTower {
     this.geminiTasksDir = geminiTasksDir
     this.stateFilePath = stateFilePath
     this.qaNodesFilePath = qaNodesFilePath
+    this.antigravityBrainDirs = Array.isArray(antigravityBrainDirs) ? antigravityBrainDirs.filter(Boolean) : []
     this.archivedIds = new Set()
     this._watcher = null
     this._qaWatcher = null
     this._debounceTimer = null
     this._loadArchived()
+    this._ensureReceiptGroupsTable()
+  }
+
+  _ensureReceiptGroupsTable() {
+    if (!this.store?.db) return
+    try {
+      this.store.db.exec(`
+        CREATE TABLE IF NOT EXISTS ct_receipt_groups (
+          task_id TEXT PRIMARY KEY,
+          run_id TEXT DEFAULT '',
+          workspace_id TEXT NOT NULL,
+          parent_run_id TEXT DEFAULT '',
+          parent_task_id TEXT DEFAULT '',
+          conversation_id TEXT DEFAULT '',
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_ct_rg_ws_conv ON ct_receipt_groups(workspace_id, conversation_id);
+        CREATE INDEX IF NOT EXISTS idx_ct_rg_parent ON ct_receipt_groups(parent_run_id);
+      `)
+    } catch {
+      // ignore schema init errors on mock stores
+    }
+  }
+
+  registerDispatchGroup({
+    taskId,
+    runId = '',
+    workspaceId,
+    parentRunId = '',
+    parentTaskId = '',
+    conversationId = '',
+  } = {}) {
+    const tid = String(taskId || '').trim()
+    const wsId = String(workspaceId || '').trim()
+    if (!tid || !wsId || !this.store?.db) return null
+    this._ensureReceiptGroupsTable()
+    const now = new Date().toISOString()
+    const record = {
+      taskId: tid,
+      runId: String(runId || '').trim(),
+      workspaceId: wsId,
+      parentRunId: String(parentRunId || '').trim(),
+      parentTaskId: String(parentTaskId || '').trim(),
+      conversationId: String(conversationId || '').trim(),
+      createdAt: now,
+    }
+    try {
+      this.store.db
+        .prepare(
+          `INSERT INTO ct_receipt_groups (
+            task_id, run_id, workspace_id, parent_run_id, parent_task_id, conversation_id, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(task_id) DO UPDATE SET
+            run_id = excluded.run_id,
+            workspace_id = excluded.workspace_id,
+            parent_run_id = excluded.parent_run_id,
+            parent_task_id = excluded.parent_task_id,
+            conversation_id = excluded.conversation_id`,
+        )
+        .run(
+          record.taskId,
+          record.runId,
+          record.workspaceId,
+          record.parentRunId,
+          record.parentTaskId,
+          record.conversationId,
+          record.createdAt,
+        )
+      return record
+    } catch {
+      return null
+    }
+  }
+
+  _listReceiptGroups(workspaceId) {
+    if (!this.store?.db) return []
+    this._ensureReceiptGroupsTable()
+    try {
+      return (
+        this.store.db
+          .prepare('SELECT * FROM ct_receipt_groups WHERE workspace_id = ? ORDER BY created_at ASC')
+          .all(String(workspaceId || '').trim()) || []
+      )
+    } catch {
+      return []
+    }
+  }
+
+  findActiveGroupTarget({ workspaceId, parentRunId = '', parentTaskId = '', conversationId = '' } = {}) {
+    const wsId = String(workspaceId || '').trim()
+    let pRunId = String(parentRunId || '').trim()
+    let pTaskId = String(parentTaskId || '').trim()
+    let convId = String(conversationId || '').trim()
+
+    if (!wsId || !this.store?.db) {
+      return { parentRunId: pRunId, parentTaskId: pTaskId, conversationId: convId, matched: false }
+    }
+    this._ensureReceiptGroupsTable()
+
+    if (pRunId) {
+      if (!this.archivedIds.has(pRunId)) {
+        const runRow = this._queryTable('SELECT id, task_id, status FROM ct_runs WHERE id = ? LIMIT 1', [pRunId])[0]
+        if (runRow && runRow.status !== 'cancelled') {
+          const meta = this._queryTable('SELECT * FROM ct_receipt_groups WHERE task_id = ? LIMIT 1', [runRow.task_id])[0]
+          return {
+            parentRunId: meta?.parent_run_id || runRow.id,
+            parentTaskId: meta?.parent_task_id || runRow.task_id,
+            conversationId: convId || meta?.conversation_id || '',
+            matched: true,
+          }
+        }
+        const groupRow = this._queryTable(
+          'SELECT * FROM ct_receipt_groups WHERE workspace_id = ? AND (run_id = ? OR parent_run_id = ?) ORDER BY created_at ASC LIMIT 1',
+          [wsId, pRunId, pRunId],
+        )[0]
+        if (groupRow) {
+          return {
+            parentRunId: groupRow.parent_run_id || groupRow.run_id || pRunId,
+            parentTaskId: groupRow.parent_task_id || groupRow.task_id || pTaskId,
+            conversationId: convId || groupRow.conversation_id || '',
+            matched: true,
+          }
+        }
+        if (pRunId.startsWith('ext-gemini-') || pRunId.startsWith('ext-group-')) {
+          return { parentRunId: pRunId, parentTaskId: pTaskId, conversationId: convId, matched: true }
+        }
+      }
+    }
+
+    if (pTaskId) {
+      const taskRow = this._queryTable(
+        'SELECT id, current_run_id, status FROM ct_tasks WHERE id = ? AND workspace_id = ? LIMIT 1',
+        [pTaskId, wsId],
+      )[0]
+      if (taskRow && taskRow.status !== 'cancelled') {
+        const runId = taskRow.current_run_id || ''
+        if (!runId || !this.archivedIds.has(runId)) {
+          const meta = this._queryTable('SELECT * FROM ct_receipt_groups WHERE task_id = ? LIMIT 1', [taskRow.id])[0]
+          return {
+            parentRunId: meta?.parent_run_id || runId || pRunId,
+            parentTaskId: meta?.parent_task_id || taskRow.id,
+            conversationId: convId || meta?.conversation_id || '',
+            matched: true,
+          }
+        }
+      }
+    }
+
+    if (convId) {
+      const rows = this._queryTable(
+        `SELECT g.*, t.status AS task_status, t.current_run_id
+         FROM ct_receipt_groups g
+         LEFT JOIN ct_tasks t ON t.id = g.task_id
+         WHERE g.workspace_id = ? AND g.conversation_id = ?
+         ORDER BY g.created_at ASC`,
+        [wsId, convId],
+      )
+      for (const row of rows) {
+        if (row.task_status === 'cancelled') continue
+        const candidateRunId = row.parent_run_id || row.run_id || row.current_run_id || ''
+        if (candidateRunId && this.archivedIds.has(candidateRunId)) continue
+        return {
+          parentRunId: candidateRunId,
+          parentTaskId: row.parent_task_id || row.task_id || '',
+          conversationId: convId,
+          matched: true,
+        }
+      }
+    }
+
+    return { parentRunId: pRunId, parentTaskId: pTaskId, conversationId: convId, matched: false }
+  }
+
+  _buildTranscriptTaskAttribution(taskIdsNeeded) {
+    const map = new Map()
+    if (!taskIdsNeeded || taskIdsNeeded.size === 0 || !this.antigravityBrainDirs.length) return map
+
+    const candidates = []
+    for (const brainDir of this.antigravityBrainDirs) {
+      try {
+        if (!fs.existsSync(brainDir)) continue
+        for (const entry of fs.readdirSync(brainDir, { withFileTypes: true })) {
+          if (!entry.isDirectory()) continue
+          const tPath = path.join(brainDir, entry.name, '.system_generated', 'logs', 'transcript.jsonl')
+          try {
+            const st = fs.statSync(tPath)
+            if (st.isFile()) {
+              candidates.push({ convId: entry.name, tPath, mtimeMs: st.mtimeMs })
+            }
+          } catch {
+            // ignore missing transcript
+          }
+        }
+      } catch {
+        // ignore unreadable brainDir
+      }
+    }
+
+    candidates.sort((a, b) => b.mtimeMs - a.mtimeMs)
+    const extractFromVal = (val, out) => {
+      if (val === null || val === undefined) return
+      if (typeof val === 'string') {
+        for (const m of val.matchAll(/\.gemini-task\/([A-Za-z0-9._-]+)(?:\/|$|\s|"|')/g)) {
+          if (m[1]) out.add(m[1])
+        }
+        for (const m of val.matchAll(/"(?:task_id|taskId)"\s*:\s*"([^"]+)"/g)) {
+          if (m[1]) out.add(m[1].trim())
+        }
+        return
+      }
+      if (Array.isArray(val)) {
+        for (const item of val) extractFromVal(item, out)
+        return
+      }
+      if (typeof val === 'object') {
+        for (const [k, v] of Object.entries(val)) {
+          if ((k === 'task_id' || k === 'taskId') && typeof v === 'string' && v.trim()) {
+            out.add(v.trim())
+          } else {
+            extractFromVal(v, out)
+          }
+        }
+      }
+    }
+
+    for (const cand of candidates.slice(0, 40)) {
+      if (map.size >= taskIdsNeeded.size) break
+      let raw = ''
+      try {
+        raw = fs.readFileSync(cand.tPath, 'utf8')
+      } catch {
+        continue
+      }
+      let maybeHit = false
+      for (const tid of taskIdsNeeded) {
+        if (!map.has(tid) && raw.includes(tid)) {
+          maybeHit = true
+          break
+        }
+      }
+      if (!maybeHit) continue
+
+      const foundIds = new Set()
+      for (const line of raw.split(/\r?\n/)) {
+        const trimmed = line.trim()
+        if (!trimmed) continue
+        let entry = null
+        try {
+          entry = JSON.parse(trimmed)
+        } catch {
+          continue
+        }
+        if (!entry || typeof entry !== 'object') continue
+        const entryType = String(entry.type || entry.kind || entry.event || '').toUpperCase()
+        const role = String(entry.role || entry.author || '').toLowerCase()
+        if (role === 'user' || role === 'human' || ['USER_INPUT', 'USER', 'USER_MESSAGE', 'HUMAN'].includes(entryType)) {
+          continue
+        }
+        const toolName = String(
+          entry.tool_name ||
+            entry.toolName ||
+            entry.name ||
+            entry.tool_call?.name ||
+            entry.toolCall?.name ||
+            entry.functionCall?.name ||
+            entry.functionResponse?.name ||
+            '',
+        ).toLowerCase()
+        const isToolEntry =
+          entryType.includes('TOOL') ||
+          entryType.includes('FUNCTION') ||
+          toolName.includes('gemini-app-run') ||
+          toolName.includes('gemini_app_run') ||
+          Boolean(
+            entry.tool_call ||
+              entry.toolCall ||
+              entry.tool_result ||
+              entry.toolResult ||
+              entry.functionCall ||
+              entry.functionResponse,
+          )
+        if (!isToolEntry) continue
+        extractFromVal(entry, foundIds)
+      }
+
+      for (const tid of foundIds) {
+        if (taskIdsNeeded.has(tid) && !map.has(tid)) {
+          map.set(tid, cand.convId)
+        }
+      }
+    }
+
+    return map
   }
 
   _loadArchived() {
@@ -578,6 +876,8 @@ export class ControlTower {
       archived,
       writeHolder: raw.writeHolder ?? null,
       taskId: raw.taskId ?? null,
+      parentRunId: raw.parentRunId || null,
+      conversationId: raw.conversationId || '',
       supersededByRunId,
       decisions: Array.isArray(raw.decisions) ? raw.decisions : [],
       outputVersion: raw.outputVersion || '',
@@ -922,6 +1222,16 @@ export class ControlTower {
       }
 
       const externalSid = data.conv_id || data.external_sid || data.externalSid || null
+      const explicitParentConv = String(
+        data.conversation_id ||
+          data.conversationId ||
+          data.parent_conv_id ||
+          data.parentConvId ||
+          data.origin_conv_id ||
+          data.originConvId ||
+          data.ag_conversation_id ||
+          '',
+      ).trim()
       const workspacePath = ws.path || dirPath || null
       const dateKey = getLocalDateKey(createdAt) || getLocalDateKey(updatedAt) || 'unknown'
       const relDir =
@@ -947,10 +1257,23 @@ export class ControlTower {
         deliverySummary,
         errorReason,
         externalSid,
+        parentConversationId: explicitParentConv,
         workspacePath,
         dateKey,
         theme,
       })
+    }
+
+    const needTranscriptAttr = new Set(
+      parsedItems.filter((it) => !it.parentConversationId).map((it) => it.taskId),
+    )
+    if (needTranscriptAttr.size > 0) {
+      const attrMap = this._buildTranscriptTaskAttribution(needTranscriptAttr)
+      for (const it of parsedItems) {
+        if (!it.parentConversationId && attrMap.has(it.taskId)) {
+          it.parentConversationId = attrMap.get(it.taskId)
+        }
+      }
     }
 
     const qaNodesByBucket = new Map()
@@ -985,11 +1308,15 @@ export class ControlTower {
       }
     }
 
-    // 同源聚合：同工作区 + 同日 + 命中同一显式主题桶（或同一 conv_id）且 >= 2 条时合并为一张长小票；单条保持原 ext-gemini-${taskId}
+    // 同源聚合：同工作区 + 同日 + 同一主会话（Antigravity conversationId/transcript）或同一主题桶/conv_id 且未归档时聚合为一张多分支长小票
     const groupMap = new Map()
     for (const item of parsedItems) {
       let groupKey = `single::${item.runId}`
-      if (item.theme) {
+      if (this.archivedIds.has(item.runId)) {
+        groupKey = `archived::${item.runId}`
+      } else if (item.parentConversationId) {
+        groupKey = `agconv::${item.ws.id}::${item.dateKey}::${item.parentConversationId}`
+      } else if (item.theme) {
         groupKey = `theme::${item.ws.id}::${item.dateKey}::${item.theme.key}`
       } else if (item.externalSid) {
         groupKey = `conv::${item.ws.id}::${item.dateKey}::${item.externalSid}`
@@ -1015,7 +1342,7 @@ export class ControlTower {
             files: [],
             errorReason: null,
             approvalId: null,
-            externalSid: null,
+            externalSid: item.parentConversationId || null,
             workspacePath: item.workspacePath,
           },
           {
@@ -1053,6 +1380,7 @@ export class ControlTower {
             title: item.title,
             chiefAgent: 'Antigravity',
             writeHolder: this._getWriteHolder(item.ws.id),
+            conversationId: item.parentConversationId || '',
             createdAt: item.createdAt,
             updatedAt: singleUpdatedAt,
             nodes,
@@ -1078,9 +1406,11 @@ export class ControlTower {
         first.updatedAt
       )
 
-      const bucketSlug = first.theme
-        ? first.theme.key
-        : String(first.externalSid || 'conv').replace(/[^a-zA-Z0-9_-]/g, '').slice(-12)
+      const bucketSlug = first.parentConversationId
+        ? `ag-${String(first.parentConversationId).replace(/[^a-zA-Z0-9_-]/g, '').slice(-12)}`
+        : first.theme
+          ? first.theme.key
+          : String(first.externalSid || 'conv').replace(/[^a-zA-Z0-9_-]/g, '').slice(-12)
       const groupId = `ext-group-${first.ws.id}-${first.dateKey}-${bucketSlug}`
       const groupTitle = first.theme
         ? `${first.theme.label}（${items.length} 轮）`
@@ -1094,12 +1424,14 @@ export class ControlTower {
           agent: 'Antigravity',
           status: 'done',
           time: earliestCreatedAt,
-          title: '同源任务聚合起点',
-          summary: `同日同主题聚合 ${items.length} 轮 Gemini 协同任务`,
+          title: first.parentConversationId ? '同会话多分支派发起点' : '同源任务聚合起点',
+          summary: first.parentConversationId
+            ? `同一主会话聚合 ${items.length} 条分支任务`
+            : `同日同主题聚合 ${items.length} 轮 Gemini 协同任务`,
           files: [],
           errorReason: null,
           approvalId: null,
-          externalSid: null,
+          externalSid: first.parentConversationId || null,
           workspacePath: first.workspacePath,
         },
       ]
@@ -1178,6 +1510,7 @@ export class ControlTower {
           title: groupTitle,
           chiefAgent: 'Antigravity',
           writeHolder: this._getWriteHolder(first.ws.id),
+          conversationId: first.parentConversationId || '',
           createdAt: earliestCreatedAt,
           updatedAt: latestUpdatedAt,
           nodes,
@@ -1244,8 +1577,12 @@ export class ControlTower {
         workspacePath: ws.path || null,
       })
     } else {
-      events.forEach((ev, idx) => {
-        const isLast = idx === events.length - 1
+      const hasPostStart = events.some((ev) => ev.type !== 'started')
+      const effectiveEvents = hasPostStart
+        ? events.filter((ev) => ev.type !== 'started')
+        : events
+      effectiveEvents.forEach((ev, idx) => {
+        const isLast = idx === effectiveEvents.length - 1
         const evTime = toIsoString(ev.createdAt, latestTime)
         if (toTimestamp(evTime) > toTimestamp(latestTime)) latestTime = evTime
 
@@ -1339,20 +1676,52 @@ export class ControlTower {
       currentReceiptsByWs.set(wsKey, list)
     }
 
-    // 按同一工作区内的 ct_dependencies 连通分量将多阶段协同任务聚合为一张长小票
+    // 按同一工作区内的 ct_dependencies + ct_receipt_groups（同父单 / 同主会话）连通分量聚合为多分支长小票
     for (const [wsId, wsItems] of currentReceiptsByWs.entries()) {
       const dag = typeof this.taskGraph.getWorkspaceDag === 'function'
         ? this.taskGraph.getWorkspaceDag(wsId)
         : null
+      const groupRows = this._listReceiptGroups(wsId)
+      const metaByTask = new Map(groupRows.map((g) => [g.task_id, g]))
+      const taskIdByRunId = new Map(wsItems.map((it) => [it.run.id, it.task.id]))
       const adj = new Map()
+      const connect = (a, b) => {
+        if (!a || !b || a === b) return
+        if (!adj.has(a)) adj.set(a, new Set())
+        if (!adj.has(b)) adj.set(b, new Set())
+        adj.get(a).add(b)
+        adj.get(b).add(a)
+      }
       for (const it of wsItems) {
         if (!adj.has(it.task.id)) adj.set(it.task.id, new Set())
       }
       for (const dep of dag?.dependencies || []) {
-        if (!adj.has(dep.taskId)) adj.set(dep.taskId, new Set())
-        if (!adj.has(dep.dependsOnTaskId)) adj.set(dep.dependsOnTaskId, new Set())
-        adj.get(dep.taskId).add(dep.dependsOnTaskId)
-        adj.get(dep.dependsOnTaskId).add(dep.taskId)
+        connect(dep.taskId, dep.dependsOnTaskId)
+      }
+
+      // 依据 parentTaskId / parentRunId / 同主会话 conversationId（未归档且同日）连接同源分支
+      const byParentRun = new Map()
+      const byConvDay = new Map()
+      for (const it of wsItems) {
+        const meta = metaByTask.get(it.task.id)
+        if (!meta) continue
+        if (meta.parent_task_id && adj.has(meta.parent_task_id)) {
+          connect(it.task.id, meta.parent_task_id)
+        }
+        if (meta.parent_run_id) {
+          const targetTid = taskIdByRunId.get(meta.parent_run_id)
+          if (targetTid) connect(it.task.id, targetTid)
+          const prevTid = byParentRun.get(meta.parent_run_id)
+          if (prevTid) connect(it.task.id, prevTid)
+          else byParentRun.set(meta.parent_run_id, it.task.id)
+        }
+        if (meta.conversation_id && !this.archivedIds.has(it.run.id)) {
+          const dayKey = getLocalDateKey(it.run.createdAt || it.task.createdAt) || 'today'
+          const convKey = `${meta.conversation_id}::${dayKey}`
+          const prevTid = byConvDay.get(convKey)
+          if (prevTid) connect(it.task.id, prevTid)
+          else byConvDay.set(convKey, it.task.id)
+        }
       }
 
       const visited = new Set()
@@ -1387,6 +1756,7 @@ export class ControlTower {
       for (const group of compGroups.values()) {
         if (group.length === 1) {
           const { task, run, events, ws } = group[0]
+          const meta = metaByTask.get(task.id)
           const isCurrentRun = task.currentRunId === run.id
           const built = this._buildTaskGraphNodes({ task, run, events, ws, includeOrigin: true, allowMerge: true })
           runs.push(
@@ -1398,6 +1768,8 @@ export class ControlTower {
               chiefAgent: built.agentName,
               writeHolder: this._getWriteHolder(ws.id),
               taskId: task.id,
+              parentRunId: meta?.parent_run_id || null,
+              conversationId: meta?.conversation_id || '',
               supersededByRunId: run.supersededByRunId,
               decisions: task.decisions,
               outputVersion: task.outputVersion,
@@ -1411,23 +1783,35 @@ export class ControlTower {
         }
 
         const ws = group[0].ws
-        const builtItems = group.map((it, idx) => ({
-          ...it,
-          idx,
-          isCurrentRun: it.task.currentRunId === it.run.id,
-          built: this._buildTaskGraphNodes({
-            task: it.task,
-            run: it.run,
-            events: it.events,
-            ws,
-            includeOrigin: false,
-            allowMerge: false,
-          }),
-        }))
+        const builtItems = group
+          .map((it, idx) => ({
+            ...it,
+            idx,
+            meta: metaByTask.get(it.task.id) || null,
+            isCurrentRun: it.task.currentRunId === it.run.id,
+            built: this._buildTaskGraphNodes({
+              task: it.task,
+              run: it.run,
+              events: it.events,
+              ws,
+              includeOrigin: false,
+              allowMerge: false,
+            }),
+          }))
+          .sort((a, b) => toTimestamp(a.built.createdAt) - toTimestamp(b.built.createdAt))
 
-        // 选择主代表 run（优先 needs_review > blocked/failed > running > 最新 updatedAt）
+        const explicitParentRunId =
+          builtItems.map((x) => x.meta?.parent_run_id).find((v) => v && String(v).trim()) || null
+        const sharedConvId =
+          builtItems.map((x) => x.meta?.conversation_id).find((v) => v && String(v).trim()) || ''
+        const hasReceiptGroupLink = Boolean(
+          explicitParentRunId || sharedConvId || builtItems.some((x) => x.meta?.parent_task_id)
+        )
+
+        // 选择主代表 run（优先 needs_review；其次若显式指定了 parentRunId 且在组内则锚定主单 ID；否则按异常>运行>最新排序）
         const rankItem = (x) => {
           if (x.isCurrentRun && x.task.status === 'needs_review') return 0
+          if (explicitParentRunId && x.run.id === explicitParentRunId) return 0.5
           if (x.run.status === 'blocked' || x.run.status === 'failed') return 1
           if (x.run.status === 'running' || x.run.status === 'dispatched') return 2
           return 3
@@ -1458,7 +1842,9 @@ export class ControlTower {
         }
 
         const firstTask = builtItems[0].task
-        const planTitle = `${firstTask.title}（${builtItems.length} 阶段协同）`
+        const planTitle = hasReceiptGroupLink
+          ? `${firstTask.title}（${builtItems.length} 分支协同）`
+          : `${firstTask.title}（${builtItems.length} 阶段协同）`
         const allNodes = [
           {
             id: `${primary.run.id}:origin`,
@@ -1466,15 +1852,17 @@ export class ControlTower {
             agent: 'Antigravity',
             status: 'done',
             time: earliestCreatedAt,
-            title: `协同任务图 · ${firstTask.title}`,
+            title: hasReceiptGroupLink ? `主任务多分支派发 · ${firstTask.title}` : `协同任务图 · ${firstTask.title}`,
             summary: truncateText(
-              `同图聚合 ${builtItems.length} 阶段：${builtItems.map((x) => x.task.title).join(' → ')}`,
+              hasReceiptGroupLink
+                ? `同会话/父单聚合 ${builtItems.length} 条分支：${builtItems.map((x) => `${x.built.agentName}(${x.task.title})`).join(' + ')}`
+                : `同图聚合 ${builtItems.length} 阶段：${builtItems.map((x) => x.task.title).join(' → ')}`,
               140
             ),
             files: [],
             errorReason: null,
             approvalId: null,
-            externalSid: null,
+            externalSid: sharedConvId || null,
             taskId: firstTask.id,
             workspacePath: ws.path || null,
           },
@@ -1498,6 +1886,8 @@ export class ControlTower {
             chiefAgent: 'Antigravity',
             writeHolder: this._getWriteHolder(ws.id),
             taskId: primary.task.id,
+            parentRunId: explicitParentRunId,
+            conversationId: sharedConvId,
             supersededByRunId: null,
             decisions: mergedDecisions,
             outputVersion: primary.task.outputVersion || '',
@@ -1513,12 +1903,106 @@ export class ControlTower {
     return { runs }
   }
 
+  _fuseRunsByConversationOrParent(taskGraphRuns, sourceBRuns) {
+    if (taskGraphRuns.length === 0 || sourceBRuns.length === 0) {
+      return { taskGraphRuns, sourceBRuns }
+    }
+
+    const consumedSourceB = new Set()
+    const fusedTaskGraphRuns = taskGraphRuns.map((tgRun) => {
+      if (tgRun.archived) return tgRun
+      const tgDay = getLocalDateKey(tgRun.createdAt || tgRun.updatedAt)
+      const matchedB = sourceBRuns.filter((bRun, idx) => {
+        if (consumedSourceB.has(idx) || bRun.archived) return false
+        if (String(bRun.workspaceId) !== String(tgRun.workspaceId)) return false
+        if (tgRun.parentRunId && tgRun.parentRunId === bRun.id) return true
+        if (tgRun.conversationId && bRun.conversationId && tgRun.conversationId === bRun.conversationId) {
+          const bDay = getLocalDateKey(bRun.createdAt || bRun.updatedAt)
+          return !tgDay || !bDay || tgDay === bDay
+        }
+        return false
+      })
+      if (matchedB.length === 0) return tgRun
+
+      for (const bRun of matchedB) {
+        const idx = sourceBRuns.indexOf(bRun)
+        if (idx >= 0) consumedSourceB.add(idx)
+      }
+
+      const anchorId =
+        tgRun.parentRunId && matchedB.some((b) => b.id === tgRun.parentRunId)
+          ? tgRun.parentRunId
+          : tgRun.id
+      const originNode =
+        matchedB[0].nodes.find((n) => n.stepType === 'origin') ||
+        tgRun.nodes.find((n) => n.stepType === 'origin') || {
+          id: `${anchorId}:origin`,
+          stepType: 'origin',
+          agent: 'Antigravity',
+          status: 'done',
+          time: tgRun.createdAt,
+          title: tgRun.title,
+          summary: '同会话跨端多分支协同',
+          files: [],
+          errorReason: null,
+          approvalId: null,
+          externalSid: tgRun.conversationId || null,
+          workspacePath: null,
+        }
+
+      const seenNodeIds = new Set([originNode.id])
+      const mergedNodes = [originNode]
+      for (const r of [...matchedB, tgRun]) {
+        for (const n of r.nodes || []) {
+          if (n.stepType === 'origin' || seenNodeIds.has(n.id)) continue
+          seenNodeIds.add(n.id)
+          mergedNodes.push(n)
+        }
+      }
+
+      const allTimestamps = [tgRun, ...matchedB]
+      const createdAt = allTimestamps.reduce(
+        (min, r) => (toTimestamp(r.createdAt) < toTimestamp(min) ? r.createdAt : min),
+        tgRun.createdAt,
+      )
+      const updatedAt = allTimestamps.reduce(
+        (max, r) => (toTimestamp(r.updatedAt) > toTimestamp(max) ? r.updatedAt : max),
+        tgRun.updatedAt,
+      )
+
+      const branchCount = mergedNodes.filter((n) => n.stepType !== 'origin' && n.stepType !== 'merge').length
+      const baseTitle = String(matchedB[0].title || tgRun.title).replace(/（\d+\s*(?:轮|分支协同|阶段协同)）$/, '')
+      return this._finalizeRun({
+        id: anchorId,
+        workspaceId: tgRun.workspaceId,
+        workspaceName: tgRun.workspaceName,
+        title: `${baseTitle}（${branchCount} 分支协同）`,
+        chiefAgent: 'Antigravity',
+        writeHolder: tgRun.writeHolder ?? matchedB[0].writeHolder ?? null,
+        taskId: tgRun.taskId,
+        parentRunId: tgRun.parentRunId || anchorId,
+        conversationId: tgRun.conversationId || matchedB[0].conversationId || '',
+        supersededByRunId: tgRun.supersededByRunId,
+        decisions: tgRun.decisions,
+        outputVersion: tgRun.outputVersion,
+        needsReview: tgRun.needsReview,
+        createdAt,
+        updatedAt,
+        nodes: mergedNodes,
+      })
+    })
+
+    const remainingSourceB = sourceBRuns.filter((_, idx) => !consumedSourceB.has(idx))
+    return { taskGraphRuns: fusedTaskGraphRuns, sourceBRuns: remainingSourceB }
+  }
+
   _collectAllRuns() {
     const workspaces = this._getWorkspaces()
     const sourceA = this._collectSourceARuns(workspaces)
     const sourceB = this._collectSourceBRuns(workspaces, sourceA.coveredTaskIds)
     const sourceTaskGraph = this._collectTaskGraphRuns(workspaces)
-    const allRuns = [...sourceTaskGraph.runs, ...sourceA.runs, ...sourceB.runs]
+    const fused = this._fuseRunsByConversationOrParent(sourceTaskGraph.runs, sourceB.runs)
+    const allRuns = [...fused.taskGraphRuns, ...sourceA.runs, ...fused.sourceBRuns]
     const quietCronCount = sourceA.quietCronCount + sourceB.quietCronCount
     return { allRuns, quietCronCount, workspaces }
   }
