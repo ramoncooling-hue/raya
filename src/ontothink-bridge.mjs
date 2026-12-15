@@ -132,7 +132,7 @@ export class OntoThinkBridge {
   constructor({
     dataDir,
     registry = null,
-    wikiRoot = path.join(os.homedir(), 'Documents', 'local-wiki', 'wiki', 'wiki'),
+    wikiRoot = path.join(os.homedir(), 'Documents', 'local-wiki', 'kb', 'wiki'),
   } = {}) {
     if (!dataDir) throw new Error('OntoThinkBridge requires dataDir')
     this.dataDir = path.resolve(dataDir)

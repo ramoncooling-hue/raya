@@ -146,7 +146,7 @@ test('Step 1.3: scanGeminiAppSessions excludes dispatched pool slots, maps pinne
     const ws02 = path.join(docsRoot, '02-raya-control-tower')
     const ws03 = path.join(docsRoot, '03-indie-saas')
     const ws06 = path.join(docsRoot, '06-design-system')
-    const ws07 = path.join(docsRoot, '04-industry-research')
+    const ws07 = path.join(docsRoot, '07-collab-project')
     const ws12 = path.join(docsRoot, '12-能源行业工作')
     for (const p of [ws02, ws03, ws06, ws07, ws12]) mkdirSync(p, { recursive: true })
 
@@ -169,7 +169,7 @@ test('Step 1.3: scanGeminiAppSessions excludes dispatched pool slots, maps pinne
 
     // 2. Mock ~/.gemini/tasks/c_direct02/backup/...
     const tasksDir = path.join(dir, 'gemini-tasks')
-    mkdirSync(path.join(tasksDir, 'c_direct02', 'backup', 'Users', 'tester', 'Documents', '04-industry-research'), {
+    mkdirSync(path.join(tasksDir, 'c_direct02', 'backup', 'Users', 'tester', 'Documents', '07-collab-project'), {
       recursive: true,
     })
 
@@ -254,7 +254,7 @@ test('Step 1.5: scanAntigravitySessions reads conversation_summaries.db (native 
       )
     `)
 
-    const cjkUri = 'file://$HOME/Documents/02-%E8%B6%85%E7%BA%A7Agent%E7%B3%BB%E7%BB%9F'
+    const cjkUri = 'file://$HOME/Documents/02-raya-%E6%8E%A7%E5%88%B6%E5%A1%94'
     const insert = db.prepare(`
       INSERT INTO conversation_summaries
       (conversation_id, title, preview, last_modified_time, workspace_uris, source, app_data_dir, nesting_depth, killed)
@@ -293,7 +293,7 @@ test('Step 1.5: scanAntigravitySessions reads conversation_summaries.db (native 
     assert.ok(deskItem)
     assert.equal(deskItem.title, 'Raya 与 AGV 会话对齐方案')
     assert.equal(deskItem.nativeChannel, 'agv-desktop')
-    assert.equal(deskItem.cwd, '$HOME/Documents/02-raya-control-tower')
+    assert.equal(deskItem.cwd, '$HOME/Documents/02-raya-控制塔')
     assert.equal(cliItem.title, '检查部署脚本状态')
     assert.equal(cliItem.nativeChannel, 'agv-cli')
     assert.equal(cliItem.messages.length, 2)

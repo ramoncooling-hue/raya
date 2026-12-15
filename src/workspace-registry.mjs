@@ -170,10 +170,10 @@ export class WorkspaceRegistry {
     return { ok: true, file, row }
   }
 
-  // Orca --precheck 思路：先扫描 local-wiki/wiki/raw/提炼md/ 是否有 pending 文件，无新料绝不唤醒 DSH
+  // Orca --precheck 思路：先扫描 local-wiki/kb/raw/提炼md/ 是否有 pending 文件，无新料绝不唤醒 DSH
   precheckWikiQueue() {
     const candidates = [
-      path.join(this.docsRoot, 'local-wiki', 'wiki', 'raw', '提炼md'),
+      path.join(this.docsRoot, 'local-wiki', 'kb', 'raw', '提炼md'),
       path.join(this.docsRoot, 'LLMWiki', 'wiki', 'raw', '提炼md'),
     ]
     const dir = candidates.find((d) => existsSync(d))

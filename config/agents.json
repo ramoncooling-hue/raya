@@ -2,6 +2,7 @@
   {
     "id": "Antigravity",
     "aliases": [
+      "反重力",
       "agy",
       "antigravity"
     ],
@@ -22,7 +23,8 @@
     "id": "Gemini",
     "aliases": [
       "gemini",
-      "flash"
+      "flash",
+      "gemini-dev"
     ],
     "name": "Gemini",
     "role": "Frontend & Core Builder · UI/UX & rapid iteration",
@@ -46,7 +48,8 @@
     "aliases": [
       "workbuddy",
       "codebuddy",
-      "wb"
+      "wb",
+      "wb-dev"
     ],
     "name": "WorkBuddy",
     "role": "Full-Stack Builder · ACP / Native Steer",
@@ -108,5 +111,22 @@
     "acceptsProactiveInput": true,
     "nativeSteer": false,
     "interactivePermission": true
+  },
+  {
+    "id": "ExternalBridge",
+    "aliases": [
+      "外部桥",
+      "externalbridge",
+      "bridge"
+    ],
+    "name": "ExternalBridge",
+    "role": "Read-only external inbox & approval bridge · Owner-only tasks",
+    "roleTag": "bridge",
+    "quotaTier": "internal",
+    "kind": "bridge",
+    "find": [],
+    "acceptsProactiveInput": false,
+    "nativeSteer": false,
+    "interactivePermission": false
   }
 ]

@@ -624,7 +624,7 @@ export class AdapterRuntime {
     if (!runEnv.CODEBUDDY_API_KEY) {
       const candidateKeyFiles = [
         process.env.RAYA_WB_GATEWAY_KEY_FILE,
-        path.join(os.homedir(), 'Documents', '04-industry-research', '03-deliverables', 'local-gateway', '.local-gateway-key'),
+        path.join(os.homedir(), 'Documents', '07-collab-project', '03-deliverables', 'local-gateway', '.local-gateway-key'),
         path.join(os.homedir(), '.config', 'raya', 'workbuddy-gateway.key'),
       ].filter(Boolean)
       for (const f of candidateKeyFiles) {

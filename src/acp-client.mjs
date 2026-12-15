@@ -44,8 +44,10 @@ export function resolveAcpModelOption(configOptions = [], requestedModel = null)
   const current = modelOpt.currentValue || null
   const rawReq = String(requestedModel || '').trim()
   if (!rawReq) {
-    // 未指定时，严格按免费/超低倍率优先级锁定：混元 4 Flash 免费版 > 混元 4 Flash 低倍率付费版（不再误用 DeepSeek V4.1 Flash）
+    // 未指定时，按 DSH 默认首选优先级锁定：DeepSeek V4.1 Flash 0.11 倍率主力 > 混元 4 Flash 免费版备选 > 低倍率付费版
     const preferredOrder = [
+      '["workbuddy","deepseek-v4.1-flash"]',
+      '["workbuddy-global","deepseek-v4.1-flash"]',
       '["workbuddy","hy4flash-free"]',
       '["workbuddy-global","hy4flash-free"]',
       '["workbuddy","hy4flash"]',

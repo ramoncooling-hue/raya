@@ -600,6 +600,7 @@ test('Step 1.7: HTTP API runs/dispatch/done/gate/inbox/cancel 与 CLI 端到端�
     apiToken: 'tok-orch-1234567890',
     enableWatcher: false,
     disableBrainLocalCli: true,
+    disableOrchAutoWake: true,
   })
   // 测试环境不拉起真实子 Agent 回合，纯状态机驱动
   app.orchEngine.dispatchChild = null

@@ -13,7 +13,7 @@ const GRAPH_CACHE_TTL_MS = 30 * 1000
 function resolveWikiBase(docsRoot, wikiBaseDir) {
   if (wikiBaseDir) return wikiBaseDir
   if (process.env.RAYA_WIKI_BASE) return process.env.RAYA_WIKI_BASE
-  const preferred = path.join(docsRoot || '', 'local-wiki', 'wiki')
+  const preferred = path.join(docsRoot || '', 'local-wiki', 'kb')
   const alt = path.join(docsRoot || '', 'LLMWiki', 'wiki')
   if (existsSync(preferred)) return preferred
   if (existsSync(alt)) return alt

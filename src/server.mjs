@@ -34,6 +34,7 @@ import { OntoThinkBridge } from './ontothink-bridge.mjs'
 import { ControlTower } from './control-tower.mjs'
 import { TaskGraph } from './task-graph.mjs'
 import { jumpToNativeAgent } from './native-jumper.mjs'
+import { GeminiManualWatcher } from './gemini-manual-watcher.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
@@ -214,6 +215,8 @@ function collectAgentModels() {
       name: 'DeepSeek Harness',
       models: Array.from(
         new Set([
+          'workbuddy/deepseek-v4.1-flash',
+          'workbuddy-global/deepseek-v4.1-flash',
           'workbuddy/hy4flash-free',
           'workbuddy-global/hy4flash-free',
           'workbuddy/hy4flash',
@@ -221,7 +224,7 @@ function collectAgentModels() {
           ...(dsh?.models?.length ? dsh.models : ['deepseek-v4.1-flash-1017', 'claude-sonnet-5', 'gemini-4-neon']),
         ]),
       ),
-      defaultModel: 'workbuddy/hy4flash-free',
+      defaultModel: 'workbuddy/deepseek-v4.1-flash',
       defaultProvider: 'workbuddy',
       source: dsh ? 'dsh-acp-profile' : 'reasonable-default',
     },
@@ -1213,11 +1216,54 @@ export function createRayaServer({
     }
   }
 
+  const effectiveGeminiTasksDir =
+    controlTowerGeminiTasksDir !== undefined
+      ? controlTowerGeminiTasksDir
+      : process.env.GEMINI_APP_RUN_STATE_DIR
+        ? path.join(process.env.GEMINI_APP_RUN_STATE_DIR, 'tasks')
+        : '/tmp/gemini-app-run-state/tasks'
+
+  const geminiManualWatcher = new GeminiManualWatcher({
+    stateFilePath: path.join(store.dataDir || dataDir, 'gemini-manual-sessions.json'),
+    getExcludedConvIds: () => {
+      const ids = new Set()
+      if (effectiveGeminiTasksDir && existsSync(effectiveGeminiTasksDir)) {
+        try {
+          for (const name of readdirSync(effectiveGeminiTasksDir)) {
+            if (!name.endsWith('.json')) continue
+            try {
+              const raw = JSON.parse(readFileSync(path.join(effectiveGeminiTasksDir, name), 'utf8'))
+              const cid = raw?.conv_id || raw?.external_sid || raw?.externalSid
+              if (cid && String(cid).trim()) ids.add(String(cid).trim())
+            } catch { /* ignore */ }
+          }
+        } catch { /* ignore */ }
+      }
+      if (store.db) {
+        try {
+          for (const row of store.db.prepare("SELECT external_sid FROM sessions WHERE external_sid IS NOT NULL AND external_sid != ''").all()) {
+            if (row?.external_sid) ids.add(String(row.external_sid).trim())
+          }
+        } catch { /* ignore */ }
+        try {
+          for (const row of store.db.prepare("SELECT session_ref FROM ct_runs WHERE session_ref IS NOT NULL AND session_ref != ''").all()) {
+            if (row?.session_ref) ids.add(String(row.session_ref).trim())
+          }
+        } catch { /* ignore */ }
+      }
+      return ids
+    },
+    onChanged: () => {
+      broadcast('controlTower.updated', { reason: 'gemini_manual_updated', at: new Date().toISOString() })
+    },
+  })
+
   const controlTower = new ControlTower({
     store,
     registry,
     taskGraph,
     broadcast,
+    geminiManualWatcher,
     ...(controlTowerGeminiTasksDir !== undefined ? { geminiTasksDir: controlTowerGeminiTasksDir } : {}),
     ...(controlTowerStateFilePath !== undefined ? { stateFilePath: controlTowerStateFilePath } : {}),
   })
@@ -1233,7 +1279,7 @@ export function createRayaServer({
     workspaceId: '02',
     agent: 'DSH',
     accessMode: 'read',
-    prompt: '扫描 local-wiki/wiki/raw/提炼md/ 中待处理文档，生成 propose-only 知识提案摘要。',
+    prompt: '扫描 local-wiki/kb/raw/提炼md/ 中待处理文档，生成 propose-only 知识提案摘要。',
     precheck: () => {
       const q = registry.precheckWikiQueue()
       return {
@@ -1578,7 +1624,10 @@ export function createRayaServer({
             resolved = path.resolve(ws.path, String(body.relativePath || rawPath))
           }
         }
-        if (!resolved || (!resolved.startsWith(`${docsRoot}${path.sep}`) && resolved !== docsRoot)) {
+        const allowedLessonsMd = path.resolve(store.dataDir || dataDir, 'wall-lessons.md')
+        const isInsideDocsRoot = resolved && (resolved.startsWith(`${docsRoot}${path.sep}`) || resolved === docsRoot)
+        const isAllowedLessonsMd = resolved && resolved === allowedLessonsMd
+        if (!resolved || (!isInsideDocsRoot && !isAllowedLessonsMd)) {
           return json(res, 403, { ok: false, error: '仅允许打开工作区根目录内的本地文件' }, req)
         }
         if (!existsSync(resolved)) {
@@ -1958,7 +2007,7 @@ export function createRayaServer({
         if (!rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) {
           return json(res, 403, { ok: false, code: 'path_escape', error: '路径不可逃逸 Wiki 目录' }, req)
         }
-        const effectiveWikiRoot = ontothinkBridge.wikiRoot || path.join(os.homedir(), 'Documents', 'local-wiki', 'wiki', 'wiki')
+        const effectiveWikiRoot = ontothinkBridge.wikiRoot || path.join(os.homedir(), 'Documents', 'local-wiki', 'kb', 'wiki')
         const target = resolveWithin(effectiveWikiRoot, rel)
         if (!target) {
           return json(res, 403, { ok: false, code: 'path_escape', error: '路径不可逃逸 Wiki 目录' }, req)
@@ -2633,6 +2682,320 @@ export function createRayaServer({
         )
         return json(res, 200, { ok: true, ...controlTower.listRuns({ workspaceId, includeArchived }) }, req)
       }
+      const wallLessonsPath = path.join(store.dataDir || dataDir, 'wall-lessons.json')
+      const wallLessonsMdPath = path.join(store.dataDir || dataDir, 'wall-lessons.md')
+      const resolveDeliverableLedgerPath = () => {
+        const candidates = [
+          path.join(registry.docsRoot || path.join(os.homedir(), 'Documents'), '02-raya-control-tower', '03-deliverables', '20261215_Raya吃一堑长一智复盘账本_v1.md'),
+          path.resolve(ROOT, '../../03-deliverables/20261215_Raya吃一堑长一智复盘账本_v1.md'),
+        ]
+        for (const p of candidates) {
+          if (existsSync(p)) return p
+        }
+        return null
+      }
+      const readWallLessons = () => {
+        try {
+          if (!existsSync(wallLessonsPath)) return {}
+          const raw = JSON.parse(readFileSync(wallLessonsPath, 'utf8'))
+          const src = raw && typeof raw === 'object' && raw.lessons && typeof raw.lessons === 'object' ? raw.lessons : raw
+          if (!src || typeof src !== 'object' || Array.isArray(src)) return {}
+          const out = {}
+          for (const [k, v] of Object.entries(src)) {
+            const id = String(k || '').trim()
+            if (!id || !v || typeof v !== 'object') continue
+            out[id] = {
+              pit: String(v.pit || '').slice(0, 600),
+              lesson: String(v.lesson || '').slice(0, 600),
+              updatedAt: String(v.updatedAt || ''),
+            }
+          }
+          return out
+        } catch {
+          return {}
+        }
+      }
+      const classifyLessonFingerprint = (pitRaw, lessonRaw) => {
+        const pit = String(pitRaw || '').trim()
+        const lesson = String(lessonRaw || '').trim()
+        const normText = (s) => s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '')
+        const hay = `${pit} ${lesson}`
+        if (pit || lesson) {
+          const keyNorm = normText(`${pit}|${lesson}`)
+          if (keyNorm.length >= 6) {
+            let label = ''
+            if (/退出码\s*13|exit\s*13|挂载未命中|父目录.*文稿|documents.*挂载/i.test(hay)) label = '退出码 13 挂载未命中'
+            else if (/退出码\s*18|exit\s*18|tcc|辅助功能权限/i.test(hay)) label = '退出码 18 辅助功能权限'
+            else if (/退出码\s*14|exit\s*14|axvalue/i.test(hay)) label = '退出码 14 AXValue 写入失败'
+            else if (/信号\s*15|sigterm|服务重启|进程重启/i.test(hay)) label = '信号 15 与服务重启中断'
+            else if (/主窗口未就绪|最小化|ax\s*句柄/i.test(hay)) label = '主窗口未就绪 / AX 句柄丢失'
+            else if (/防串话|盲扫|旧槽位/i.test(hay)) label = '防串话与盲扫卡顿'
+            else label = (pit || lesson).slice(0, 42)
+            return { key: `txt:${keyNorm.slice(0, 120)}`, label }
+          }
+        }
+        if (/退出码\s*13|exit\s*13|挂载未命中|父目录.*文稿|documents.*挂载/i.test(hay)) {
+          return { key: 'err:exit13-mount', label: '退出码 13 挂载未命中' }
+        }
+        if (/退出码\s*18|exit\s*18|tcc|辅助功能权限/i.test(hay)) {
+          return { key: 'err:exit18-tcc', label: '退出码 18 辅助功能权限' }
+        }
+        if (/退出码\s*14|exit\s*14|axvalue/i.test(hay)) {
+          return { key: 'err:exit14-axvalue', label: '退出码 14 AXValue 写入失败' }
+        }
+        if (/信号\s*15|sigterm|服务重启|进程重启/i.test(hay)) {
+          return { key: 'err:sigterm-restart', label: '信号 15 与服务重启中断' }
+        }
+        if (/主窗口未就绪|最小化|ax\s*句柄/i.test(hay)) {
+          return { key: 'err:window-not-ready', label: '主窗口未就绪 / AX 句柄丢失' }
+        }
+        if (/防串话|盲扫|旧槽位/i.test(hay)) {
+          return { key: 'err:crosstalk-scan', label: '防串话与盲扫卡顿' }
+        }
+        const fallback = normText(pit || lesson).slice(0, 32) || 'other'
+        return { key: `err:${fallback}`, label: (pit || lesson || '其他异常复盘').slice(0, 42) }
+      }
+      const buildWallLessonsMarkdown = (lessonsObj) => {
+        const entries = Object.entries(lessonsObj || {}).filter(([id, v]) => id && v && typeof v === 'object')
+        const deliverablePath = resolveDeliverableLedgerPath()
+        let deliverableMd = ''
+        if (deliverablePath) {
+          try {
+            deliverableMd = readFileSync(deliverablePath, 'utf8').trim()
+          } catch { /* ignore */ }
+        }
+        if (entries.length === 0) {
+          if (deliverableMd) return deliverableMd
+          return [
+            '# Raya 4.0 · 吃一堑，长一智 复盘账本',
+            '',
+            '> 本账本由 Raya 控制塔自动归集同类报错小票并提炼根因与避坑经验，持续追加更新。',
+            '',
+            '当前暂无已保存的复盘经验。点击小票墙中的复盘卡片即可记录「⚠️ 踩过的堑」与「💡 长了一智」。',
+          ].join('\n')
+        }
+        let runsById = new Map()
+        try {
+          const list = controlTower.listRuns({ includeArchived: true }).runs || []
+          runsById = new Map(list.map((r) => [String(r.id), r]))
+        } catch { /* ignore */ }
+
+        const groupMap = new Map()
+        const coveredCodes = new Set()
+        for (const [runId, item] of entries) {
+          const run = runsById.get(String(runId)) || null
+          const pit = String(item.pit || '').trim()
+          const lesson = String(item.lesson || '').trim()
+          const fp = classifyLessonFingerprint(pit, lesson)
+          let g = groupMap.get(fp.key)
+          if (!g) {
+            g = {
+              key: fp.key,
+              label: fp.label,
+              pit,
+              lesson,
+              updatedAt: String(item.updatedAt || ''),
+              projects: new Set(),
+              codes: [],
+              runIds: [],
+            }
+            groupMap.set(fp.key, g)
+          }
+          g.runIds.push(runId)
+          const code = run?.code ? `#${String(run.code).replace(/^#/, '')}` : `#${runId}`
+          if (!g.codes.includes(code)) g.codes.push(code)
+          coveredCodes.add(code.toUpperCase())
+          if (run?.workspaceName || run?.workspaceId) {
+            g.projects.add(String(run.workspaceName || run.workspaceId))
+          }
+          if (pit && !g.pit) g.pit = pit
+          if (lesson && !g.lesson) g.lesson = lesson
+          if (String(item.updatedAt || '') > g.updatedAt) g.updatedAt = String(item.updatedAt || '')
+        }
+
+        const groups = Array.from(groupMap.values()).sort(
+          (a, b) => b.runIds.length - a.runIds.length || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')),
+        )
+        const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19)
+        const lines = [
+          '# Raya 4.0 · 吃一堑，长一智 复盘账本',
+          '',
+          `> 本账本由 Raya 控制塔自动归集同类报错小票并提炼根因与避坑经验，持续追加更新（最近同步：${nowStr} · 共归并 ${groups.length} 类根因 / ${entries.length} 张复盘小票）。`,
+          '',
+        ]
+        groups.forEach((g, idx) => {
+          lines.push('---', '')
+          lines.push(`## ${idx + 1}. ${g.label} · 累计 \`×${g.runIds.length}\` 次`, '')
+          if (g.projects.size > 0) {
+            lines.push(`- **涉及项目**：${Array.from(g.projects).map((p) => `\`${p}\``).join('、')}`)
+          }
+          lines.push(`- **归并票号**：${g.codes.map((c) => `\`${c}\``).join('、')}`)
+          lines.push('- **⚠️ 踩过的堑**：')
+          lines.push(`  - ${g.pit || '（待补充根因说明）'}`)
+          lines.push('- **💡 长了一智**：')
+          lines.push(`  - ${g.lesson || '（待补充避坑经验）'}`)
+          lines.push('')
+        })
+
+        if (deliverableMd) {
+          const extraBlocks = deliverableMd
+            .split(/\n(?=##\s+\d+\.)/)
+            .slice(1)
+            .filter((blk) => {
+              const codesInBlk = Array.from(blk.matchAll(/#R-[A-Z0-9]+/gi)).map((m) => m[0].toUpperCase())
+              if (codesInBlk.length === 0) return false
+              return codesInBlk.some((c) => !coveredCodes.has(c))
+            })
+          if (extraBlocks.length > 0) {
+            lines.push('---', '', '## 历史沉淀条目（来自 03-deliverables 账本）', '')
+            for (const blk of extraBlocks) {
+              lines.push(blk.trim(), '')
+            }
+          }
+        }
+        return lines.join('\n').trim() + '\n'
+      }
+      const syncWallLessonsMarkdown = (lessonsObj) => {
+        const markdown = buildWallLessonsMarkdown(lessonsObj)
+        try {
+          mkdirSync(path.dirname(wallLessonsMdPath), { recursive: true })
+          writeFileSync(wallLessonsMdPath, markdown, 'utf8')
+        } catch { /* ignore */ }
+        return markdown
+      }
+      const writeWallLessons = (lessonsObj) => {
+        mkdirSync(path.dirname(wallLessonsPath), { recursive: true })
+        writeFileSync(
+          wallLessonsPath,
+          JSON.stringify({ lessons: lessonsObj, updatedAt: new Date().toISOString() }, null, 2),
+          'utf8',
+        )
+        syncWallLessonsMarkdown(lessonsObj)
+      }
+      if (req.method === 'GET' && pathname === '/api/v6/control-tower/lessons') {
+        return json(res, 200, { ok: true, lessons: readWallLessons() }, req)
+      }
+      if (req.method === 'GET' && pathname === '/api/v6/control-tower/lessons-md') {
+        const lessons = readWallLessons()
+        const markdown = syncWallLessonsMarkdown(lessons)
+        return json(res, 200, { ok: true, markdown, filePath: wallLessonsMdPath }, req)
+      }
+      if (req.method === 'POST' && pathname === '/api/v6/control-tower/lessons') {
+        const body = await readJsonBody(req)
+        const lessons = readWallLessons()
+        if (body && body.lessons && typeof body.lessons === 'object' && !Array.isArray(body.lessons)) {
+          for (const [k, v] of Object.entries(body.lessons)) {
+            const id = String(k || '').trim()
+            if (!id || !v || typeof v !== 'object') continue
+            const prev = lessons[id] || {}
+            lessons[id] = {
+              pit: String(v.pit !== undefined ? v.pit : prev.pit || '').trim().slice(0, 600),
+              lesson: String(v.lesson !== undefined ? v.lesson : prev.lesson || '').trim().slice(0, 600),
+              updatedAt: String(v.updatedAt || new Date().toISOString()),
+            }
+          }
+          writeWallLessons(lessons)
+          return json(res, 200, { ok: true, lessons }, req)
+        }
+        const runId = String(body?.runId || '').trim()
+        if (!runId) {
+          return json(res, 400, { ok: false, code: 'MISSING_RUN_ID', error: '缺少 runId' }, req)
+        }
+        const prev = lessons[runId] || {}
+        lessons[runId] = {
+          pit: String(body.pit !== undefined ? body.pit : prev.pit || '').trim().slice(0, 600),
+          lesson: String(body.lesson !== undefined ? body.lesson : prev.lesson || '').trim().slice(0, 600),
+          updatedAt: String(body.updatedAt || new Date().toISOString()),
+        }
+        writeWallLessons(lessons)
+        return json(res, 200, { ok: true, lessons }, req)
+      }
+      if (req.method === 'POST' && pathname === '/api/v6/control-tower/sweep-stale-errors') {
+        const body = await readJsonBody(req)
+        const wsFilter =
+          body?.workspaceId != null && String(body.workspaceId).trim() !== ''
+            ? String(body.workspaceId).trim()
+            : null
+        const parsedMinAge =
+          body?.minAgeMinutes !== undefined && body?.minAgeMinutes !== null && body?.minAgeMinutes !== ''
+            ? Number(body.minAgeMinutes)
+            : 10
+        const minAgeMinutes = Number.isFinite(parsedMinAge) && parsedMinAge >= 0 ? parsedMinAge : 10
+        const minAgeMs = minAgeMinutes * 60 * 1000
+        const nowMs = Date.now()
+        const nowIso = new Date(nowMs).toISOString()
+
+        const deriveAutoLesson = (pitText) => {
+          const fp = classifyLessonFingerprint(pitText, '')
+          const label = fp.label || ''
+          if (fp.key === 'err:exit13-mount' || label.includes('退出码 13')) {
+            return '派发前确认目标工作区已在 Gemini 槽位正确挂载并保留空闲可复用会话，避免退出码 13 挂载未命中。'
+          }
+          if (fp.key === 'err:exit18-tcc' || label.includes('退出码 18')) {
+            return '检查 macOS 辅助功能（TCC）授权状态并保持前台控制权限有效，避免退出码 18 拦截。'
+          }
+          if (fp.key === 'err:exit14-axvalue' || label.includes('退出码 14')) {
+            return '派发前确保目标输入框处于可编辑焦点状态，避免 AXValue 写入失败（退出码 14）。'
+          }
+          if (fp.key === 'err:sigterm-restart' || label.includes('信号 15')) {
+            return '避免在长任务执行期间重启 Raya 或宿主进程；中断后优先通过控制塔复核并续发。'
+          }
+          if (fp.key === 'err:window-not-ready' || label.includes('主窗口未就绪')) {
+            return '避免最小化或遮挡目标桌面应用主窗口，确保 AX 句柄就绪后再执行自动化派发。'
+          }
+          if (fp.key === 'err:crosstalk-scan' || label.includes('防串话')) {
+            return '严格绑定目标槽位与工作区路径，禁止盲扫旧槽位以防跨会话串话与卡顿。'
+          }
+          return `自动归档归因（${label || '异常复盘'}）：已沉淀报错现场，后续同类任务派发前先核查运行环境、权限与工作区上下文状态。`
+        }
+
+        const activeRuns = controlTower.listRuns({ workspaceId: wsFilter, includeArchived: false }).runs || []
+        const lessons = readWallLessons()
+        const sweptIds = []
+
+        for (const r of activeRuns) {
+          if (!r || r.archived) continue
+          if (r.tone !== 'err') continue
+          const runNodes = Array.isArray(r.nodes) ? r.nodes : []
+          if (runNodes.some((n) => n && n.status === 'running')) continue
+          const refTs = Date.parse(r.updatedAt || r.createdAt || '')
+          const ageMs = Number.isNaN(refTs) ? minAgeMs : nowMs - refTs
+          if (ageMs < minAgeMs) continue
+
+          const failedNode = [...runNodes].reverse().find((n) => n && n.status === 'failed') || null
+          const extractedPit = String(
+            failedNode?.errorReason || failedNode?.summary || r.summary || r.title || '任务执行异常失败',
+          )
+            .trim()
+            .slice(0, 600)
+          const autoLesson = deriveAutoLesson(extractedPit).slice(0, 600)
+
+          const prev = lessons[r.id] || {}
+          lessons[r.id] = {
+            pit: String(prev.pit || extractedPit).trim().slice(0, 600),
+            lesson: String(prev.lesson || autoLesson).trim().slice(0, 600),
+            updatedAt: nowIso,
+          }
+
+          const tearRes = controlTower.tearRun(r.id)
+          if (tearRes.ok) {
+            sweptIds.push(r.id)
+          }
+        }
+
+        if (sweptIds.length > 0) {
+          writeWallLessons(lessons)
+          broadcast('controlTower.updated', {
+            reason: 'stale_errors_swept',
+            workspaceId: wsFilter,
+            sweptCount: sweptIds.length,
+            sweptIds,
+            at: nowIso,
+          })
+        }
+
+        return json(res, 200, { ok: true, sweptCount: sweptIds.length, sweptIds }, req)
+      }
       const ctTearMatch = /^\/api\/v6\/control-tower\/runs\/([^/]+)\/tear$/.exec(pathname)
       if (req.method === 'POST' && ctTearMatch) {
         const runId = decodeURIComponent(ctTearMatch[1])
@@ -2650,6 +3013,306 @@ export function createRayaServer({
           broadcast('controlTower.updated', { reason: 'run_restored', runId, at: new Date().toISOString() })
         }
         return json(res, result.ok ? 200 : 400, result, req)
+      }
+      const ctFollowupMatch = /^\/api\/v6\/control-tower\/runs\/([^/]+)\/followup$/.exec(pathname)
+      if (req.method === 'POST' && ctFollowupMatch) {
+        const runId = decodeURIComponent(ctFollowupMatch[1])
+        const body = await readJsonBody(req)
+        const cleanPrompt = String(body.prompt || '').trim()
+        if (!cleanPrompt) {
+          return json(res, 400, { ok: false, error: 'MISSING_PROMPT' }, req)
+        }
+
+        const allRuns = controlTower.listRuns({ includeArchived: true }).runs || []
+        const existingRun = allRuns.find((r) => String(r.id) === runId)
+        if (!existingRun) {
+          return json(res, 404, { ok: false, error: 'RUN_NOT_FOUND' }, req)
+        }
+        if (existingRun.archived) {
+          controlTower.restoreRun(runId)
+        }
+
+        const normalizeFollowupAgent = (raw) => {
+          const s = String(raw || 'DSH').trim().toLowerCase()
+          if (s.includes('antigravity') || s === 'ag' || s === 'chief') return 'Antigravity'
+          if (s.includes('gemini')) return 'Gemini'
+          if (s.includes('codex') || s.includes('openai')) return 'Codex'
+          if (s.includes('workbuddy') || s === 'wb') return 'WorkBuddy'
+          return 'DSH'
+        }
+
+        const nodes = Array.isArray(existingRun.nodes) ? existingRun.nodes : []
+        const lastExecNode =
+          [...nodes].reverse().find((n) => n && n.stepType !== 'origin' && n.stepType !== 'merge' && n.agent) ||
+          [...nodes].reverse().find((n) => n && n.stepType !== 'origin' && n.agent) ||
+          null
+
+        const rawAgentInput =
+          body.agent && String(body.agent).trim()
+            ? body.agent
+            : lastExecNode?.agent || existingRun.chiefAgent || 'DSH'
+        const targetAgent = normalizeFollowupAgent(rawAgentInput)
+
+        const workspaceId = String(existingRun.workspaceId || '').trim() || '02'
+        const wsMatchObj = registry.listWorkspaces().find((w) => String(w.id) === workspaceId) || null
+        const workspacePath =
+          (wsMatchObj && wsMatchObj.path) ||
+          nodes.find((n) => n && n.workspacePath)?.workspacePath ||
+          ''
+
+        const isInternalSessionRef = (val) => {
+          const s = String(val || '').trim()
+          return Boolean(s && (s.startsWith('sess-') || s.startsWith('imp-')))
+        }
+
+        const matchingAgentNodes = nodes.filter(
+          (n) => n && n.agent && normalizeFollowupAgent(n.agent) === targetAgent,
+        )
+
+        let externalSid = ''
+        for (let i = matchingAgentNodes.length - 1; i >= 0; i--) {
+          const cand = String(matchingAgentNodes[i]?.externalSid || '').trim()
+          if (!cand) continue
+          if (isInternalSessionRef(cand)) {
+            const refSess = store.getSession(cand)
+            if (refSess?.externalSid) {
+              externalSid = String(refSess.externalSid).trim()
+              break
+            }
+          } else {
+            externalSid = cand
+            break
+          }
+        }
+        if (!externalSid && existingRun.externalSid) {
+          externalSid = String(existingRun.externalSid).trim()
+        }
+        if (
+          !externalSid &&
+          targetAgent === 'Gemini' &&
+          String(existingRun.conversationId || '').includes('sidebar.conversation.')
+        ) {
+          externalSid = String(existingRun.conversationId).trim()
+        }
+
+        let existingSession = null
+        const tryAdoptSession = (sid) => {
+          if (existingSession || !sid) return
+          const sess = store.getSession(String(sid).trim())
+          if (
+            sess &&
+            String(sess.workspaceId) === workspaceId &&
+            normalizeFollowupAgent(sess.agent) === targetAgent
+          ) {
+            existingSession = sess
+          }
+        }
+
+        if (store.db) {
+          try {
+            const ctRunRow = store.db.prepare('SELECT session_ref FROM ct_runs WHERE id = ? LIMIT 1').get(runId)
+            if (ctRunRow?.session_ref) tryAdoptSession(ctRunRow.session_ref)
+          } catch { /* ignore */ }
+          if (!existingSession && existingRun.taskId) {
+            try {
+              const ctTaskRun = store.db
+                .prepare('SELECT session_ref FROM ct_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1')
+                .get(existingRun.taskId)
+              if (ctTaskRun?.session_ref) tryAdoptSession(ctTaskRun.session_ref)
+            } catch { /* ignore */ }
+          }
+          if (!existingSession) {
+            try {
+              const orchDsp = store.db
+                .prepare('SELECT to_session_id FROM orch_dispatches WHERE run_id = ? AND to_session_id IS NOT NULL ORDER BY created_at DESC')
+                .all(runId)
+              for (const d of orchDsp) tryAdoptSession(d.to_session_id)
+            } catch { /* ignore */ }
+          }
+          if (!existingSession) {
+            try {
+              const orchRun = store.db.prepare('SELECT root_session_id FROM orch_runs WHERE id = ? LIMIT 1').get(runId)
+              if (orchRun?.root_session_id) tryAdoptSession(orchRun.root_session_id)
+            } catch { /* ignore */ }
+          }
+          if (!existingSession && externalSid) {
+            try {
+              const sessByExt = store.db
+                .prepare('SELECT id FROM sessions WHERE workspace_id = ? AND agent = ? AND external_sid = ? ORDER BY updated_at DESC LIMIT 1')
+                .get(workspaceId, targetAgent, externalSid)
+              if (sessByExt?.id) tryAdoptSession(sessByExt.id)
+            } catch { /* ignore */ }
+          }
+        }
+        if (!existingSession) {
+          for (let i = matchingAgentNodes.length - 1; i >= 0; i--) {
+            const cand = String(matchingAgentNodes[i]?.externalSid || '').trim()
+            if (cand && isInternalSessionRef(cand)) tryAdoptSession(cand)
+          }
+        }
+
+        if (!externalSid && existingSession) {
+          externalSid = String(existingSession.externalSid || existingSession.cliExternalSid || '').trim()
+        }
+
+        const existingSessionId = existingSession ? existingSession.id : null
+
+        const rawScope =
+          body.writeScope !== undefined && body.writeScope !== null && String(body.writeScope).trim() !== ''
+            ? String(body.writeScope).trim().toLowerCase()
+            : existingSession?.accessMode === 'read'
+              ? 'read-only'
+              : 'workspace-write'
+        const isWrite = rawScope === 'write' || rawScope === 'workspace-write' || rawScope.startsWith('path:')
+        const effectiveWriteScope = isWrite ? 'workspace-write' : 'read-only'
+        const accessMode = isWrite ? 'write' : 'read'
+
+        if (isWrite) {
+          const holder = findManualWriteConflict(workspaceId, existingSessionId)
+          if (holder) {
+            return json(
+              res,
+              409,
+              {
+                ok: false,
+                code: 'workspace_write_locked',
+                holderSessionId: holder.id,
+                error: `工作区 ${workspaceId} 已有写会话 ${holder.id}（${holder.agent}）运行中；请改用只读或等待释放`,
+              },
+              req,
+            )
+          }
+        }
+
+        const effectiveModel = body.model
+          ? String(body.model).trim()
+          : targetAgent === 'DSH'
+            ? 'workbuddy/deepseek-v4.1-flash'
+            : targetAgent === 'WorkBuddy'
+              ? 'hy4flash-free'
+              : null
+
+        let sessionId = existingSessionId
+        if (existingSession) {
+          if (store.db && existingSession.accessMode !== accessMode) {
+            try {
+              store.db.prepare('UPDATE sessions SET access_mode = ? WHERE id = ?').run(accessMode, sessionId)
+            } catch { /* ignore */ }
+          }
+          store.updateSessionState(sessionId, existingSession.state, {
+            liveStep: `原地续发 · ${targetAgent} 启动中...`,
+            ...(externalSid ? { externalSid } : {}),
+          })
+        } else {
+          sessionId = `sess-${workspaceId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+          store.createSession({
+            id: sessionId,
+            workspaceId,
+            agent: targetAgent,
+            title: String(existingRun.title || cleanPrompt).slice(0, 80),
+            accessMode,
+            externalSid: externalSid || null,
+            sourceCwd: workspacePath,
+            state: createInitialSessionState(),
+            liveStep: `原地续发 · ${targetAgent} 启动中...`,
+          })
+        }
+        store.addMessage({ sessionId, role: 'user', who: 'Owner（小票续发）', content: cleanPrompt })
+
+        const groupTarget = controlTower.findActiveGroupTarget({
+          workspaceId,
+          parentRunId: existingRun.parentRunId || runId,
+          parentTaskId: existingRun.taskId || '',
+          conversationId: existingRun.conversationId || '',
+        })
+        const effectiveParentRunId = groupTarget.parentRunId || existingRun.parentRunId || runId
+        const effectiveParentTaskId = groupTarget.parentTaskId || existingRun.taskId || ''
+        const effectiveConversationId = groupTarget.conversationId || existingRun.conversationId || ''
+
+        const followupTaskId = `ct-fu-${workspaceId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+        taskGraph.submitPlan({
+          workspaceId,
+          tasks: [
+            {
+              id: followupTaskId,
+              title: `续发 · ${cleanPrompt.slice(0, 48)}`,
+              goal: cleanPrompt.slice(0, 400),
+              assignee: targetAgent,
+            },
+          ],
+        })
+        const dispatched = taskGraph.startOrDispatchRun({
+          taskId: followupTaskId,
+          agent: targetAgent,
+          sessionRef: externalSid || sessionId,
+        })
+        const followupRunId = dispatched.run.id
+        controlTower.registerDispatchGroup({
+          taskId: followupTaskId,
+          runId: followupRunId,
+          workspaceId,
+          parentRunId: effectiveParentRunId,
+          parentTaskId: effectiveParentTaskId,
+          conversationId: effectiveConversationId,
+        })
+        taskGraph.recordEvent({
+          runId: followupRunId,
+          taskId: followupTaskId,
+          type: 'started',
+          summary: cleanPrompt.slice(0, 140),
+          source: 'control-tower-followup',
+        })
+
+        controlTowerTurnBindings.set(sessionId, {
+          runId: followupRunId,
+          taskId: followupTaskId,
+          workspaceId,
+          agent: targetAgent,
+          settled: false,
+        })
+        startTurn(sessionId, cleanPrompt, { mode: 'control-tower-followup', model: effectiveModel })
+        broadcast('conversation.listChanged', { workspaceId, sessionId })
+        broadcast('controlTower.updated', {
+          reason: 'run_followup',
+          runId,
+          workspaceId,
+          agent: targetAgent,
+          at: new Date().toISOString(),
+        })
+
+        let nativeJump = null
+        if (body.openNative === true) {
+          try {
+            nativeJump = await jumpToNativeAgent(
+              {
+                agent: targetAgent,
+                workspacePath,
+                externalSid: externalSid || '',
+                title: existingRun.title || '',
+              },
+              { execFn: jumpExecFn },
+            )
+          } catch (jumpErr) {
+            nativeJump = { ok: false, error: String((jumpErr && jumpErr.message) || jumpErr) }
+          }
+        }
+
+        return json(
+          res,
+          200,
+          {
+            ok: true,
+            runId,
+            workspaceId,
+            workspacePath,
+            agent: targetAgent,
+            sessionId,
+            externalSid: externalSid || null,
+            writeScope: effectiveWriteScope,
+            nativeJump,
+          },
+          req,
+        )
       }
       if (req.method === 'POST' && pathname === '/api/v6/control-tower/dispatch') {
         const body = await readJsonBody(req)
@@ -2732,7 +3395,7 @@ export function createRayaServer({
         const effectiveModel = body.model
           ? String(body.model).trim()
           : normAgent === 'DSH'
-            ? 'workbuddy/hy4flash-free'
+            ? 'workbuddy/deepseek-v4.1-flash'
             : normAgent === 'WorkBuddy'
               ? 'hy4flash-free'
               : null
@@ -2893,6 +3556,7 @@ export function createRayaServer({
     watcher,
     taskGraph,
     controlTower,
+    geminiManualWatcher,
     scheduler,
     apiToken,
     recoveredSessions,
@@ -2903,6 +3567,7 @@ export function createRayaServer({
           if (enableWatcher && !disableWatchers) {
             watcher.start()
             controlTower.start()
+            geminiManualWatcher.start()
           }
           resolve({ host, port: server.address().port })
         })
@@ -2911,6 +3576,7 @@ export function createRayaServer({
       scheduler.stop()
       watcher.stop()
       controlTower.stop()
+      geminiManualWatcher.stop()
       await feishu.stop()
       for (const sid of [...runtime.activeChildren.keys()]) {
         rejectSessionPermissionWaiters(sid, 'server_closing')

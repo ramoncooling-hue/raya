@@ -15,7 +15,7 @@ export function resolveProposalsDir({ docsRoot, proposalsDir } = {}) {
   if (proposalsDir) return proposalsDir
   if (process.env.RAYA_WIKI_PROPOSALS_DIR) return process.env.RAYA_WIKI_PROPOSALS_DIR
   const root = docsRoot || ''
-  const preferred = path.join(root, 'local-wiki', 'wiki', 'proposals')
+  const preferred = path.join(root, 'local-wiki', 'kb', 'proposals')
   const alt = path.join(root, 'LLMWiki', 'wiki', 'proposals')
   if (existsSync(path.dirname(preferred))) return preferred
   if (existsSync(path.dirname(alt))) return alt

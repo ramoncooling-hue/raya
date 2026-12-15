@@ -6,6 +6,7 @@ import path from 'node:path'
 
 import { RayaStore } from '../src/store.mjs'
 import { ControlTower } from '../src/control-tower.mjs'
+import { TaskGraph } from '../src/task-graph.mjs'
 import { jumpToNativeAgent } from '../src/native-jumper.mjs'
 import { createRayaServer } from '../src/server.mjs'
 import { createInitialSessionState } from '../src/state-machine.mjs'
@@ -909,3 +910,219 @@ test('ControlTower: 已自愈报错节点携带恢复元数据且 DSH QA 签收�
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
 })
+
+test('ControlTower: 1 次 Gemini 下发裂成 TaskGraph + Source B 两张小票 -> 90s 同源跨源确定性归并 1 张并并入 externalSid/resultPath/错误详情', () => {
+  const tmp = makeTmpDir('raya-ct-cross-source-')
+  try {
+    const dataDir = path.join(tmp, 'data')
+    const docsRoot = path.join(tmp, 'docs')
+    const geminiDir = path.join(tmp, 'gemini-tasks')
+    const stateFile = path.join(tmp, 'archived.json')
+    fs.mkdirSync(geminiDir, { recursive: true })
+    fs.mkdirSync(path.join(docsRoot, '08-automation-kit'), { recursive: true })
+
+    const store = new RayaStore(dataDir)
+    const taskGraph = new TaskGraph({ db: store.db })
+    const registry = {
+      docsRoot,
+      listWorkspaces: () => [
+        { id: '02', name: '02-raya-control-tower', path: path.join(docsRoot, '02-raya-control-tower') },
+        { id: '09', name: '08-automation-kit', path: path.join(docsRoot, '08-automation-kit') },
+      ],
+    }
+    const ws09Path = path.join(docsRoot, '08-automation-kit')
+
+    // 1. 模拟 POST /api/v6/control-tower/dispatch 为 Gemini 建出的 TaskGraph run（主小票，来源 A）
+    const baseTs = Date.now()
+    const tDispatch = new Date(baseTs - 60 * 1000).toISOString()
+    const tResult = new Date(baseTs - 20 * 1000).toISOString()
+    const taskId = 'ct-09-dispatch-gemini-1'
+    taskGraph.submitPlan({
+      workspaceId: '09',
+      tasks: [
+        {
+          id: taskId,
+          title: '伦理与企业责任',
+          goal: 'input 更新了第二次、第三次、第四次、第五次的课件。任务要求：针对第四次和第五次写一页 Word 预习作业，并做剪贴画讲解视频。',
+          assignee: 'Gemini',
+        },
+      ],
+    })
+    const dispatched = taskGraph.startOrDispatchRun({
+      taskId,
+      agent: 'Gemini',
+      sessionRef: 'sess-09-internal-ref',
+    })
+    taskGraph.recordEvent({
+      runId: dispatched.run.id,
+      taskId,
+      type: 'failed',
+      summary: 'GeminiDock 退出码 13：未找到已挂载 $HOME/Documents/08-automation-kit 的空闲可复用会话',
+      source: 'control-tower-lifecycle',
+    })
+
+    // 2. 同一次下发底层 gemini-app-run 落盘的 Source B 任务 JSON（同一时间窗 90s 内、同工作区 09）
+    fs.writeFileSync(
+      path.join(geminiDir, '20261215-gem-dupe.json'),
+      JSON.stringify({
+        task_id: '20261215-gem-dupe',
+        dir: ws09Path,
+        status: 'failed',
+        title: '伦理与企业责任',
+        prompt: 'input 更新了第二次、第三次、第四次、第五次的课件。',
+        conv_id: 'sidebar.conversation.gem_dupe_01',
+        result_path: path.join(ws09Path, '.gemini-task', '20261215-gem-dupe', 'result.md'),
+        error:
+          '未找到已挂载 $HOME/Documents/08-automation-kit 的空闲可复用会话（跳过忙碌/不匹配 4 个）。请先执行 gemini-app-run prepare-pool --dir $HOME/Documents/08-automation-kit',
+        created_at: tDispatch,
+        updated_at: tResult,
+        finished_at: tResult,
+      }),
+      'utf8',
+    )
+
+    const ct = new ControlTower({
+      store,
+      registry,
+      taskGraph,
+      geminiTasksDir: geminiDir,
+      stateFilePath: stateFile,
+    })
+
+    const res = ct.listRuns({ workspaceId: '09' })
+
+    // 只保留 1 张小票，且是 TaskGraph 那张（Source B 的 ext-gemini-* 不再独立出现）
+    assert.equal(res.runs.length, 1, '1 次下发只能展示 1 张小票')
+    const receipt = res.runs[0]
+    assert.equal(receipt.id, dispatched.run.id, '主小票应保留 TaskGraph run 的 id')
+    assert.equal(
+      res.runs.some((r) => r.id.startsWith('ext-gemini-')),
+      false,
+      'Source B 的 ext-gemini-* 应被归并且不再单独成票',
+    )
+
+    // origin 节点不重复，Gemini 执行分支只有 1 条
+    const originNodes = receipt.nodes.filter((n) => n.stepType === 'origin')
+    assert.equal(originNodes.length, 1)
+    const geminiNodes = receipt.nodes.filter(
+      (n) => n.stepType !== 'origin' && n.agent === 'Gemini',
+    )
+    assert.equal(geminiNodes.length, 1, '不得因归并多裂出一条 Gemini 分支节点')
+    const gemNode = geminiNodes[0]
+
+    // Source B 的 externalSid / resultPath(files) / 错误详情并入该张小票
+    assert.equal(gemNode.externalSid, 'sidebar.conversation.gem_dupe_01')
+    assert.equal(gemNode.jumpLabel, '打开原会话')
+    assert.ok(
+      gemNode.files.includes(path.join(ws09Path, '.gemini-task', '20261215-gem-dupe', 'result.md')),
+      'Source B 的 result_path 应并入节点 files',
+    )
+    assert.ok(
+      String(gemNode.errorReason || '').includes('空闲可复用会话'),
+      '错误详情应合并保留',
+    )
+    assert.equal(receipt.priority, 'P0')
+    assert.equal(receipt.tone, 'err')
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('ControlTower: 指挥官收口铁律 — 多分支跨 Agent 小票全部完工后末尾节点必归属 Antigravity 且 stepType 为 merge', () => {
+  const tmp = makeTmpDir('raya-ct-commander-close-')
+  try {
+    const dataDir = path.join(tmp, 'data')
+    const docsRoot = path.join(tmp, 'docs')
+    const geminiDir = path.join(tmp, 'gemini-tasks')
+    const stateFile = path.join(tmp, 'archived.json')
+    fs.mkdirSync(geminiDir, { recursive: true })
+
+    const store = new RayaStore(dataDir)
+    const taskGraph = new TaskGraph({ db: store.db })
+    const registry = makeMockRegistry(docsRoot)
+
+    // 1. 提交一个 2 分支跨 Agent DAG：Gemini 开发 -> DSH 独立 QA 验收
+    taskGraph.submitPlan({
+      workspaceId: '02',
+      tasks: [
+        {
+          id: 'ct-cmd-dev',
+          title: 'Gemini 实现指挥官收口逻辑',
+          goal: '在 control-tower.mjs 中落地多分支收口节点',
+          assignee: 'Gemini',
+        },
+        {
+          id: 'ct-cmd-qa',
+          title: 'DSH 独立 QA 回归验收',
+          goal: '验证多分支小票收口节点归属 Antigravity',
+          assignee: 'DSH',
+          dependsOn: ['ct-cmd-dev'],
+        },
+      ],
+    })
+
+    // 2. Gemini 分支先完工，DSH 分支仍在执行中 -> 此时不应提前生成指挥官收口节点
+    const devRun = taskGraph.startOrDispatchRun({ taskId: 'ct-cmd-dev', agent: 'Gemini', sessionRef: 'sess-gem-1' })
+    taskGraph.recordEvent({
+      runId: devRun.run.id,
+      taskId: 'ct-cmd-dev',
+      type: 'delivered',
+      summary: '已完成 control-tower.mjs 改动',
+      artifacts: ['02-work/raya/src/control-tower.mjs'],
+      source: 'test',
+    })
+
+    const qaRun = taskGraph.startOrDispatchRun({ taskId: 'ct-cmd-qa', agent: 'DSH', sessionRef: 'sess-dsh-1' })
+    taskGraph.recordEvent({
+      runId: qaRun.run.id,
+      taskId: 'ct-cmd-qa',
+      type: 'started',
+      summary: 'DSH 正在执行回归测试',
+      source: 'test',
+    })
+
+    const ct = new ControlTower({
+      store,
+      registry,
+      taskGraph,
+      geminiTasksDir: geminiDir,
+      stateFilePath: stateFile,
+    })
+
+    const midRes = ct.listRuns({ workspaceId: '02' })
+    assert.equal(midRes.runs.length, 1)
+    const midLastNode = midRes.runs[0].nodes[midRes.runs[0].nodes.length - 1]
+    assert.notEqual(midLastNode.stepType, 'merge', '仍有子分支运行中时不得提前追加指挥官收口节点')
+
+    // 3. DSH 分支完工进入终态 -> 末尾必须自动追加归属 Antigravity 的 merge 收口节点
+    taskGraph.recordEvent({
+      runId: qaRun.run.id,
+      taskId: 'ct-cmd-qa',
+      type: 'delivered',
+      summary: '回归测试全部通过',
+      artifacts: ['02-work/raya/tests/raya4-control-tower.test.mjs'],
+      source: 'test',
+    })
+
+    const finalRes = ct.listRuns({ workspaceId: '02' })
+    assert.equal(finalRes.runs.length, 1)
+    const receipt = finalRes.runs[0]
+    assert.equal(receipt.nodes[0].stepType, 'origin')
+    assert.equal(receipt.nodes[0].agent, 'Antigravity')
+
+    const lastNode = receipt.nodes[receipt.nodes.length - 1]
+    assert.equal(lastNode.stepType, 'merge', '最后一个节点 stepType 必为 merge')
+    assert.equal(lastNode.agent, 'Antigravity', '最后一个节点 agent 必归属发起人 Antigravity')
+    assert.equal(lastNode.id, `${receipt.id}:commander-close`)
+    assert.equal(lastNode.status, 'done')
+    assert.equal(lastNode.title, '指挥官收口 · 全景合拢交付')
+    assert.ok(lastNode.summary.includes('全部汇回发起人闭环'))
+    assert.ok(lastNode.files.includes('02-work/raya/src/control-tower.mjs'))
+    assert.ok(lastNode.files.includes('02-work/raya/tests/raya4-control-tower.test.mjs'))
+
+    store.close()
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+

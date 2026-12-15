@@ -286,7 +286,7 @@ test('final-mile 3.1: dispatchChild 真建子会话（sourceCwd=ws.path）+ 写�
 })
 
 test('final-mile 3.2: 主会话空闲时 worker_done 触发 onWakeSession 真 startTurn；忙时与 disableOrchAutoWake 时不打断', async (t) => {
-  const { app, wsDir, starts } = setupServer(t)
+  const { app, wsDir, starts, doneIds } = setupServer(t)
   const { host, port } = await app.listen()
   const base = `http://${host}:${port}`
   app.store.createSession({
@@ -296,6 +296,8 @@ test('final-mile 3.2: 主会话空闲时 worker_done 触发 onWakeSession 真 st
     title: '# 主会话唤醒验收',
     state: createInitialSessionState(),
   })
+  // 禁用派发阶段真拉起：本用例只验证 worker_done -> onWakeSession -> startTurn
+  app.orchEngine.dispatchChild = null
 
   const res = await fetch(`${base}/api/v6/orch/dispatch`, {
     method: 'POST',
@@ -331,6 +333,9 @@ test('final-mile 3.2: 主会话空闲时 worker_done 触发 onWakeSession 真 st
   assert.equal(wakeStart.mode, 'orch-wake')
   assert.ok(wakeStart.prompt.includes('Gemini'))
   assert.ok(wakeStart.prompt.includes('子任务已完成，请验收'))
+  // 等唤醒回合的 mock onDone 落盘并让事件驱动排空完成，避免测试收尾后访问已关闭的数据库
+  assert.ok(await waitFor(() => doneIds.includes('s-main-wake')), '唤醒回合必须完成落盘')
+  await new Promise((resolve) => setImmediate(resolve))
 
   // 主会话正在跑回合时，worker_done 只更新 inbox/liveStep，不打断
   const mainSess = app.store.getSession('s-main-wake')

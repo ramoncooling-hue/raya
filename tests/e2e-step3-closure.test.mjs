@@ -92,13 +92,17 @@ function modelConfig(current, groups) {
 const CONFIG_PAID_DEFAULT = modelConfig(CURRENT_PAID, [
   ['ppdeep', [CURRENT_PAID, '["ppdeep","deepseek-v4.1-flash"]']],
   ['workbuddy-global', ['["workbuddy-global","hy4flash"]', '["workbuddy-global","hy4flash-free"]']],
-  ['workbuddy', ['["workbuddy","hy4flash"]', '["workbuddy","hy4flash-free"]']],
+  ['workbuddy', [
+    '["workbuddy","deepseek-v4.1-flash"]',
+    '["workbuddy","hy4flash"]',
+    '["workbuddy","hy4flash-free"]',
+  ]],
 ])
 
-test('场景 2.1: 未指定模型时，即使默认是 deepseek-v4.1-flash-1017 也锁定 workbuddy/hy4flash-free', () => {
+test('场景 2.1: 未指定模型时，锁定 DSH 默认首选 workbuddy/deepseek-v4.1-flash', () => {
   const plan = resolveAcpModelOption(CONFIG_PAID_DEFAULT, null)
   assert.equal(plan.configId, 'model')
-  assert.equal(plan.value, '["workbuddy","hy4flash-free"]')
+  assert.equal(plan.value, '["workbuddy","deepseek-v4.1-flash"]')
   assert.equal(plan.current, CURRENT_PAID)
   assert.equal(plan.changed, true)
 })
@@ -109,6 +113,14 @@ test('场景 2.2: 已锁定免费档时幂等，不再重复切换（changed=fal
   ]), null)
   assert.equal(plan.value, '["workbuddy","hy4flash-free"]')
   assert.equal(plan.changed, false)
+})
+
+test('场景 2.2b: DeepSeek 首选不可用时，回退备选免费池 workbuddy/hy4flash-free', () => {
+  const plan = resolveAcpModelOption(modelConfig(CURRENT_PAID, [
+    ['workbuddy', ['["workbuddy","hy4flash"]', '["workbuddy","hy4flash-free"]']],
+  ]), null)
+  assert.equal(plan.value, '["workbuddy","hy4flash-free"]')
+  assert.equal(plan.changed, true)
 })
 
 test('场景 2.3: 指定 workbuddy/hy4flash 时精准匹配元组 ["workbuddy","hy4flash"]', () => {
@@ -153,6 +165,7 @@ async function boot(t) {
     enableWatcher: false,
     autoImportOnStart: false,
     disableBrainLocalCli: true,
+    disableOrchAutoWake: true,
   })
   // 验收只覆盖「HTTP 契约 + 状态机 + 落盘」，不拉起真实子 Agent 进程（保证确定性与 <5s）
   app.orchEngine.dispatchChild = null
@@ -181,15 +194,16 @@ const postJson = (url, body) =>
 test('场景 3: 真实 HTTP 闭环（模型清单 → 创建会话 → 派单 → 完工回执 → runs/inbox → 落盘读取）', async (t) => {
   const { base, wsDir } = await boot(t)
 
-  await t.test('3.1 GET /api/v6/agents/models 返回 DSH 与 WorkBuddy 免费默认档', async () => {
+  await t.test('3.1 GET /api/v6/agents/models 返回 DSH 首选 DeepSeek 与 WorkBuddy 免费默认档', async () => {
     const { status, body } = await getJson(`${base}/api/v6/agents/models`)
     assert.equal(status, 200)
     assert.equal(body.ok, true)
     const dsh = body.seats.find((s) => s.id === 'DSH')
     const wb = body.seats.find((s) => s.id === 'WorkBuddy')
     assert.ok(dsh && wb)
-    assert.equal(dsh.defaultModel, 'workbuddy/hy4flash-free')
+    assert.equal(dsh.defaultModel, 'workbuddy/deepseek-v4.1-flash')
     assert.equal(dsh.defaultProvider, 'workbuddy')
+    assert.ok(dsh.models.includes('workbuddy/deepseek-v4.1-flash'))
     assert.ok(dsh.models.includes('workbuddy/hy4flash-free'))
     assert.ok(dsh.models.includes('workbuddy/hy4flash'))
     assert.equal(wb.defaultModel, 'hy4flash-free')

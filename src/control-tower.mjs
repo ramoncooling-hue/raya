@@ -197,6 +197,104 @@ function matchSourceBTheme(...fields) {
   return null
 }
 
+// ── TaskGraph ↔ Source B 同源去重辅助（1 次下发不得裂成 2 张小票） ──
+const CROSS_SOURCE_MERGE_WINDOW_MS = 90 * 1000
+const CROSS_SOURCE_TEXT_OVERLAP_THRESHOLD = 0.6
+const CROSS_SOURCE_GEMINI_OVERLAP_THRESHOLD = 0.35
+
+function pickLongerText(a, b) {
+  const sa = String(a || '').trim()
+  const sb = String(b || '').trim()
+  if (!sa) return sb
+  if (!sb) return sa
+  return sb.length > sa.length ? sb : sa
+}
+
+function mergeNodeStatus(a, b) {
+  const rank = (s) => {
+    if (s === 'failed') return 4
+    if (s === 'pending_approval') return 3
+    if (s === 'running') return 2
+    return 1
+  }
+  return rank(a) >= rank(b) ? a : b
+}
+
+function isFollowupBranchNode(node) {
+  if (!node || node.stepType === 'origin') return false
+  const title = String(node.title || '').trim()
+  if (title.startsWith('续发') || title.includes('续发 ·')) return true
+  if (String(node.taskId || '').trim().startsWith('ct-fu-')) return true
+  if (/^【(?:追问|交回自检未过)/.test(title)) return true
+  return false
+}
+
+function nodeTextBlob(node) {
+  if (!node) return ''
+  return [node.title, node.summary, node.errorReason]
+    .filter((s) => typeof s === 'string' && s.trim())
+    .join(' ')
+}
+
+function collectConvIdsForRun(run) {
+  const out = new Set()
+  if (!run) return out
+  const add = (val) => {
+    const s = String(val || '').trim()
+    if (s) out.add(s)
+  }
+  add(run.conversationId)
+  for (const n of run.nodes || []) {
+    if (n?.externalSid) add(n.externalSid)
+  }
+  return out
+}
+
+function runHasGeminiAgent(run) {
+  if (!run) return false
+  if (normalizeAgentName(run.chiefAgent) === 'Gemini') return true
+  return (run.nodes || []).some(
+    (n) => n && n.stepType !== 'origin' && normalizeAgentName(n.agent) === 'Gemini'
+  )
+}
+
+function runTextBlob(run) {
+  if (!run) return ''
+  const parts = [run.title, run.summary]
+  for (const n of run.nodes || []) {
+    if (!n || n.stepType === 'origin') continue
+    if (n.title) parts.push(n.title)
+    if (n.summary) parts.push(n.summary)
+    if (n.errorReason) parts.push(n.errorReason)
+  }
+  return parts.filter((s) => typeof s === 'string' && s.trim()).join(' ')
+}
+
+function textTokenSet(text) {
+  const s = String(text || '').toLowerCase()
+  const set = new Set()
+  for (const w of s.match(/[a-z0-9]{2,}/g) || []) {
+    if (w === 'gemini' || w === 'antigravity' || w === 'failed') continue
+    set.add(`w:${w}`)
+  }
+  for (const seg of s.match(/[\u4e00-\u9fa5]+/g) || []) {
+    if (seg.length === 1) set.add(`c:${seg}`)
+    for (let i = 0; i < seg.length - 1; i++) set.add(`c:${seg.slice(i, i + 2)}`)
+  }
+  return set
+}
+
+function textContainmentOverlap(blobA, blobB) {
+  const a = textTokenSet(blobA)
+  const b = textTokenSet(blobB)
+  if (a.size === 0 || b.size === 0) return 0
+  let shared = 0
+  for (const t of a) {
+    if (b.has(t)) shared += 1
+  }
+  return shared / Math.min(a.size, b.size)
+}
+
 export function computeJumpLabel(agent, externalSid) {
   const norm = normalizeAgentName(agent)
   const sid = String(externalSid || '').trim()
@@ -212,6 +310,7 @@ export class ControlTower {
     registry,
     taskGraph = null,
     broadcast = () => {},
+    geminiManualWatcher = null,
     geminiTasksDir = process.env.GEMINI_APP_RUN_STATE_DIR
       ? path.join(process.env.GEMINI_APP_RUN_STATE_DIR, 'tasks')
       : '/tmp/gemini-app-run-state/tasks',
@@ -228,6 +327,7 @@ export class ControlTower {
     this.registry = registry
     this.taskGraph = taskGraph
     this.broadcast = typeof broadcast === 'function' ? broadcast : () => {}
+    this.geminiManualWatcher = geminiManualWatcher
     this.geminiTasksDir = geminiTasksDir
     this.stateFilePath = stateFilePath
     this.qaNodesFilePath = qaNodesFilePath
@@ -788,11 +888,70 @@ export class ControlTower {
     }
   }
 
+  _appendCommanderCloseNode({
+    runId,
+    nodes,
+    originAgent = 'Antigravity',
+    fallbackTime = '',
+    externalSid = null,
+    workspacePath = null,
+  } = {}) {
+    if (!Array.isArray(nodes) || nodes.length === 0) return nodes
+    const resolvedOriginAgent = normalizeAgentName(originAgent || 'Antigravity')
+    for (const n of nodes) {
+      if (n && n.stepType === 'merge' && normalizeAgentName(n.agent) !== resolvedOriginAgent) {
+        n.stepType = 'branch'
+      }
+    }
+    const hasOriginMerge = nodes.some(
+      (n) => n && n.stepType === 'merge' && normalizeAgentName(n.agent) === resolvedOriginAgent,
+    )
+    if (hasOriginMerge) return nodes
+
+    const branchNodes = nodes.filter((n) => n && n.stepType !== 'origin' && n.stepType !== 'merge')
+    if (branchNodes.length < 1) return nodes
+    const isTerminal = (st) => st === 'done' || st === 'failed'
+    if (!branchNodes.every((n) => isTerminal(n.status))) return nodes
+
+    const hasAnyErr = branchNodes.some((n) => n.status === 'failed')
+    const aggregatedFiles = []
+    let latestBranchTime = fallbackTime || new Date().toISOString()
+    let latestTs = 0
+    for (const n of branchNodes) {
+      for (const f of n.files || []) {
+        if (f && !aggregatedFiles.includes(String(f))) aggregatedFiles.push(String(f))
+      }
+      const ts = toTimestamp(n.time)
+      if (ts >= latestTs && n.time) {
+        latestTs = ts
+        latestBranchTime = n.time
+      }
+    }
+
+    nodes.push({
+      id: `${runId}:commander-close`,
+      stepType: 'merge',
+      agent: resolvedOriginAgent,
+      status: hasAnyErr ? 'warn' : 'done',
+      title: '指挥官收口 · 全景合拢交付',
+      summary: `共完成 ${branchNodes.length} 个跨 Agent 节点，全部汇回发起人闭环`,
+      files: aggregatedFiles,
+      time: latestBranchTime,
+      errorReason: null,
+      approvalId: null,
+      externalSid: externalSid || null,
+      workspacePath: workspacePath || null,
+    })
+    return nodes
+  }
+
   _finalizeRun(raw) {
     const nodes = [...(raw.nodes || [])]
       .sort((a, b) => {
         if (a.stepType === 'origin' && b.stepType !== 'origin') return -1
         if (b.stepType === 'origin' && a.stepType !== 'origin') return 1
+        if (a.stepType === 'merge' && b.stepType !== 'merge') return 1
+        if (b.stepType === 'merge' && a.stepType !== 'merge') return -1
         return toTimestamp(a.time) - toTimestamp(b.time)
       })
       .map((n) => ({
@@ -846,10 +1005,16 @@ export class ControlTower {
       priority = 'P0'
       tone = 'warn'
       statusLabel = `${approvalCount} 待审批`
-    } else if (runningCount > 0) {
+    } else if (runningCount > 0 && !archived) {
       priority = 'P2'
       tone = 'run'
       statusLabel = `${runningCount} 进行中`
+    }
+
+    if (!archived) {
+      if (raw.priorityOverride) priority = raw.priorityOverride
+      if (raw.toneOverride) tone = raw.toneOverride
+      if (raw.statusLabelOverride) statusLabel = raw.statusLabelOverride
     }
 
     const latestNonOrigin = [...nodes].reverse().find((n) => n.stepType !== 'origin') || nodes[nodes.length - 1]
@@ -869,6 +1034,7 @@ export class ControlTower {
       workspaceName: raw.workspaceName,
       title: raw.title,
       chiefAgent: raw.chiefAgent,
+      source: raw.source || null,
       priority,
       tone,
       statusLabel,
@@ -1232,6 +1398,9 @@ export class ControlTower {
           data.ag_conversation_id ||
           '',
       ).trim()
+      const isFollowupTask =
+        Boolean(data.followup || data.is_followup || data.isFollowup) ||
+        /^【(?:追问|交回自检未过)/.test(String(data.prompt || '').trim())
       const workspacePath = ws.path || dirPath || null
       const dateKey = getLocalDateKey(createdAt) || getLocalDateKey(updatedAt) || 'unknown'
       const relDir =
@@ -1258,6 +1427,7 @@ export class ControlTower {
         errorReason,
         externalSid,
         parentConversationId: explicitParentConv,
+        isFollowupTask,
         workspacePath,
         dateKey,
         theme,
@@ -1357,6 +1527,7 @@ export class ControlTower {
             errorReason: item.errorReason,
             approvalId: null,
             externalSid: item.externalSid,
+            ...(item.isFollowupTask ? { followup: true } : {}),
             workspacePath: item.workspacePath,
           },
         ]
@@ -1452,6 +1623,7 @@ export class ControlTower {
           errorReason: it.errorReason,
           approvalId: null,
           externalSid: it.externalSid,
+          ...(it.isFollowupTask ? { followup: true } : {}),
           workspacePath: it.workspacePath,
         })
       }
@@ -1872,10 +2044,14 @@ export class ControlTower {
           for (const n of x.built.nodes) allNodes.push(n)
         }
 
-        if (allAccepted && !anyNeedsReview && allNodes.length > 1) {
-          const lastNode = allNodes[allNodes.length - 1]
-          if (lastNode.status === 'done') lastNode.stepType = 'merge'
-        }
+        this._appendCommanderCloseNode({
+          runId: primary.run.id,
+          nodes: allNodes,
+          originAgent: allNodes[0]?.agent || 'Antigravity',
+          fallbackTime: latestUpdatedAt,
+          externalSid: sharedConvId || null,
+          workspacePath: ws.path || null,
+        })
 
         runs.push(
           this._finalizeRun({
@@ -1905,34 +2081,120 @@ export class ControlTower {
 
   _fuseRunsByConversationOrParent(taskGraphRuns, sourceBRuns) {
     if (taskGraphRuns.length === 0 || sourceBRuns.length === 0) {
+      // 即使没有 TaskGraph 小票，也要把 Source B 原票的原地续发追问子票并回父票
+      if (sourceBRuns.length > 1) {
+        const absorbed = this._fuseFollowupSourceBRuns(sourceBRuns, sourceBRuns)
+        const childIds = absorbed.absorbedChildRunIds || new Set()
+        const childrenByParentId = absorbed.childrenByParentId || new Map()
+        const mergedSourceB = []
+        for (const run of sourceBRuns) {
+          if (childIds.has(run.id)) continue
+          let merged = run
+          for (const child of childrenByParentId.get(run.id) || []) {
+            merged = this._mergeFollowupSourceBRun(merged, child)
+          }
+          mergedSourceB.push(merged)
+        }
+        return { taskGraphRuns, sourceBRuns: mergedSourceB }
+      }
       return { taskGraphRuns, sourceBRuns }
     }
 
+    const sourceBRunsForFuse = sourceBRuns
     const consumedSourceB = new Set()
-    const fusedTaskGraphRuns = taskGraphRuns.map((tgRun) => {
-      if (tgRun.archived) return tgRun
+    const matchInfoByTgIndex = new Map()
+
+    // 第一遍：显式归并（parentRunId / 同 conversationId 同日）优先级最高，绝不被跨源兜底抢占
+    taskGraphRuns.forEach((tgRun, tgIdx) => {
+      if (tgRun.archived) return
       const tgDay = getLocalDateKey(tgRun.createdAt || tgRun.updatedAt)
-      const matchedB = sourceBRuns.filter((bRun, idx) => {
-        if (consumedSourceB.has(idx) || bRun.archived) return false
-        if (String(bRun.workspaceId) !== String(tgRun.workspaceId)) return false
-        if (tgRun.parentRunId && tgRun.parentRunId === bRun.id) return true
+      const matchedIdx = []
+      sourceBRunsForFuse.forEach((bRun, idx) => {
+        if (consumedSourceB.has(idx) || bRun.archived) return
+        if (String(bRun.workspaceId) !== String(tgRun.workspaceId)) return
+        const parentRunId = String(tgRun.parentRunId || '').trim()
+        const parentInGroup =
+          Boolean(parentRunId) &&
+          (bRun.nodes || []).some((n) => String(n && n.id || '').startsWith(`${parentRunId}:`))
+        if (parentRunId && (parentRunId === bRun.id || parentInGroup)) {
+          matchedIdx.push(idx)
+          return
+        }
         if (tgRun.conversationId && bRun.conversationId && tgRun.conversationId === bRun.conversationId) {
           const bDay = getLocalDateKey(bRun.createdAt || bRun.updatedAt)
-          return !tgDay || !bDay || tgDay === bDay
+          if (!tgDay || !bDay || tgDay === bDay) matchedIdx.push(idx)
         }
-        return false
       })
+      if (matchedIdx.length > 0) {
+        for (const idx of matchedIdx) consumedSourceB.add(idx)
+        matchInfoByTgIndex.set(tgIdx, { indices: matchedIdx, fallback: false })
+      }
+    })
+
+    // 第二遍：确定性跨源兜底归并
+    // 条件：同 workspaceId + 双方均未归档 + createdAt 相差 ≤90s
+    //       +（双端均含 Gemini 执行节点且文本有重叠 或 文本高度重叠）
+    // 护栏：Source B 若已显式归属其它 conversationId，绝不跨主会话串抢。
+    taskGraphRuns.forEach((tgRun, tgIdx) => {
+      if (tgRun.archived || matchInfoByTgIndex.has(tgIdx)) return
+      const tgTs = toTimestamp(tgRun.createdAt || tgRun.updatedAt)
+      if (!tgTs) return
+      const tgBlob = runTextBlob(tgRun)
+      const candidates = []
+      sourceBRunsForFuse.forEach((bRun, idx) => {
+        if (consumedSourceB.has(idx) || bRun.archived) return
+        if (String(bRun.workspaceId) !== String(tgRun.workspaceId)) return
+        if (tgRun.conversationId && bRun.conversationId && tgRun.conversationId !== bRun.conversationId) return
+        const bTs = toTimestamp(bRun.createdAt || bRun.updatedAt)
+        if (!bTs) return
+        const dt = Math.abs(tgTs - bTs)
+        if (dt > CROSS_SOURCE_MERGE_WINDOW_MS) return
+        const geminiPair = runHasGeminiAgent(tgRun) && runHasGeminiAgent(bRun)
+        const overlap = textContainmentOverlap(tgBlob, runTextBlob(bRun))
+        const matched = geminiPair
+          ? overlap >= CROSS_SOURCE_GEMINI_OVERLAP_THRESHOLD
+          : overlap >= CROSS_SOURCE_TEXT_OVERLAP_THRESHOLD
+        if (!matched) return
+        candidates.push({ idx, dt, overlap })
+      })
+      if (candidates.length === 0) return
+      // 确定性择一：文本重叠最高 → 时间最近 → 索引最小
+      candidates.sort((a, b) => {
+        if (b.overlap !== a.overlap) return b.overlap - a.overlap
+        if (a.dt !== b.dt) return a.dt - b.dt
+        return a.idx - b.idx
+      })
+      const best = candidates[0]
+      consumedSourceB.add(best.idx)
+      matchInfoByTgIndex.set(tgIdx, { indices: [best.idx], fallback: true })
+    })
+
+    const fusedTaskGraphRuns = taskGraphRuns.map((tgRun, tgIdx) => {
+      const info = matchInfoByTgIndex.get(tgIdx)
+      if (!info) return tgRun
+      const matchedB = info.indices.map((idx) => sourceBRunsForFuse[idx]).filter(Boolean)
       if (matchedB.length === 0) return tgRun
 
+      // 兜底同源重复票：保留 TaskGraph 这 1 张小票，把 Source B 的
+      // externalSid / resultPath(files) / 错误详情 / 摘要并入该张，不新增重复分支节点。
+      if (info.fallback) {
+        return this._mergeDuplicateSourceBRun(tgRun, matchedB[0])
+      }
+
       for (const bRun of matchedB) {
-        const idx = sourceBRuns.indexOf(bRun)
+        const idx = sourceBRunsForFuse.indexOf(bRun)
         if (idx >= 0) consumedSourceB.add(idx)
       }
 
-      const anchorId =
-        tgRun.parentRunId && matchedB.some((b) => b.id === tgRun.parentRunId)
-          ? tgRun.parentRunId
-          : tgRun.id
+      const parentRunId = String(tgRun.parentRunId || '').trim()
+      const matchedParentB = parentRunId
+        ? matchedB.find(
+            (b) =>
+              b.id === parentRunId ||
+              (b.nodes || []).some((n) => String((n && n.id) || '').startsWith(`${parentRunId}:`)),
+          )
+        : null
+      const anchorId = matchedParentB ? matchedParentB.id : tgRun.id
       const originNode =
         matchedB[0].nodes.find((n) => n.stepType === 'origin') ||
         tgRun.nodes.find((n) => n.stepType === 'origin') || {
@@ -1971,6 +2233,14 @@ export class ControlTower {
       )
 
       const branchCount = mergedNodes.filter((n) => n.stepType !== 'origin' && n.stepType !== 'merge').length
+      this._appendCommanderCloseNode({
+        runId: anchorId,
+        nodes: mergedNodes,
+        originAgent: originNode?.agent || 'Antigravity',
+        fallbackTime: updatedAt,
+        externalSid: tgRun.conversationId || matchedB[0].conversationId || null,
+        workspacePath: originNode?.workspacePath || null,
+      })
       const baseTitle = String(matchedB[0].title || tgRun.title).replace(/（\d+\s*(?:轮|分支协同|阶段协同)）$/, '')
       return this._finalizeRun({
         id: anchorId,
@@ -1992,8 +2262,516 @@ export class ControlTower {
       })
     })
 
-    const remainingSourceB = sourceBRuns.filter((_, idx) => !consumedSourceB.has(idx))
-    return { taskGraphRuns: fusedTaskGraphRuns, sourceBRuns: remainingSourceB }
+    // 最后一步：把「对 Source B 原票原地续发产生的 Source B 追问任务」归并进父票，
+    // 不再在右侧另吐一张独立 ext-gemini-* 小票。
+    // 父票可能仍留在 sourceBRuns 中，也可能在前面的跨源归并中已并入某张 TaskGraph 小票。
+    const remainingSourceB = sourceBRunsForFuse.filter((_, idx) => !consumedSourceB.has(idx))
+    const combinedRuns = [...fusedTaskGraphRuns, ...remainingSourceB]
+    const absorbed = this._fuseFollowupSourceBRuns(remainingSourceB, combinedRuns)
+    const absorbedChildRunIds = absorbed.absorbedChildRunIds || new Set()
+    const childrenByParentId = absorbed.childrenByParentId || new Map()
+
+    const finalTaskGraphRuns = fusedTaskGraphRuns.map((tgRun) =>
+      this._appendFollowupChildNodes(tgRun, childrenByParentId.get(tgRun.id))
+    )
+    const finalSourceBRuns = []
+    for (const run of remainingSourceB) {
+      if (absorbedChildRunIds.has(run.id)) continue
+      const children = childrenByParentId.get(run.id)
+      let merged = run
+      if (children && children.length > 0) {
+        for (const child of children) {
+          merged = this._mergeFollowupSourceBRun(merged, child)
+        }
+      }
+      finalSourceBRuns.push(merged)
+    }
+    return { taskGraphRuns: finalTaskGraphRuns, sourceBRuns: finalSourceBRuns }
+  }
+
+  // Source B 原地续发归并：
+  // 当对 Source B 原票（ext-gemini-*）发起原地续发时，底层 gemini-app-run 会为追问
+  // 新落一份任务 JSON（同 workspaceId；失败时 conv_id 常为空，原票的 conv_id 也不会回写），
+  // 它必须并入父票而不是另吐独立小票。
+  // 归并条件（满足其一）：
+  //   1) 追问任务带 conv_id 且与父 Source B 原票的 conv_id 相同；
+  //   2) 同 workspaceId + 与父票续发分支时间窗 ≤90s + 文本重叠达到阈值（未归档）。
+  _fuseFollowupSourceBRuns(sourceBRuns, allRuns = []) {
+    if (!Array.isArray(sourceBRuns) || sourceBRuns.length < 1) {
+      return { sourceBRuns: sourceBRuns || [], absorbedChildRunIds: new Set(), childrenByParentId: new Map() }
+    }
+
+    const convIdsOf = (run) => collectConvIdsForRun(run)
+    const isFollowupNode = (n) =>
+      Boolean(n) && n.stepType !== 'origin' && (isFollowupBranchNode(n) || Boolean(n.followup))
+    const followupBranchNodesOf = (run) => (run.nodes || []).filter(isFollowupNode)
+
+    // 原票判定：至少有一条「非续发」的原生执行分支（如原 Gemini 任务节点）。
+    // 只有续发节点、没有原始执行分支的票才是「追问子票」。
+    const hasOriginalBranch = (run) =>
+      (run.nodes || []).some(
+        (n) =>
+          n &&
+          n.stepType !== 'origin' &&
+          !isFollowupNode(n) &&
+          normalizeAgentName(n.agent) === 'Gemini',
+      )
+    const looksLikeFollowupText = (run) => {
+      if (!run) return false
+      const parts = [run.title, run.summary]
+      for (const n of run.nodes || []) {
+        if (!n || n.stepType === 'origin') continue
+        parts.push(n.title, n.summary, n.errorReason)
+      }
+      const blob = parts.filter((s) => typeof s === 'string' && s.trim()).join(' ')
+      return blob.includes('【追问】') || blob.includes('【交回自检未过') || /原会话\s+\S+\s+未找到或不可用，无法追问/.test(blob)
+    }
+    // 追问子票判定：有 followup 节点，或文本命中追问/无法追问语义。
+    // 仅靠时间窗不足以认定，避免把独立任务误并进其它小票。
+    const isFollowupChild = (run) =>
+      Boolean(run) &&
+      run.id !== '' &&
+      (followupBranchNodesOf(run).length > 0 || looksLikeFollowupText(run))
+
+    // 候选父票池：所有未归档 run（TaskGraph 融合票 + 剩余 Source B 票），且必须有原始执行分支
+    const parentPool = (Array.isArray(allRuns) ? allRuns : []).filter(
+      (r) =>
+        r &&
+        !r.archived &&
+        String(r.id) !== '' &&
+        hasOriginalBranch(r),
+    )
+
+    // 父票续发分支集合：父票自身含续发/追问节点 + 挂在父票上的 TaskGraph 续发 run 的节点
+    const followupBranchesForParent = (parentRun) => {
+      const branches = []
+      for (const n of followupBranchNodesOf(parentRun)) {
+        branches.push({ time: n.time, blob: nodeTextBlob(n) })
+      }
+      for (const other of parentPool) {
+        if (other.id === parentRun.id) continue
+        if (String(other.id || '').startsWith('ext-gemini-')) continue
+        if (String(other.parentRunId || '').trim() !== parentRun.id) continue
+        for (const n of followupBranchNodesOf(other)) {
+          branches.push({
+            time: n.time || other.createdAt || other.updatedAt,
+            blob: nodeTextBlob(n),
+          })
+        }
+      }
+      return branches
+    }
+
+    const childrenByParentId = new Map()
+    const absorbedChildRunIds = new Set()
+
+    // 追问子票按 createdAt 升序处理，确定性归并
+    const childRuns = sourceBRuns
+      .filter((r) => r && !r.archived && isFollowupChild(r))
+      .sort((a, b) => {
+        const dt = toTimestamp(a.createdAt) - toTimestamp(b.createdAt)
+        if (dt !== 0) return dt
+        return String(a.id).localeCompare(String(b.id))
+      })
+
+    for (const childRun of childRuns) {
+      const childConvIds = convIdsOf(childRun)
+      const childBlob = runTextBlob(childRun)
+      const childTs = toTimestamp(childRun.createdAt || childRun.updatedAt)
+      if (!childTs) continue
+      const candidates = []
+
+      for (const parentRun of parentPool) {
+        if (parentRun.id === childRun.id) continue
+        if (absorbedChildRunIds.has(parentRun.id)) continue
+        if (String(parentRun.workspaceId) !== String(childRun.workspaceId)) continue
+        const parentTs = toTimestamp(parentRun.createdAt || parentRun.updatedAt)
+        if (parentTs && parentTs > childTs) continue
+        // 同 conv_id 只允许归并到「最近一次同槽位任务」：同一 Gemini 槽位会被多条独立任务复用，
+        // 避免把追问错并进很早以前的历史票。
+        const convDt = parentTs ? Math.max(0, childTs - parentTs) : Number.MAX_SAFE_INTEGER
+
+        // 1) 同 conv_id
+        const parentConvIds = convIdsOf(parentRun)
+        const sharedConv = [...childConvIds].some((cid) => parentConvIds.has(cid))
+        if (sharedConv) {
+          // 同一置顶槽位 conv_id 会被多条历史任务复用：优先选时间上最靠近追问任务的父票
+          candidates.push({ parentRun, dt: convDt, overlap: 1, reason: 'conv' })
+          continue
+        }
+
+        // 2) 与父票续发分支时间窗 ≤90s + 文本重叠
+        const parentBranches = followupBranchesForParent(parentRun)
+        if (parentBranches.length === 0) continue
+        let bestBranch = null
+        for (const br of parentBranches) {
+          const brTs = toTimestamp(br.time)
+          if (!brTs) continue
+          const dt = Math.abs(childTs - brTs)
+          if (dt > CROSS_SOURCE_MERGE_WINDOW_MS) continue
+          const overlap = textContainmentOverlap(br.blob, childBlob)
+          if (
+            !bestBranch ||
+            overlap > bestBranch.overlap ||
+            (overlap === bestBranch.overlap && dt < bestBranch.dt)
+          ) {
+            bestBranch = { dt, overlap }
+          }
+        }
+        if (!bestBranch) continue
+        const geminiPair = runHasGeminiAgent(parentRun) && runHasGeminiAgent(childRun)
+        const threshold = geminiPair
+          ? CROSS_SOURCE_GEMINI_OVERLAP_THRESHOLD
+          : CROSS_SOURCE_TEXT_OVERLAP_THRESHOLD
+        if (bestBranch.overlap < threshold) continue
+        candidates.push({ parentRun, dt: bestBranch.dt, overlap: bestBranch.overlap, reason: 'window' })
+      }
+
+      if (candidates.length === 0) continue
+      candidates.sort((a, b) => {
+        if (a.reason !== b.reason) return a.reason === 'conv' ? -1 : 1
+        if (b.overlap !== a.overlap) return b.overlap - a.overlap
+        if (a.dt !== b.dt) return a.dt - b.dt
+        return String(a.parentRun.id).localeCompare(String(b.parentRun.id))
+      })
+      const best = candidates[0]
+      absorbedChildRunIds.add(childRun.id)
+      const list = childrenByParentId.get(best.parentRun.id) || []
+      list.push(childRun)
+      childrenByParentId.set(best.parentRun.id, list)
+    }
+
+    return { sourceBRuns, absorbedChildRunIds, childrenByParentId }
+  }
+
+  _appendFollowupChildNodes(tgRun, children) {
+    if (!children || children.length === 0) return tgRun
+    const baseNodes = (tgRun.nodes || []).filter((n) => !String(n?.id || '').endsWith(':commander-close'))
+    const seen = new Set(baseNodes.map((n) => n.id))
+    const nodes = [...baseNodes]
+    let latestIso = tgRun.updatedAt
+    for (const child of children) {
+      for (const n of child.nodes || []) {
+        if (!n || n.stepType === 'origin' || seen.has(n.id)) continue
+        seen.add(n.id)
+        nodes.push({ ...n, followup: true })
+        if (toTimestamp(n.time) > toTimestamp(latestIso)) latestIso = n.time
+      }
+    }
+    const originNode = nodes.find((n) => n && n.stepType === 'origin') || null
+    const branchCount = nodes.filter((n) => n && n.stepType !== 'origin' && n.stepType !== 'merge').length
+    if (branchCount > 1) {
+      this._appendCommanderCloseNode({
+        runId: tgRun.id,
+        nodes,
+        originAgent: originNode?.agent || tgRun.chiefAgent || 'Antigravity',
+        fallbackTime: latestIso,
+        externalSid: tgRun.conversationId || originNode?.externalSid || null,
+        workspacePath: originNode?.workspacePath || null,
+      })
+    }
+    return this._finalizeRun({
+      ...tgRun,
+      updatedAt: latestIso,
+      nodes,
+    })
+  }
+
+  _mergeFollowupSourceBRun(parentRun, childRun) {
+    const parentNodes = Array.isArray(parentRun.nodes) ? parentRun.nodes : []
+    const childNodes = Array.isArray(childRun.nodes) ? childRun.nodes : []
+    const originNode = parentNodes.find((n) => n.stepType === 'origin') || parentNodes[0] || null
+
+    const seen = new Set()
+    const mergedNodes = []
+    if (originNode) {
+      seen.add(originNode.id)
+      mergedNodes.push(originNode)
+    }
+    for (const n of parentNodes) {
+      if (!n || n.stepType === 'origin' || seen.has(n.id)) continue
+      seen.add(n.id)
+      mergedNodes.push(n)
+    }
+    for (const n of childNodes) {
+      if (!n || n.stepType === 'origin' || seen.has(n.id)) continue
+      // 追问分支节点标记 followup，保留其真实失败/完成状态，不另起 origin
+      const next = { ...n, followup: true }
+      seen.add(n.id)
+      mergedNodes.push(next)
+    }
+
+    const createdAt =
+      toTimestamp(childRun.createdAt) < toTimestamp(parentRun.createdAt)
+        ? childRun.createdAt
+        : parentRun.createdAt
+    const updatedAt =
+      toTimestamp(childRun.updatedAt) > toTimestamp(parentRun.updatedAt)
+        ? childRun.updatedAt
+        : parentRun.updatedAt
+
+    return this._finalizeRun({
+      id: parentRun.id,
+      workspaceId: parentRun.workspaceId,
+      workspaceName: parentRun.workspaceName,
+      title: parentRun.title,
+      chiefAgent: parentRun.chiefAgent || 'Antigravity',
+      writeHolder: parentRun.writeHolder ?? childRun.writeHolder ?? null,
+      taskId: parentRun.taskId ?? null,
+      parentRunId: parentRun.parentRunId || null,
+      conversationId: parentRun.conversationId || childRun.conversationId || '',
+      supersededByRunId: parentRun.supersededByRunId || null,
+      decisions: parentRun.decisions || [],
+      outputVersion: parentRun.outputVersion || '',
+      needsReview: Boolean(parentRun.needsReview),
+      source: parentRun.source || null,
+      createdAt,
+      updatedAt,
+      nodes: mergedNodes,
+    })
+  }
+
+  _mergeDuplicateSourceBRun(tgRun, bRun) {
+    const isOrigin = (n) => n.stepType === 'origin'
+    const originNode =
+      tgRun.nodes.find(isOrigin) ||
+      bRun.nodes.find(isOrigin) || {
+        id: `${tgRun.id}:origin`,
+        stepType: 'origin',
+        agent: 'Antigravity',
+        status: 'done',
+        time: tgRun.createdAt,
+        title: tgRun.title,
+        summary: '同源跨端去重归并起点',
+        files: [],
+        errorReason: null,
+        approvalId: null,
+        externalSid: tgRun.conversationId || null,
+        workspacePath: null,
+      }
+
+    const mergedExecNodes = (tgRun.nodes || []).filter((n) => !isOrigin(n)).map((n) => ({
+      ...n,
+      files: Array.isArray(n.files) ? [...n.files] : [],
+    }))
+    const appendOrMerge = (bn) => {
+      if (isOrigin(bn)) return
+      const target = mergedExecNodes.find(
+        (n) => normalizeAgentName(n.agent) === normalizeAgentName(bn.agent)
+      )
+      if (!target) {
+        mergedExecNodes.push({ ...bn, files: Array.isArray(bn.files) ? [...bn.files] : [] })
+        return
+      }
+      // 原生 Gemini 会话 ID（sidebar.conversation.*）比内部 sessionRef 更有跳转价值，优先保留
+      const bnSid = String(bn.externalSid || '').trim()
+      const curSid = String(target.externalSid || '').trim()
+      if (bnSid && (!curSid || (bnSid.includes('sidebar.conversation.') && !curSid.includes('sidebar.conversation.')))) {
+        target.externalSid = bnSid
+        target.jumpLabel = computeJumpLabel(target.agent, target.externalSid)
+      }
+      const files = [...(target.files || [])]
+      for (const f of bn.files || []) {
+        if (f && !files.includes(f)) files.push(String(f))
+      }
+      target.files = files
+      if (!target.taskId && bn.taskId) target.taskId = bn.taskId
+      target.errorReason = pickLongerText(target.errorReason, bn.errorReason) || null
+      const mergedSummary = pickLongerText(target.summary, bn.summary)
+      if (mergedSummary) target.summary = mergedSummary
+      if (!target.title && bn.title) target.title = bn.title
+      const mergedStatus = mergeNodeStatus(target.status, bn.status)
+      if (mergedStatus !== target.status) target.status = mergedStatus
+      if (bn.status === 'failed' || bn.errorReason) target.stepType = 'error'
+      if (toTimestamp(bn.time) > toTimestamp(target.time)) target.time = bn.time
+      if (!target.workspacePath && bn.workspacePath) target.workspacePath = bn.workspacePath
+    }
+    for (const bn of bRun.nodes || []) appendOrMerge(bn)
+
+    const createdAt =
+      bRun.createdAt && toTimestamp(bRun.createdAt) < toTimestamp(tgRun.createdAt)
+        ? bRun.createdAt
+        : tgRun.createdAt
+    const updatedAt =
+      toTimestamp(bRun.updatedAt) > toTimestamp(tgRun.updatedAt) ? bRun.updatedAt : tgRun.updatedAt
+
+    return this._finalizeRun({
+      id: tgRun.id,
+      workspaceId: tgRun.workspaceId,
+      workspaceName: tgRun.workspaceName,
+      title: tgRun.title || bRun.title,
+      chiefAgent: tgRun.chiefAgent,
+      writeHolder: tgRun.writeHolder ?? bRun.writeHolder ?? null,
+      taskId: tgRun.taskId,
+      parentRunId: tgRun.parentRunId || null,
+      conversationId: tgRun.conversationId || bRun.conversationId || '',
+      supersededByRunId: tgRun.supersededByRunId,
+      decisions: tgRun.decisions,
+      outputVersion: tgRun.outputVersion,
+      needsReview: tgRun.needsReview,
+      createdAt,
+      updatedAt,
+      nodes: [originNode, ...mergedExecNodes],
+    })
+  }
+
+  _matchWorkspaceByTitle(title, workspaces) {
+    const cleanTitle = String(title || '').trim().toLowerCase()
+    if (cleanTitle && Array.isArray(workspaces) && workspaces.length > 0) {
+      let bestWs = null
+      let bestScore = 0
+      for (const ws of workspaces) {
+        const wsId = String(ws.id || '').trim()
+        const wsName = String(ws.name || '').trim()
+        const strippedName = wsName.replace(/^\d{2}[-_\s]+/, '').trim()
+        const baseDir = ws.path ? path.basename(String(ws.path)) : ''
+        const tokens = new Set()
+        if (wsName) tokens.add(wsName)
+        if (strippedName) tokens.add(strippedName)
+        if (baseDir) tokens.add(baseDir)
+        if (wsId && /^\d{2}$/.test(wsId)) {
+          tokens.add(`${wsId}-`)
+          tokens.add(`工作区 ${wsId}`)
+          tokens.add(`工作区${wsId}`)
+        }
+        for (const raw of [strippedName, baseDir]) {
+          for (const part of String(raw || '').split(/[-_\s/、,，]+/)) {
+            const t = part.trim()
+            if (t.length >= 2) tokens.add(t)
+          }
+        }
+        let score = 0
+        for (const token of tokens) {
+          const lower = token.toLowerCase()
+          if (lower && cleanTitle.includes(lower)) {
+            score = Math.max(score, lower.length)
+          }
+        }
+        if (score > bestScore) {
+          bestScore = score
+          bestWs = ws
+        }
+      }
+      if (bestWs) return bestWs
+    }
+    return {
+      id: 'manual-gemini',
+      name: 'Gemini 手动对话',
+      path: '',
+    }
+  }
+
+  _collectKnownGeminiConvIds(sourceARuns = [], sourceBRuns = [], taskGraphRuns = []) {
+    const known = new Set()
+    const addId = (val) => {
+      const s = String(val || '').trim()
+      if (s) known.add(s)
+    }
+    for (const run of [...sourceARuns, ...sourceBRuns, ...taskGraphRuns]) {
+      if (!run) continue
+      if (String(run.conversationId || '').includes('sidebar.conversation.')) {
+        addId(run.conversationId)
+      }
+      for (const node of run.nodes || []) {
+        if (node?.externalSid) addId(node.externalSid)
+      }
+    }
+    if (this.geminiTasksDir) {
+      try {
+        if (fs.existsSync(this.geminiTasksDir)) {
+          for (const name of fs.readdirSync(this.geminiTasksDir)) {
+            if (!name.endsWith('.json')) continue
+            try {
+              const data = JSON.parse(fs.readFileSync(path.join(this.geminiTasksDir, name), 'utf8'))
+              addId(data?.conv_id || data?.external_sid || data?.externalSid)
+            } catch {
+              // ignore malformed task json
+            }
+          }
+        }
+      } catch {
+        // ignore unreadable geminiTasksDir
+      }
+    }
+    for (const row of this._queryTable("SELECT external_sid FROM sessions WHERE external_sid IS NOT NULL AND external_sid != ''")) {
+      addId(row.external_sid)
+    }
+    for (const row of this._queryTable("SELECT session_ref FROM ct_runs WHERE session_ref IS NOT NULL AND session_ref != ''")) {
+      addId(row.session_ref)
+    }
+    return known
+  }
+
+  _collectSourceCManualGeminiRuns(workspaces, knownConvIds) {
+    const runs = []
+    if (!this.geminiManualWatcher || typeof this.geminiManualWatcher.listManualSessions !== 'function') {
+      return { runs }
+    }
+    const sessions = this.geminiManualWatcher.listManualSessions() || []
+    const nowIso = new Date().toISOString()
+    for (const item of sessions) {
+      if (!item || typeof item !== 'object') continue
+      const convId = String(item.convId || item.id || '').trim()
+      if (!convId || knownConvIds?.has(convId)) continue
+
+      const convIdSuffix = convId.replace(/^sidebar\.conversation\./, '')
+      const runId = `manual-gemini-${convIdSuffix}`
+      const code = `#GM-${(convIdSuffix.slice(-4) || '0000').toUpperCase()}`
+      const ws = this._matchWorkspaceByTitle(item.title, workspaces)
+
+      const needsAttention = item.status === 'needs_attention' || Boolean(item.needsAttention)
+      const isRunning = !needsAttention && (item.status === 'running' || Boolean(item.inProgress))
+      const toneOverride = needsAttention ? 'warn' : isRunning ? 'run' : 'ok'
+      const priorityOverride = needsAttention ? 'P0' : isRunning ? 'P1' : 'P2'
+      const statusLabelOverride = needsAttention ? '待确认' : isRunning ? '手动执行中' : '手动已完工'
+      const nodeStatus = needsAttention ? 'pending_approval' : isRunning ? 'running' : 'done'
+      const stepType = needsAttention ? 'approval' : 'branch'
+
+      const createdAt = toIsoString(item.firstSeenAt, nowIso)
+      const updatedAt = toIsoString(item.updatedAt || item.completedAt || item.firstSeenAt, createdAt)
+      const title = String(item.title || '').trim() || 'Gemini 手动对话'
+      const summary = needsAttention
+        ? 'Gemini.app 手动对话等待人工确认'
+        : isRunning
+          ? 'Gemini.app 手动对话正在执行中'
+          : 'Gemini.app 手动对话已完工'
+
+      runs.push(
+        this._finalizeRun({
+          id: runId,
+          code,
+          workspaceId: String(ws.id),
+          workspaceName: ws.name,
+          title,
+          chiefAgent: 'Gemini',
+          source: 'gemini-manual',
+          conversationId: convId,
+          priorityOverride,
+          toneOverride,
+          statusLabelOverride,
+          summary,
+          createdAt,
+          updatedAt,
+          nodes: [
+            {
+              id: `${runId}:gemini`,
+              stepType,
+              agent: 'Gemini',
+              status: nodeStatus,
+              time: updatedAt,
+              title,
+              summary,
+              files: [],
+              errorReason: null,
+              approvalId: null,
+              externalSid: convId,
+              workspacePath: ws.path || null,
+            },
+          ],
+        })
+      )
+    }
+    return { runs }
   }
 
   _collectAllRuns() {
@@ -2002,7 +2780,9 @@ export class ControlTower {
     const sourceB = this._collectSourceBRuns(workspaces, sourceA.coveredTaskIds)
     const sourceTaskGraph = this._collectTaskGraphRuns(workspaces)
     const fused = this._fuseRunsByConversationOrParent(sourceTaskGraph.runs, sourceB.runs)
-    const allRuns = [...fused.taskGraphRuns, ...sourceA.runs, ...fused.sourceBRuns]
+    const knownConvIds = this._collectKnownGeminiConvIds(sourceA.runs, sourceB.runs, sourceTaskGraph.runs)
+    const sourceC = this._collectSourceCManualGeminiRuns(workspaces, knownConvIds)
+    const allRuns = [...fused.taskGraphRuns, ...sourceA.runs, ...fused.sourceBRuns, ...sourceC.runs]
     const quietCronCount = sourceA.quietCronCount + sourceB.quietCronCount
     return { allRuns, quietCronCount, workspaces }
   }

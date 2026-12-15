@@ -130,7 +130,7 @@ test('Crash recovery (Startup Reconcile): restarts clean and terminates survivin
 test('End-to-end integration: health -> session -> handoff -> wiki propose-only', async () => {
   const dir = makeTempDir()
   const wsDir = path.join(dir, '02-测试事项')
-  const proposalsDir = path.join(dir, 'local-wiki', 'wiki', 'proposals')
+  const proposalsDir = path.join(dir, 'local-wiki', 'kb', 'proposals')
   mkdirSync(wsDir, { recursive: true })
   writeFileSync(path.join(wsDir, 'BRIEF.md'), '# 测试事项\n', 'utf8')
   writeFileSync(

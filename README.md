@@ -122,6 +122,9 @@ Raya supports dispatching tasks directly to your local macOS **`Gemini.app`** de
   GEMINI_BIN=/usr/local/bin/gemini-app-run
   ```
 - **Multi-Branch Receipt Fusion**: Dispatched GeminiDock runs write per-task state manifests to `/tmp/gemini-app-run-state/tasks/`. Raya's `ControlTower` automatically correlates runs sharing the same `parentRunId` or Antigravity `conversationId` into a single multi-branch thermal receipt, and writes terminal lifecycle events (`delivered` / `failed` / `cancelled`) back to SQLite when turns conclude.
+- **Commander Closure & In-Place Follow-Up**: Once every child branch of a multi-agent receipt reaches a terminal state, a final `merge` node owned by the initiator agent is appended so every receipt closes back at its commander. You can also send a follow-up instruction directly on any receipt (`POST /api/v6/control-tower/runs/:id/followup`) to continue the native session in place.
+- **Lessons Ledger ("Once Bitten, Twice Wise")**: Classified error receipts are grouped into a tactile receipt wall (`~/.config/raya/data/wall-lessons.json` + live Markdown ledger at `GET /api/v6/control-tower/lessons-md`); stale pure-error receipts can be swept and archived via `POST /api/v6/control-tower/sweep-stale-errors`.
+- **Manual Session Watcher**: Lightweight polling ingests manually created Gemini.app sidebar conversations into the control tower without hijacking focus, de-duplicated against dispatched slots.
 
 ---
 

@@ -82,6 +82,9 @@ To schedule the local macOS **`Gemini.app`** desktop client without coupling Ray
 1. **Adapter Resolution**: At runtime, Raya checks `process.env.GEMINI_BIN` first, then searches `PATH` for `gemini-app-run` before falling back to `gemini`.
 2. **State Manifests & Cross-Source Fusion**: GeminiDock persists per-task run records under `/tmp/gemini-app-run-state/tasks/`. `ControlTower` ingests these manifests alongside SQLite `ct_runs` and fuses branches sharing the same `parentRunId` or Antigravity `conversationId` into a single multi-branch thermal receipt.
 3. **Lifecycle Writeback**: Control-tower dispatches bind each active session to its `ct_runs` record; `onDone`, `onError`, `cancel`, `handoff`, and server shutdown deterministically record terminal events (`delivered` / `failed` / `cancelled`), with startup reconciliation cleaning up any orphaned `running` records after a crash.
+4. **Commander Closure**: When every child branch of a multi-agent receipt reaches a terminal state, `ControlTower` appends a final `stepType: "merge"` commander node owned by the initiating agent so multi-branch receipts always close at their commander.
+5. **In-Place Follow-Up**: `POST /api/v6/control-tower/runs/:id/followup` resumes the referenced native session (or creates a bound follow-up session) without re-dispatching a separate top-level receipt.
+6. **Stale Error Sweeping & Lessons Ledger**: `POST /api/v6/control-tower/sweep-stale-errors` classifies stale pure-error receipts into `wall-lessons.json` / `wall-lessons.md` and archives them onto the receipt wall; `GET /api/v6/control-tower/lessons-md` renders the live Markdown ledger.
 
 ---
 

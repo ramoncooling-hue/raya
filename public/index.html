@@ -168,6 +168,20 @@
       --wall-stamp-border: rgba(21, 128, 61, 0.54);
       --wall-card-shadow: 0 2px 4px rgba(52, 38, 22, 0.08), 0 8px 18px -6px rgba(52, 38, 22, 0.17);
       --wall-card-shadow-hover: 0 6px 14px rgba(52, 38, 22, 0.13), 0 18px 36px -8px rgba(52, 38, 22, 0.28);
+      --wall-lesson-ink: #b84a27;
+      --wall-lesson-border: rgba(184, 74, 39, 0.28);
+      --wall-lesson-bg: #fdf6f1;
+      --wall-lesson-pin: #d45d3a;
+      --wall-lesson-tape: rgba(212, 93, 58, 0.34);
+      --wall-lesson-badge-bg: rgba(212, 93, 58, 0.10);
+      --wall-lesson-zone-bg: rgba(253, 246, 241, 0.72);
+      --wall-lesson-zone-border: rgba(184, 74, 39, 0.24);
+      --wall-lesson-pit-bg: rgba(184, 74, 39, 0.06);
+      --wall-lesson-tip-bg: rgba(21, 128, 61, 0.07);
+      --wall-lesson-tip-ink: #166534;
+      --wall-lesson-tip-border: rgba(21, 128, 61, 0.24);
+      --wall-lesson-edit-bg: #ffffff;
+      --wall-lesson-edit-border: rgba(184, 74, 39, 0.42);
 
       --ease: cubic-bezier(0.16, 1, 0.3, 1);
       --spring: cubic-bezier(0.22, 1.28, 0.36, 1);
@@ -337,6 +351,20 @@
       --wall-stamp-border: rgba(52, 211, 153, 0.55);
       --wall-card-shadow: 0 2px 5px rgba(0, 0, 0, 0.46), 0 10px 22px -6px rgba(0, 0, 0, 0.66);
       --wall-card-shadow-hover: 0 8px 18px rgba(0, 0, 0, 0.56), 0 22px 40px -8px rgba(0, 0, 0, 0.82);
+      --wall-lesson-ink: #f3a67c;
+      --wall-lesson-border: rgba(243, 166, 124, 0.34);
+      --wall-lesson-bg: #261f1b;
+      --wall-lesson-pin: #e27858;
+      --wall-lesson-tape: rgba(226, 120, 88, 0.42);
+      --wall-lesson-badge-bg: rgba(226, 120, 88, 0.14);
+      --wall-lesson-zone-bg: rgba(38, 31, 27, 0.78);
+      --wall-lesson-zone-border: rgba(243, 166, 124, 0.26);
+      --wall-lesson-pit-bg: rgba(243, 166, 124, 0.08);
+      --wall-lesson-tip-bg: rgba(52, 211, 153, 0.09);
+      --wall-lesson-tip-ink: #6ee7b7;
+      --wall-lesson-tip-border: rgba(52, 211, 153, 0.28);
+      --wall-lesson-edit-bg: #12151e;
+      --wall-lesson-edit-border: rgba(243, 166, 124, 0.46);
 
       --ease: cubic-bezier(0.16, 1, 0.3, 1);
       --spring: cubic-bezier(0.22, 1.28, 0.36, 1);
@@ -3285,6 +3313,538 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .wall-lesson-stat {
+      color: var(--wall-lesson-ink);
+    }
+    .wall-lesson-stat strong {
+      color: var(--wall-lesson-ink);
+    }
+    .wall-pill-lesson {
+      border-color: var(--wall-lesson-border);
+      color: var(--wall-lesson-ink);
+      background: var(--wall-lesson-badge-bg);
+    }
+    .wall-pill-lesson:hover {
+      border-color: var(--wall-lesson-ink);
+      background: var(--wall-lesson-bg);
+    }
+    .wall-pill-lesson.active {
+      background: var(--wall-lesson-ink);
+      color: var(--bg-surface);
+      border-color: var(--wall-lesson-ink);
+    }
+    .wall-pill-lesson.active .wall-pill-dot {
+      background: var(--bg-surface);
+      box-shadow: none;
+    }
+    .wall-pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--wall-lesson-pin);
+      flex: 0 0 auto;
+    }
+    .wall-ticket.is-lesson {
+      background: var(--wall-lesson-bg);
+      border-color: var(--wall-lesson-border);
+    }
+    .wall-ticket.is-lesson::before {
+      background-image:
+        linear-gradient(315deg, var(--wall-lesson-bg) 50%, transparent 50%),
+        linear-gradient(45deg, var(--wall-lesson-bg) 50%, transparent 50%);
+    }
+    .wall-ticket.is-lesson::after {
+      background-image:
+        linear-gradient(135deg, var(--wall-lesson-bg) 50%, transparent 50%),
+        linear-gradient(225deg, var(--wall-lesson-bg) 50%, transparent 50%);
+    }
+    .wall-ticket.is-lesson .wall-fastener.tape-a,
+    .wall-ticket.is-lesson .wall-fastener.tape-b,
+    .wall-ticket.is-lesson .wall-fastener.tape-c {
+      background: var(--wall-lesson-tape);
+    }
+    .wall-ticket.is-lesson .wall-fastener.pin {
+      background: radial-gradient(circle at 32% 30%, var(--bg-surface) 0%, var(--wall-lesson-pin) 48%, var(--wall-lesson-ink) 100%);
+    }
+    .wall-lesson-row {
+      display: flex;
+      align-items: center;
+      margin: 2px 0 6px;
+    }
+    .wall-lesson-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--wall-lesson-ink);
+      background: var(--wall-lesson-badge-bg);
+      border: 1px solid var(--wall-lesson-border);
+    }
+    .wall-stamp.is-lesson {
+      position: static;
+      align-self: flex-end;
+      margin: 4px 2px 0 auto;
+      transform: rotate(-7deg);
+      color: var(--wall-lesson-ink);
+      border-color: var(--wall-lesson-ink);
+      background: var(--wall-lesson-badge-bg);
+      box-shadow: inset 0 0 0 1px var(--wall-lesson-border);
+    }
+    .wall-split-btn.active {
+      background: var(--wall-lesson-badge-bg);
+      color: var(--wall-lesson-ink);
+      border-color: var(--wall-lesson-border);
+      font-weight: 600;
+    }
+    .wall-layout {
+      max-width: 1680px;
+      margin: 0 auto;
+    }
+    .wall-layout.is-split {
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+    }
+    .wall-main-col {
+      flex: 1;
+      min-width: 0;
+    }
+    .wall-layout.is-split .wall-masonry {
+      column-count: 4;
+      margin: 0;
+    }
+    @media (max-width: 1460px) { .wall-layout.is-split .wall-masonry { column-count: 3; } }
+    @media (max-width: 1180px) { .wall-layout.is-split .wall-masonry { column-count: 2; } }
+    .wall-lesson-zone {
+      width: 360px;
+      flex-shrink: 0;
+      border-radius: 14px;
+      border: 1px solid var(--wall-lesson-zone-border);
+      background: var(--wall-lesson-zone-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 14px 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    @media (max-width: 1040px) {
+      .wall-layout.is-split {
+        flex-direction: column;
+      }
+      .wall-lesson-zone {
+        width: 100%;
+        order: -1;
+      }
+    }
+    .wall-lesson-zone-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 4px 8px;
+      border-bottom: 1px dashed var(--wall-lesson-border);
+    }
+    .wall-lesson-zone-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--wall-lesson-ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wall-lesson-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wall-lesson-col .wall-ticket-wrap {
+      padding: 10px 2px 12px;
+    }
+    .wall-lesson-review {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .wall-lesson-box {
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 11px;
+      line-height: 1.45;
+      border: 1px solid transparent;
+      transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+    }
+    .wall-lesson-box.pit {
+      background: var(--wall-lesson-pit-bg);
+      border-color: var(--wall-lesson-border);
+    }
+    .wall-lesson-box.tip {
+      background: var(--wall-lesson-tip-bg);
+      border-color: var(--wall-lesson-tip-border);
+    }
+    .wall-lesson-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+    .wall-lesson-box-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .wall-lesson-box.pit .wall-lesson-box-label {
+      color: var(--wall-lesson-ink);
+    }
+    .wall-lesson-box.tip .wall-lesson-box-label {
+      color: var(--wall-lesson-tip-ink);
+    }
+    .wall-lesson-edit-trigger {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--fg-muted);
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all var(--t-fast) var(--ease);
+    }
+    .wall-lesson-edit-trigger:hover {
+      color: var(--wall-lesson-ink);
+      background: var(--wall-lesson-badge-bg);
+      border-color: var(--wall-lesson-border);
+    }
+    .wall-lesson-text {
+      color: var(--fg-primary);
+      word-break: break-word;
+      cursor: text;
+    }
+    .wall-lesson-text.is-placeholder {
+      color: var(--fg-muted);
+      font-style: italic;
+    }
+    .wall-lesson-editor {
+      min-height: 44px;
+      padding: 5px 7px;
+      border-radius: 5px;
+      background: var(--wall-lesson-edit-bg);
+      border: 1px solid var(--wall-lesson-edit-border);
+      color: var(--fg-primary);
+      font-size: 11.5px;
+      line-height: 1.45;
+      outline: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .wall-lesson-editor-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 5px;
+    }
+    .wall-lesson-editor-hint {
+      font-size: 10px;
+      color: var(--fg-muted);
+    }
+    .wall-lesson-editor-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .wall-lesson-btn {
+      height: 21px;
+      padding: 0 8px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-pill);
+      color: var(--fg-secondary);
+      cursor: pointer;
+    }
+    .wall-lesson-btn:hover {
+      color: var(--fg-primary);
+      border-color: var(--border-strong);
+    }
+    .wall-lesson-btn.save {
+      background: var(--wall-lesson-ink);
+      color: var(--fg-on-solid);
+      border-color: var(--wall-lesson-ink);
+    }
+    .wall-ticket-wrap.is-stack,
+    .wall-lesson-col .wall-ticket-wrap.is-stack {
+      padding: 12px 8px 24px 8px;
+      isolation: isolate;
+    }
+    .wall-ticket.is-stack {
+      position: relative;
+      z-index: 2;
+    }
+    .wall-ticket.is-stack:hover {
+      z-index: 12;
+    }
+    .wall-stack-sheet {
+      position: absolute;
+      top: 12px;
+      right: 8px;
+      bottom: 24px;
+      left: 8px;
+      z-index: 0;
+      pointer-events: none;
+      background: var(--wall-lesson-bg);
+      border-left: 1px solid var(--wall-lesson-border);
+      border-right: 1px solid var(--wall-lesson-border);
+      box-shadow: var(--wall-card-shadow);
+      transform-origin: center 14%;
+      transition: transform 220ms var(--spring), opacity 220ms var(--ease);
+    }
+    .wall-stack-sheet::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      right: -1px;
+      top: -6px;
+      height: 6px;
+      pointer-events: none;
+      background-image:
+        linear-gradient(315deg, var(--wall-lesson-bg) 50%, transparent 50%),
+        linear-gradient(45deg, var(--wall-lesson-bg) 50%, transparent 50%);
+      background-size: 10px 6px;
+      background-repeat: repeat-x;
+    }
+    .wall-stack-sheet::after {
+      content: "";
+      position: absolute;
+      left: -1px;
+      right: -1px;
+      bottom: -6px;
+      height: 6px;
+      pointer-events: none;
+      background-image:
+        linear-gradient(135deg, var(--wall-lesson-bg) 50%, transparent 50%),
+        linear-gradient(225deg, var(--wall-lesson-bg) 50%, transparent 50%);
+      background-size: 10px 6px;
+      background-repeat: repeat-x;
+    }
+    .wall-stack-sheet.s1 {
+      z-index: 1;
+      opacity: 0.94;
+      transform: translate(4px, 5px) rotate(1.3deg);
+    }
+    .wall-stack-sheet.s2 {
+      z-index: 0;
+      opacity: 0.84;
+      transform: translate(-3px, 9px) rotate(-1.2deg);
+    }
+    .wall-ticket-wrap.is-stack:hover .wall-stack-sheet.s1 {
+      transform: translate(6px, 6px) rotate(1.9deg);
+    }
+    .wall-ticket-wrap.is-stack:hover .wall-stack-sheet.s2 {
+      transform: translate(-5px, 11px) rotate(-1.8deg);
+    }
+    .wall-stack-count {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: var(--wall-lesson-ink);
+      color: var(--fg-on-solid);
+      box-shadow: 0 2px 6px var(--shadow-card);
+    }
+    .wall-ticket.is-stack .wall-ticket-perf {
+      padding-right: 56px;
+    }
+    .wall-stack-fold {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--wall-lesson-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wall-stack-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--wall-lesson-border);
+      background: var(--wall-lesson-badge-bg);
+      color: var(--wall-lesson-ink);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+    }
+    .wall-stack-toggle:hover {
+      border-color: var(--wall-lesson-ink);
+      background: var(--wall-lesson-pit-bg);
+    }
+    .wall-stack-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .wall-stack-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+    .wall-stack-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--fg-muted);
+    }
+    .wall-stack-item-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg-primary);
+      line-height: 1.35;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .wall-stack-item-acts {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .wall-stack-mini-btn {
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-pill);
+      color: var(--fg-secondary);
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wall-stack-mini-btn:hover {
+      color: var(--fg-primary);
+      border-color: var(--border-strong);
+    }
+    .wall-lesson-zone-acts {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wall-lesson-md-btn {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid var(--wall-lesson-border);
+      background: var(--wall-lesson-badge-bg);
+      color: var(--wall-lesson-ink);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all var(--t-fast) var(--ease);
+    }
+    .wall-lesson-md-btn:hover {
+      background: var(--wall-lesson-ink);
+      color: var(--fg-on-solid);
+      border-color: var(--wall-lesson-ink);
+    }
+    .wall-lesson-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--wall-lesson-zone-border);
+      background: var(--wall-lesson-zone-bg);
+    }
+    .lessons-md-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--fg-primary);
+      word-break: break-word;
+    }
+    .lessons-md-h1 {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--fg-primary);
+      margin: 2px 0 4px;
+    }
+    .lessons-md-h2 {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--wall-lesson-ink);
+      margin: 10px 0 2px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-subtle);
+    }
+    .lessons-md-quote {
+      padding: 8px 10px;
+      border-left: 3px solid var(--wall-lesson-ink);
+      background: var(--wall-lesson-zone-bg);
+      border-radius: 6px;
+      color: var(--fg-secondary);
+      font-size: 11.5px;
+    }
+    .lessons-md-li {
+      padding-left: 12px;
+      position: relative;
+      font-size: 12px;
+      color: var(--fg-primary);
+    }
+    .lessons-md-li::before {
+      content: '•';
+      position: absolute;
+      left: 2px;
+      color: var(--wall-lesson-ink);
+      font-weight: 700;
+    }
+    .lessons-md-li.is-sub {
+      padding-left: 24px;
+      color: var(--fg-secondary);
+    }
+    .lessons-md-li.is-sub::before {
+      left: 14px;
+      content: '–';
+    }
+    .lessons-md-code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      font-size: 11px;
+    }
     .wall-stamp {
       position: absolute;
       right: 10px;
@@ -3832,6 +4392,76 @@
       opacity: 0.55;
       cursor: not-allowed;
     }
+    .receipt-foot-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .followup-btn {
+      color: var(--accent);
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+    }
+    .followup-btn:hover {
+      background: var(--accent);
+      color: var(--fg-on-solid);
+      border-color: var(--accent);
+    }
+    .followup-context-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--bg-paper-head);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 13px;
+      font-size: 12px;
+    }
+    .followup-context-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .followup-context-agent {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      color: var(--fg-primary);
+    }
+    .followup-resume-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
+      flex-shrink: 0;
+    }
+    .followup-error {
+      display: none;
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--err);
+      background: var(--err-soft);
+      border: 1px solid var(--err-border);
+      word-break: break-word;
+    }
+    .followup-error.show {
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -3895,7 +4525,7 @@
       <div class="dispatch-field">
         <div class="dispatch-label">
           <span>执行 Agent 席位</span>
-          <span class="dispatch-label-hint">DSH 默认走免费池 workbuddy/hy4flash-free</span>
+          <span class="dispatch-label-hint">DSH 默认走 workbuddy/deepseek-v4.1-flash（备选免费池 workbuddy/hy4flash-free）</span>
         </div>
         <div class="dispatch-agent-grid" id="dispatchAgentGrid"></div>
       </div>
@@ -3927,6 +4557,42 @@
         <div class="dispatch-foot-actions">
           <button type="button" class="ctrl-btn" id="dispatchCancelBtn">取消</button>
           <button type="button" class="dispatch-submit" id="dispatchSubmitBtn">立即派发</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="dispatch-backdrop" id="followupBackdrop" aria-hidden="true">
+    <div class="dispatch-modal" id="followupModal" role="dialog" aria-modal="true" aria-labelledby="followupModalTitle">
+      <div class="dispatch-head">
+        <div class="dispatch-head-title" id="followupModalTitle">
+          <span>↳ 原地续发指令 · 沿用原上下文</span>
+        </div>
+        <button type="button" class="dispatch-close" id="followupCloseBtn" title="关闭 (Esc)" aria-label="关闭">✕</button>
+      </div>
+      <div class="followup-context-bar" id="followupContextBar"></div>
+      <div class="dispatch-field">
+        <div class="dispatch-label">
+          <span>续发指令</span>
+          <span class="dispatch-label-hint">⌘/Ctrl + Enter 发送</span>
+        </div>
+        <div class="dispatch-editor" id="followupPrompt" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="输入要在当前小票上下文继续执行的补充指令…"></div>
+        <div class="followup-error" id="followupError" role="alert"></div>
+      </div>
+      <div class="dispatch-options-row">
+        <div class="dispatch-seg" id="followupScopeSeg">
+          <button type="button" class="dispatch-seg-btn active" data-followup-scope="workspace-write">允许改文件</button>
+          <button type="button" class="dispatch-seg-btn" data-followup-scope="read-only">仅只读</button>
+        </div>
+        <label class="dispatch-check">
+          <input type="checkbox" id="followupOpenNative" />
+          <span>同时打开原会话</span>
+        </label>
+      </div>
+      <div class="dispatch-foot">
+        <span class="dispatch-foot-tip" id="followupStatusTip">不另开新票，直接追加到当前小票执行轨迹</span>
+        <div class="dispatch-foot-actions">
+          <button type="button" class="ctrl-btn" id="followupCancelBtn">取消</button>
+          <button type="button" class="dispatch-submit" id="followupSubmitBtn">↳ 发送续发指令</button>
         </div>
       </div>
     </div>
@@ -4067,12 +4733,19 @@
         justPrintedRunId: null,
         selectedNode: null,      // { runId, nodeId }
         filePreview: null,       // { workspaceId, path, loading, content, error, truncated }
-        drawerMode: null,        // null | 'node' | 'wall-detail' | 'file' | 'wiki'
+        drawerMode: null,        // null | 'node' | 'wall-detail' | 'file' | 'wiki' | 'lessons-md'
         wallOpen: false,
         wallWorkspace: 'ALL',
+        wallCategory: 'ALL',
         wallQuery: '',
         wallDetailRunId: null,
         wallCounterBump: false,
+        wallSplitMode: localStorage.getItem('raya4-wall-split-v1') === '1',
+        wallLessons: {},
+        wallEditingRunId: null,
+        wallEditingField: null,
+        wallExpandedStacks: new Set(),
+        lessonsMd: null,         // { loading, markdown, filePath, error }
         overview: FALLBACK_OVERVIEW,
         runs: FALLBACK_RUNS,
         knownRunIds: new Set(),
@@ -4110,6 +4783,299 @@
       const escHtml = esc;
 
       const WALL_STATS_KEY = 'raya4-wall-stats-v1';
+      const WALL_SPLIT_KEY = 'raya4-wall-split-v1';
+      const WALL_LESSONS_KEY = 'raya4-wall-lessons-v1';
+      function loadWallLessonsLocal() {
+        try {
+          const raw = localStorage.getItem(WALL_LESSONS_KEY);
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+        } catch {
+          // ignore storage errors
+        }
+        return {};
+      }
+      function saveWallLessonsLocal(map) {
+        try {
+          localStorage.setItem(WALL_LESSONS_KEY, JSON.stringify(map || {}));
+        } catch {
+          // ignore storage errors
+        }
+      }
+      state.wallLessons = loadWallLessonsLocal();
+      function cleanWallNoise(raw) {
+        let s = String(raw || '').replace(/\r?\n+/g, ' ');
+        s = s.replace(/\s+at\s+[^\s]+\s*\([^)]+\)/g, '');
+        s = s.replace(/(?:\/Users|\/tmp|\/var|\/private|\/opt|\/etc)\/[^\s,，；;"'）)]+/g, (p) => p.split('/').pop() || '');
+        s = s.replace(/\s+/g, ' ').trim();
+        if (s.length > 96) s = s.slice(0, 95) + '…';
+        return s;
+      }
+      function extractWallPit(run) {
+        if (!run) return '执行过程出现异常中断，建议核对节点轨迹。';
+        const nodes = Array.isArray(run.nodes) ? run.nodes : [];
+        const errNode = [...nodes].reverse().find((n) => n && (n.errorReason || n.status === 'err' || n.status === 'error' || n.status === 'failed'));
+        const raw = (errNode && (errNode.errorReason || errNode.summary)) || run.summary || '';
+        const cleaned = cleanWallNoise(raw);
+        return cleaned || '执行过程出现异常中断，建议核对节点轨迹。';
+      }
+      function suggestWallLesson(pit, run) {
+        const hay = `${pit || ''} ${run?.title || ''} ${run?.summary || ''}`;
+        if (/退出码\s*13|exit\s*code\s*13|挂载|mount/i.test(hay)) {
+          return '已将 8 个槽位统一挂载父目录 Documents';
+        }
+        if (/409|写锁|write_locked|并发写|lock/i.test(hay)) {
+          return '同目录写操作需串行排队';
+        }
+        if (/timeout|超时|timed out/i.test(hay)) {
+          return '长耗时任务拆分阶段或调大超时窗口';
+        }
+        if (/401|403|token|auth|权限/i.test(hay)) {
+          return '核对本机凭证与工作区读写权限';
+        }
+        if (/not found|enoent|不存在|missing/i.test(hay)) {
+          return '派单前先校验目标路径与依赖产物是否存在';
+        }
+        return '';
+      }
+      async function fetchWallLessons() {
+        try {
+          const res = await fetch(`${API_BASE}/api/v6/control-tower/lessons`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data || !data.ok || !data.lessons || typeof data.lessons !== 'object') return;
+          const merged = { ...loadWallLessonsLocal() };
+          for (const [id, item] of Object.entries(data.lessons)) {
+            if (!id || !item || typeof item !== 'object') continue;
+            const cur = merged[id];
+            const srvTime = Date.parse(item.updatedAt || '') || 0;
+            const curTime = Date.parse(cur?.updatedAt || '') || 0;
+            if (!cur || srvTime >= curTime) {
+              merged[id] = {
+                pit: String(item.pit || ''),
+                lesson: String(item.lesson || ''),
+                updatedAt: String(item.updatedAt || '')
+              };
+            }
+          }
+          state.wallLessons = merged;
+          saveWallLessonsLocal(merged);
+          if (state.wallOpen && !state.wallEditingRunId) {
+            renderReceiptWall();
+          }
+        } catch {
+          // gracefully degrade to localStorage
+        }
+      }
+      function normalizeWallFingerprintText(raw) {
+        return String(raw || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+      }
+      function getWallErrorFingerprint(run) {
+        if (!run) return { key: 'err:unknown', label: '异常复盘' };
+        const saved = state.wallLessons[run.id] || {};
+        const savedPit = String(saved.pit || '').trim();
+        const savedLesson = String(saved.lesson || '').trim();
+        const pit = savedPit || extractWallPit(run);
+        const hay = `${savedPit} ${savedLesson} ${pit} ${run.title || ''} ${run.summary || ''}`;
+        const detectErrLabel = (text) => {
+          if (/退出码\s*13|exit\s*(?:code\s*)?13|挂载未命中|父目录.*文稿|documents.*挂载/i.test(text)) {
+            return { key: 'err:exit13-mount', label: '退出码 13 挂载未命中' };
+          }
+          if (/退出码\s*18|exit\s*(?:code\s*)?18|tcc|辅助功能权限/i.test(text)) {
+            return { key: 'err:exit18-tcc', label: '退出码 18 辅助功能权限' };
+          }
+          if (/退出码\s*14|exit\s*(?:code\s*)?14|axvalue/i.test(text)) {
+            return { key: 'err:exit14-axvalue', label: '退出码 14 AXValue 写入失败' };
+          }
+          if (/信号\s*15|sigterm|服务重启|进程重启/i.test(text)) {
+            return { key: 'err:sigterm-restart', label: '信号 15 与服务重启中断' };
+          }
+          if (/主窗口未就绪|最小化|ax\s*句柄/i.test(text)) {
+            return { key: 'err:window-not-ready', label: '主窗口未就绪 / AX 句柄丢失' };
+          }
+          if (/防串话|盲扫|旧槽位/i.test(text)) {
+            return { key: 'err:crosstalk-scan', label: '防串话与盲扫卡顿' };
+          }
+          return null;
+        };
+        const errHit = detectErrLabel(hay);
+        // 优先按已保存的「踩过的堑/长了一智」标准化文本归并
+        if (savedPit || savedLesson) {
+          const normSaved = normalizeWallFingerprintText(`${savedPit}|${savedLesson}`);
+          if (normSaved.length >= 6) {
+            return {
+              key: `txt:${normSaved.slice(0, 120)}`,
+              label: errHit ? errHit.label : (savedPit || savedLesson).slice(0, 36)
+            };
+          }
+        }
+        // 其次按错误类型指纹归并
+        if (errHit) return errHit;
+        const prefix = normalizeWallFingerprintText(pit).slice(0, 28);
+        return {
+          key: prefix ? `err:${prefix}` : `run:${run.id}`,
+          label: (pit || run.title || '同类异常复盘').slice(0, 36)
+        };
+      }
+      function groupWallLessonTickets(runs) {
+        const map = new Map();
+        for (const r of (Array.isArray(runs) ? runs : [])) {
+          if (!r) continue;
+          const fp = getWallErrorFingerprint(r);
+          let stack = map.get(fp.key);
+          if (!stack) {
+            stack = { key: fp.key, label: fp.label, runs: [], primaryRun: r, count: 0 };
+            map.set(fp.key, stack);
+          }
+          stack.runs.push(r);
+          stack.count = stack.runs.length;
+        }
+        return Array.from(map.values());
+      }
+      async function saveWallLesson(runIdOrIds, field, value) {
+        const ids = Array.isArray(runIdOrIds)
+          ? runIdOrIds.map((x) => String(x || '').trim()).filter(Boolean)
+          : String(runIdOrIds || '').split(',').map((x) => x.trim()).filter(Boolean);
+        const uniqIds = Array.from(new Set(ids));
+        if (uniqIds.length === 0) return;
+        const primaryRun = state.runs.find((r) => String(r.id) === uniqIds[0]);
+        const cleanVal = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+        const nowIso = new Date().toISOString();
+
+        // 在整叠范围内取最完整的现有 pit/lesson，避免任何一张原票留空
+        let basePit = '';
+        let baseLesson = '';
+        for (const id of uniqIds) {
+          const prev = state.wallLessons[id] || {};
+          if (!basePit && prev.pit && prev.pit.trim()) basePit = prev.pit.trim();
+          if (!baseLesson && prev.lesson && prev.lesson.trim()) baseLesson = prev.lesson.trim();
+        }
+        if (!basePit) basePit = extractWallPit(primaryRun);
+        const nextPit = field === 'pit' ? (cleanVal || basePit) : basePit;
+        const nextLesson = field === 'lesson' ? (cleanVal || suggestWallLesson(nextPit, primaryRun)) : (baseLesson || suggestWallLesson(nextPit, primaryRun));
+
+        const batchLessons = {};
+        const nextMap = { ...state.wallLessons };
+        for (const id of uniqIds) {
+          const runObj = state.runs.find((r) => String(r.id) === id);
+          const entry = {
+            pit: nextPit || extractWallPit(runObj),
+            lesson: nextLesson,
+            updatedAt: nowIso
+          };
+          nextMap[id] = entry;
+          batchLessons[id] = entry;
+        }
+
+        state.wallLessons = nextMap;
+        saveWallLessonsLocal(state.wallLessons);
+        state.wallEditingRunId = null;
+        state.wallEditingField = null;
+        renderReceiptWall();
+        showToast(uniqIds.length > 1 ? `💡 已同步保存至本叠 ${uniqIds.length} 张小票并更新复盘 MD` : '💡 已保存复盘经验并更新复盘 MD');
+        try {
+          await fetch(`${API_BASE}/api/v6/control-tower/lessons`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(uniqIds.length > 1 ? { lessons: batchLessons } : { runId: uniqIds[0], ...batchLessons[uniqIds[0]] })
+          });
+        } catch {
+          // localStorage already persisted
+        }
+      }
+      function renderLessonsMdHtml(mdText) {
+        const lines = String(mdText || '').split(/\r?\n/);
+        const formatInline = (raw) => {
+          let s = escHtml(raw);
+          s = s.replace(/`([^`]+)`/g, '<code class="lessons-md-code mono">$1</code>');
+          s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+          return s;
+        };
+        const html = [];
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed === '---') continue;
+          if (trimmed.startsWith('# ')) {
+            html.push(`<div class="lessons-md-h1">${formatInline(trimmed.slice(2))}</div>`);
+          } else if (trimmed.startsWith('## ')) {
+            html.push(`<div class="lessons-md-h2">${formatInline(trimmed.slice(3))}</div>`);
+          } else if (trimmed.startsWith('> ')) {
+            html.push(`<div class="lessons-md-quote">${formatInline(trimmed.slice(2))}</div>`);
+          } else if (/^\s{2,}[-*]\s+/.test(line)) {
+            html.push(`<div class="lessons-md-li is-sub">${formatInline(trimmed.replace(/^[-*]\s+/, ''))}</div>`);
+          } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+            html.push(`<div class="lessons-md-li">${formatInline(trimmed.slice(2))}</div>`);
+          } else {
+            html.push(`<div>${formatInline(trimmed)}</div>`);
+          }
+        }
+        return html.join('');
+      }
+      async function openLessonsMdDrawer() {
+        state.lessonsMd = { loading: true, markdown: '', filePath: '', error: null };
+        state.drawerMode = 'lessons-md';
+        renderDrawer();
+        try {
+          const res = await fetch(`${API_BASE}/api/v6/control-tower/lessons-md`, { cache: 'no-store' });
+          const data = await res.json();
+          if (!res.ok || !data || !data.ok) {
+            throw new Error((data && data.error) || `HTTP ${res.status}`);
+          }
+          state.lessonsMd = {
+            loading: false,
+            markdown: String(data.markdown || ''),
+            filePath: String(data.filePath || ''),
+            error: null
+          };
+        } catch (err) {
+          state.lessonsMd = {
+            loading: false,
+            markdown: '',
+            filePath: '',
+            error: `读取复盘账本失败：${String((err && err.message) || err)}`
+          };
+        }
+        renderDrawer();
+      }
+      async function copyLessonsMd() {
+        const text = state.lessonsMd && state.lessonsMd.markdown ? state.lessonsMd.markdown : '';
+        if (!text) {
+          showToast('暂无可复制的复盘账本内容');
+          return;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast('📋 已复制完整复盘账本 Markdown');
+            return;
+          }
+        } catch {
+          // fallback below
+        }
+        showToast('请手动选中抽屉内容复制');
+      }
+      async function openLessonsMdInFinder() {
+        const filePath = state.lessonsMd && state.lessonsMd.filePath ? state.lessonsMd.filePath : '';
+        if (!filePath) {
+          showToast('未获取到本地复盘账本路径');
+          return;
+        }
+        try {
+          const res = await fetch(`${API_BASE}/api/v6/fs/reveal`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ path: filePath })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            showToast(`打开失败：${(data && data.error) || res.status}`);
+            return;
+          }
+          showToast('📂 已在 Finder 中定位 wall-lessons.md');
+        } catch (err) {
+          showToast(`打开失败：${String((err && err.message) || err)}`);
+        }
+      }
       function loadWallStats() {
         try {
           const raw = localStorage.getItem(WALL_STATS_KEY);
@@ -6217,7 +7183,10 @@
             </div>
             <div class="receipt-foot">
               <span class="mono">${nodes.length} 节点 · ${fileSet.size} 交付文件</span>
-              <button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}">✂ 撕下归档</button>
+              <div class="receipt-foot-actions">
+                <button type="button" class="tear-btn followup-btn" data-action="followup" data-run-id="${escHtml(run.id)}" title="在原上下文继续下发指令（不另开新票）">↳ 续发</button>
+                <button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}">✂ 撕下归档</button>
+              </div>
             </div>
           </article>
         `;
@@ -6760,6 +7729,16 @@
       }
 
       // ===== FULL-VIEWPORT RECEIPT WALL =====
+      function isWallErrorTicket(run) {
+        if (!run) return false;
+        if (run.tone === 'err') return true;
+        const nodes = Array.isArray(run.nodes) ? run.nodes : [];
+        const hasErrNode = nodes.some((n) => n && (n.status === 'err' || n.status === 'error' || n.status === 'failed'));
+        const hasFinalOk = nodes.some((n) => n && ((n.stepType === 'merge' && n.status === 'done') || n.status === 'accepted'));
+        if (hasErrNode && !hasFinalOk) return true;
+        return /报错|失败|中断|异常/.test(String(run.statusLabel || ''));
+      }
+
       function renderReceiptWall() {
         const wall = $('#receiptWall');
         if (!wall) return;
@@ -6786,6 +7765,8 @@
           wsCountMap.set(wid, prev);
         }
         const wsTabs = Array.from(wsCountMap.values()).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
+        const errCount = archived.filter((r) => isWallErrorTicket(r)).length;
+        const okCount = archived.length - errCount;
         if (state.wallWorkspace !== 'ALL' && !wsCountMap.has(state.wallWorkspace)) {
           state.wallWorkspace = 'ALL';
         }
@@ -6808,6 +7789,8 @@
           })
           .filter((r) => {
             if (state.wallWorkspace !== 'ALL' && String(r.workspaceId) !== String(state.wallWorkspace)) return false;
+            if (state.wallCategory === 'lesson' && !isWallErrorTicket(r)) return false;
+            if (state.wallCategory === 'ok' && isWallErrorTicket(r)) return false;
             if (q) {
               const hay = `${r.title || ''} ${r.summary || ''} ${r.workspaceName || ''} ${r.chiefAgent || ''} ${r.code || ''}`.toLowerCase();
               if (!hay.includes(q)) return false;
@@ -6821,7 +7804,13 @@
         const fasteners = ['tape-a', 'tape-b', 'tape-c', 'pin'];
 
         const filterPillsHtml = `
-          <button type="button" class="wall-pill ${state.wallWorkspace === 'ALL' ? 'active' : ''}" data-action="wall-set-ws" data-ws="ALL">全部 <span class="mono" style="opacity:0.7;">${archived.length}</span></button>
+          <button type="button" class="wall-pill ${state.wallWorkspace === 'ALL' && state.wallCategory === 'ALL' ? 'active' : ''}" data-action="wall-set-ws" data-ws="ALL">全部 <span class="mono" style="opacity:0.7;">${archived.length}</span></button>
+          <button type="button" class="wall-pill ${state.wallCategory === 'ok' ? 'active' : ''}" data-action="wall-set-cat" data-cat="ok">
+            <span>✓ 正常结案</span><span class="cnt mono">${okCount}</span>
+          </button>
+          <button type="button" class="wall-pill wall-pill-lesson ${state.wallCategory === 'lesson' ? 'active' : ''}" data-action="wall-set-cat" data-cat="lesson">
+            <span class="wall-pill-dot" aria-hidden="true"></span><span>💡 吃一堑，长一智</span><span class="cnt mono">${errCount}</span>
+          </button>
           ${wsTabs.map((w) => `
             <button type="button" class="wall-pill ${state.wallWorkspace === w.id ? 'active' : ''}" data-action="wall-set-ws" data-ws="${escHtml(w.id)}">${escHtml(w.name)} <span class="mono" style="opacity:0.7;">${w.count}</span></button>
           `).join('')}
@@ -6853,10 +7842,17 @@
             </div>
           `;
         } else {
-          const cardsHtml = filtered.map((r) => {
+          const renderTicketCard = (r, stack = null) => {
+            const stackRuns = stack && Array.isArray(stack.runs) && stack.runs.length > 0 ? stack.runs : [r];
+            const stackCount = stackRuns.length;
+            const isStack = stackCount >= 2;
+            const stackKey = stack ? stack.key : `run:${r.id}`;
+            const stackRunIds = stackRuns.map((item) => String(item.id || '')).filter(Boolean);
+            const stackRunIdsAttr = stackRunIds.join(',');
             const h = hashString(r.id || r.code || r.title);
-            const tilt = (((h % 49) - 24) / 10).toFixed(1);
+            const tilt = isStack ? '0.0' : (((h % 49) - 24) / 10).toFixed(1);
             const fastenerCls = fasteners[h % fasteners.length];
+            const isLesson = isWallErrorTicket(r);
             const seqNo = String(seqMap.get(r.id) || 1).padStart(4, '0');
             const agId = normalizeAgent(r.chiefAgent || 'Antigravity');
             const ag = AGENTS[agId] || AGENTS.Antigravity;
@@ -6864,19 +7860,118 @@
             const fileSet = new Set();
             nodes.forEach((n) => (n.files || []).forEach((f) => fileSet.add(f)));
             const tornAt = stats.tornAtMap[r.id] || r.updatedAt || r.createdAt;
-            const projLabel = r.workspaceName || getWorkspaceById(r.workspaceId).name || r.workspaceId;
+            const projNames = Array.from(new Set(stackRuns.map((item) => item.workspaceName || getWorkspaceById(item.workspaceId).name || item.workspaceId).filter(Boolean)));
+            const projLabel = projNames.length > 1 ? `${projNames[0]} +${projNames.length - 1}` : (projNames[0] || r.workspaceId);
             const briefSummary = r.summary || (nodes[nodes.length - 1]?.summary) || `${nodes.length} 个协作节点已归档`;
 
+            let lessonReviewHtml = '';
+            if (isLesson) {
+              let savedPit = '';
+              let savedLesson = '';
+              for (const item of stackRuns) {
+                const entry = state.wallLessons[item.id] || {};
+                if (!savedPit && entry.pit && entry.pit.trim()) savedPit = entry.pit.trim();
+                if (!savedLesson && entry.lesson && entry.lesson.trim()) savedLesson = entry.lesson.trim();
+              }
+              const pitText = savedPit || extractWallPit(r);
+              const hasUserLesson = Boolean(savedLesson);
+              const suggested = suggestWallLesson(pitText, r);
+              const lessonDisplay = hasUserLesson ? savedLesson : (suggested || '点击记录本次避坑经验…');
+              const lessonEditSeed = hasUserLesson ? savedLesson : suggested;
+              const editingPit = state.wallEditingRunId === r.id && state.wallEditingField === 'pit';
+              const editingLesson = state.wallEditingRunId === r.id && state.wallEditingField === 'lesson';
+              const pitPlaceholderCls = !pitText ? ' is-placeholder' : '';
+              const lessonPlaceholderCls = !hasUserLesson && !suggested ? ' is-placeholder' : '';
+              const isExpanded = isStack && state.wallExpandedStacks.has(stackKey);
+
+              const stackFoldHtml = isStack ? `
+                <div class="wall-stack-fold">
+                  <button type="button" class="wall-stack-toggle" data-action="wall-toggle-stack" data-stack-key="${escHtml(stackKey)}">
+                    <span>${isExpanded ? `收起归并的 ${stackCount} 张原始票` : `查看归并的 ${stackCount} 张原始票`}</span>
+                    <span class="mono">${isExpanded ? '▴' : '▾'}</span>
+                  </button>
+                  ${isExpanded ? `
+                    <div class="wall-stack-list">
+                      ${stackRuns.map((orig) => {
+                        const origSeq = String(seqMap.get(orig.id) || 1).padStart(4, '0');
+                        const origAt = stats.tornAtMap[orig.id] || orig.updatedAt || orig.createdAt;
+                        const origProj = orig.workspaceName || getWorkspaceById(orig.workspaceId).name || orig.workspaceId;
+                        return `
+                          <div class="wall-stack-item">
+                            <div class="wall-stack-item-top mono">
+                              <span>#${escHtml(origSeq)} · ${escHtml(orig.code || orig.id)} · ${escHtml(origProj)}</span>
+                              <span>${escHtml(fmtWallDate(origAt))}</span>
+                            </div>
+                            <div class="wall-stack-item-title" title="${escHtml(orig.title)}">${escHtml(orig.title)}</div>
+                            <div class="wall-stack-item-acts">
+                              <button type="button" class="wall-stack-mini-btn" data-action="wall-open-detail" data-run="${escHtml(orig.id)}">查详情</button>
+                              <button type="button" class="wall-stack-mini-btn" data-action="restore-run" data-run="${escHtml(orig.id)}">📌 贴回</button>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : '';
+
+              lessonReviewHtml = `
+                <div class="wall-lesson-review">
+                  <div class="wall-lesson-box pit">
+                    <div class="wall-lesson-box-head">
+                      <span class="wall-lesson-box-label">⚠️ 踩过的堑</span>
+                      ${editingPit ? '' : `<button type="button" class="wall-lesson-edit-trigger" data-action="wall-edit-lesson" data-field="pit" data-run="${escHtml(r.id)}" data-stack-runs="${escHtml(stackRunIdsAttr)}">✎ 修正${isStack ? ` (同步${stackCount}张)` : ''}</button>`}
+                    </div>
+                    ${editingPit ? `
+                      <div class="wall-lesson-editor" contenteditable="true" data-lesson-editor="pit" data-run="${escHtml(r.id)}" data-stack-runs="${escHtml(stackRunIdsAttr)}">${escHtml(pitText)}</div>
+                      <div class="wall-lesson-editor-bar">
+                        <span class="wall-lesson-editor-hint mono">⌘/Ctrl+Enter 保存${isStack ? ` · 同步 ${stackCount} 张` : ''}</span>
+                        <span class="wall-lesson-editor-btns">
+                          <button type="button" class="wall-lesson-btn" data-action="wall-cancel-lesson">取消</button>
+                          <button type="button" class="wall-lesson-btn save" data-action="wall-save-lesson" data-field="pit" data-run="${escHtml(r.id)}" data-stack-runs="${escHtml(stackRunIdsAttr)}">保存</button>
+                        </span>
+                      </div>
+                    ` : `
+                      <div class="wall-lesson-text${pitPlaceholderCls}" data-action="wall-edit-lesson" data-field="pit" data-run="${escHtml(r.id)}" data-stack-runs="${escHtml(stackRunIdsAttr)}" title="点击修正踩过的堑">${escHtml(pitText)}</div>
+                    `}
+                  </div>
+                  <div class="wall-lesson-box tip">
+                    <div class="wall-lesson-box-head">
+                      <span class="wall-lesson-box-label">💡 长了一智</span>
+                      ${editingLesson ? '' : `<button type="button" class="wall-lesson-edit-trigger" data-action="wall-edit-lesson" data-field="lesson" data-run="${escHtml(r.id)}" data-stack-runs="${escHtml(stackRunIdsAttr)}">✎ 记一智${isStack ? ` (同步${stackCount}张)` : ''}</button>`}
+                    </div>
+                    ${editingLesson ? `
+                      <div class="wall-lesson-editor" contenteditable="true" data-lesson-editor="lesson" data-run="${escHtml(r.id)}" data-stack-runs="${escHtml(stackRunIdsAttr)}">${escHtml(lessonEditSeed)}</div>
+                      <div class="wall-lesson-editor-bar">
+                        <span class="wall-lesson-editor-hint mono">⌘/Ctrl+Enter 保存${isStack ? ` · 同步 ${stackCount} 张` : ''}</span>
+                        <span class="wall-lesson-editor-btns">
+                          <button type="button" class="wall-lesson-btn" data-action="wall-cancel-lesson">取消</button>
+                          <button type="button" class="wall-lesson-btn save" data-action="wall-save-lesson" data-field="lesson" data-run="${escHtml(r.id)}" data-stack-runs="${escHtml(stackRunIdsAttr)}">保存</button>
+                        </span>
+                      </div>
+                    ` : `
+                      <div class="wall-lesson-text${lessonPlaceholderCls}" data-action="wall-edit-lesson" data-field="lesson" data-run="${escHtml(r.id)}" data-stack-runs="${escHtml(stackRunIdsAttr)}" title="点击记一智">${escHtml(lessonDisplay)}</div>
+                    `}
+                  </div>
+                  ${stackFoldHtml}
+                </div>
+              `;
+            }
+
+            const cardTitle = isStack && stack && stack.label ? stack.label : r.title;
             return `
-              <div class="wall-ticket-wrap">
-                <article class="wall-ticket" style="--tilt:${tilt}deg;" data-wall-run="${escHtml(r.id)}">
+              <div class="wall-ticket-wrap${isStack ? ' is-stack' : ''}">
+                ${isStack ? `${stackCount >= 3 ? '<div class="wall-stack-sheet s2" aria-hidden="true"></div>' : ''}<div class="wall-stack-sheet s1" aria-hidden="true"></div>` : ''}
+                <article class="wall-ticket${isLesson ? ' is-lesson' : ''}${isStack ? ' is-stack' : ''}" style="--tilt:${tilt}deg;" data-wall-run="${escHtml(r.id)}">
                   <span class="wall-fastener ${fastenerCls}"></span>
+                  ${isStack ? `<span class="wall-stack-count mono" title="已自动堆叠 ${stackCount} 张同类报错小票">×${stackCount} 次</span>` : ''}
                   <div class="wall-ticket-perf">
                     <span class="wall-serial mono">#${escHtml(seqNo)}</span>
-                    <span class="wall-proj-pill" title="${escHtml(projLabel)}">${escHtml(projLabel)}</span>
+                    <span class="wall-proj-pill" title="${escHtml(projNames.join(' / ') || projLabel)}">${escHtml(projLabel)}</span>
                   </div>
-                  <div class="wall-ticket-title" title="${escHtml(r.title)}">${escHtml(r.title)}</div>
-                  <div class="wall-ticket-summary">${escHtml(briefSummary)}</div>
+                  ${isLesson ? `<div class="wall-lesson-row"><span class="wall-lesson-badge">${isStack ? `💡 同类复盘 · 归并 ${stackCount} 张` : '💡 吃一堑，长一智'}</span></div>` : ''}
+                  <div class="wall-ticket-title" title="${escHtml(cardTitle)}">${escHtml(cardTitle)}</div>
+                  ${isLesson ? lessonReviewHtml : `<div class="wall-ticket-summary">${escHtml(briefSummary)}</div>`}
                   <div class="wall-ticket-meta">
                     <span class="wall-ticket-agent">
                       ${renderAgentIcon(ag.id, { size: 'sm' })}
@@ -6885,21 +7980,73 @@
                     <span class="mono">${escHtml(fmtWallDate(tornAt))}</span>
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--fg-muted);">
-                    <span class="mono">${nodes.length} 节点 · ${fileSet.size} 产物</span>
+                    <span class="mono">${isStack ? `${stackCount} 张原始票 · 最新 ${nodes.length} 节点` : `${nodes.length} 节点 · ${fileSet.size} 产物`}</span>
                     <span class="mono">${escHtml(r.code || '')}</span>
                   </div>
-                  <span class="wall-stamp mono">✓ 已结案 / DONE</span>
+                  ${isLesson ? '<span class="wall-stamp is-lesson mono">吃一堑 · 长一智</span>' : '<span class="wall-stamp mono">✓ 已结案 / DONE</span>'}
                   <div class="wall-ticket-actions">
-                    <button type="button" class="wall-act-btn" data-action="wall-open-detail" data-run="${escHtml(r.id)}">查详情</button>
+                    <button type="button" class="wall-act-btn" data-action="wall-open-detail" data-run="${escHtml(r.id)}">${isStack ? '查最新票' : '查详情'}</button>
                     <button type="button" class="wall-act-btn restore" data-action="restore-run" data-run="${escHtml(r.id)}">📌 贴回原画布</button>
                   </div>
                 </article>
               </div>
             `;
-          }).join('');
-          boardInnerHtml = `<div class="wall-masonry">${cardsHtml}</div>`;
+          };
+
+          if (state.wallSplitMode) {
+            const lessonTickets = filtered.filter((r) => isWallErrorTicket(r));
+            const normalTickets = filtered.filter((r) => !isWallErrorTicket(r));
+            const lessonStacks = groupWallLessonTickets(lessonTickets);
+            const normalHtml = normalTickets.length > 0
+              ? `<div class="wall-masonry">${normalTickets.map((r) => renderTicketCard(r)).join('')}</div>`
+              : `<div class="wall-empty-wrap" style="min-height:42vh;"><div class="wall-empty-card"><span class="wall-fastener tape-b"></span><div class="wall-empty-icon">✓</div><div class="wall-empty-title">当前筛选下暂无正常结案小票</div><div class="wall-empty-sub">右侧复盘列已归并展示 ${lessonStacks.length} 叠（共 ${lessonTickets.length} 张）经验小票。</div></div></div>`;
+            const lessonColHtml = lessonStacks.length > 0
+              ? lessonStacks.map((st) => renderTicketCard(st.primaryRun, st)).join('')
+              : '<div style="font-size:11.5px;color:var(--fg-muted);text-align:center;padding:24px 10px;">当前筛选下暂无复盘小票</div>';
+            boardInnerHtml = `
+              <div class="wall-layout is-split">
+                <div class="wall-main-col">${normalHtml}</div>
+                <aside class="wall-lesson-zone" aria-label="吃一堑长一智复盘列">
+                  <div class="wall-lesson-zone-head">
+                    <span class="wall-lesson-zone-title">💡 吃一堑 · 长一智 复盘列</span>
+                    <span class="wall-lesson-zone-acts">
+                      <button type="button" class="wall-lesson-md-btn" data-action="wall-open-lessons-md" title="查看并导出完整 Markdown 复盘账本">📄 查看复盘 MD</button>
+                      <span class="wall-lesson-badge mono" title="${lessonStacks.length} 类根因 / ${lessonTickets.length} 张原始票">${lessonStacks.length}/${lessonTickets.length}</span>
+                    </span>
+                  </div>
+                  <div class="wall-lesson-col">${lessonColHtml}</div>
+                </aside>
+              </div>
+            `;
+          } else if (state.wallCategory === 'lesson') {
+            const lessonStacks = groupWallLessonTickets(filtered);
+            const toolbarHtml = `
+              <div class="wall-lesson-toolbar">
+                <span class="wall-lesson-zone-title">💡 同类报错已自动堆叠 · 共 ${lessonStacks.length} 叠（${filtered.length} 张原始票）</span>
+                <button type="button" class="wall-lesson-md-btn" data-action="wall-open-lessons-md" title="查看并导出完整 Markdown 复盘账本">📄 查看复盘 MD</button>
+              </div>
+            `;
+            boardInnerHtml = `<div class="wall-layout"><div class="wall-main-col">${toolbarHtml}<div class="wall-masonry">${lessonStacks.map((st) => renderTicketCard(st.primaryRun, st)).join('')}</div></div></div>`;
+          } else {
+            const lessonTickets = filtered.filter((r) => isWallErrorTicket(r));
+            const lessonStacks = groupWallLessonTickets(lessonTickets);
+            const renderedStackKeys = new Set();
+            const stackByRunId = new Map();
+            for (const st of lessonStacks) {
+              for (const item of st.runs) stackByRunId.set(item.id, st);
+            }
+            const mixedCardsHtml = filtered.map((r) => {
+              if (!isWallErrorTicket(r)) return renderTicketCard(r);
+              const st = stackByRunId.get(r.id);
+              if (!st || renderedStackKeys.has(st.key)) return '';
+              renderedStackKeys.add(st.key);
+              return renderTicketCard(st.primaryRun, st);
+            }).join('');
+            boardInnerHtml = `<div class="wall-layout"><div class="wall-main-col"><div class="wall-masonry">${mixedCardsHtml}</div></div></div>`;
+          }
         }
 
+        const isSplit = Boolean(state.wallSplitMode);
         wall.innerHTML = `
           <div class="wall-header">
             <div class="wall-header-top">
@@ -6916,17 +8063,21 @@
                   <div class="wall-counter-stats">
                     <span>在墙 <strong class="mono" style="color:var(--fg-primary);">${archived.length}</strong> 张</span>
                     <span>·</span>
+                    <span class="${errCount > 0 ? 'wall-lesson-stat' : ''}">吃一堑 <strong class="mono">${errCount}</strong> 张</span>
+                    <span>·</span>
                     <span>覆盖 <strong class="mono" style="color:var(--fg-primary);">${wsTabs.length}</strong> 个项目</span>
                     ${filtered.length !== archived.length ? `<span>·</span><span>当前显示 <strong class="mono">${filtered.length}</strong> 张</span>` : ''}
                   </div>
                 </div>
               </div>
               <div class="wall-header-actions">
+                <button type="button" class="ctrl-btn wall-lesson-md-btn" data-action="wall-open-lessons-md" title="打开右侧抽屉查看完整 Markdown 复盘账本">📄 查看复盘 MD</button>
+                <button type="button" class="ctrl-btn wall-split-btn ${isSplit ? 'active' : ''}" data-action="wall-toggle-split" title="${isSplit ? '切换为散落混排' : '切换为集中复盘区'}">${isSplit ? '🧩 散落混排' : '📌 集中复盘区'}</button>
                 <input class="wall-search-input" id="wallSearchInput" type="search" placeholder="检索小票标题、项目或 Agent…" value="${escHtml(state.wallQuery)}" />
                 <button type="button" class="ctrl-btn" data-action="close-wall">← 返回画布 (Esc)</button>
               </div>
             </div>
-            ${wsTabs.length > 0 ? `<div class="wall-filter-row">${filterPillsHtml}</div>` : ''}
+            ${archived.length > 0 ? `<div class="wall-filter-row">${filterPillsHtml}</div>` : ''}
           </div>
           <div class="wall-board">${boardInnerHtml}</div>
         `;
@@ -7004,6 +8155,7 @@
               </div>
             </div>
             <div class="drawer-foot">
+              <button type="button" class="ctrl-btn primary" data-action="followup" data-run-id="${escHtml(r.id)}" title="在原上下文继续下发指令（不另开新票）">↳ 在此小票续发指令</button>
               <button type="button" class="handoff-primary-btn" data-action="restore-run" data-run="${escHtml(r.id)}">📌 贴回原项目画布</button>
             </div>
           `;
@@ -7027,6 +8179,32 @@
                   ? `<div class="code-box" style="color:var(--err);">${esc(pg.error)}</div>`
                   : `<div class="code-box">${esc(pg.content)}</div>${pg.truncated ? '<div style="font-size:11px;color:var(--fg-muted);">（文章较长，仅展示前 32KB 只读预览）</div>' : ''}`
               }
+            </div>
+          `;
+          return;
+        }
+
+        if (state.drawerMode === 'lessons-md' && state.lessonsMd) {
+          const lm = state.lessonsMd;
+          drawer.innerHTML = `
+            <div class="drawer-head">
+              <div style="min-width:0;">
+                <div style="font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 吃一堑 · 长一智 复盘账本</div>
+                <div class="mono" style="font-size:11px;color:var(--fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(lm.filePath || '~/.config/raya/data/wall-lessons.md')}</div>
+              </div>
+              <button class="ctrl-btn" data-action="close-drawer">✕</button>
+            </div>
+            <div class="drawer-body">
+              ${lm.loading
+                ? '<div class="code-box">正在聚合最新复盘账本 Markdown…</div>'
+                : lm.error
+                  ? `<div class="code-box" style="color:var(--err);">${escHtml(lm.error)}</div>`
+                  : `<div class="lessons-md-body">${renderLessonsMdHtml(lm.markdown)}</div>`
+              }
+            </div>
+            <div class="drawer-foot">
+              <button type="button" class="ctrl-btn primary" data-action="copy-lessons-md">📋 一键复制</button>
+              <button type="button" class="handoff-primary-btn" data-action="open-lessons-md-finder">📂 Finder 打开</button>
             </div>
           `;
           return;
@@ -7341,12 +8519,93 @@
         }
         if (action === 'wall-set-ws') {
           state.wallWorkspace = actEl.dataset.ws || 'ALL';
+          if (state.wallWorkspace === 'ALL') state.wallCategory = 'ALL';
+          renderReceiptWall();
+          return;
+        }
+        if (action === 'wall-set-cat') {
+          const nextCat = actEl.dataset.cat || 'ALL';
+          state.wallCategory = state.wallCategory === nextCat ? 'ALL' : nextCat;
           renderReceiptWall();
           return;
         }
         if (action === 'wall-reset-filter') {
           state.wallWorkspace = 'ALL';
+          state.wallCategory = 'ALL';
           state.wallQuery = '';
+          renderReceiptWall();
+          return;
+        }
+        if (action === 'wall-toggle-split') {
+          state.wallSplitMode = !state.wallSplitMode;
+          try {
+            localStorage.setItem(WALL_SPLIT_KEY, state.wallSplitMode ? '1' : '0');
+          } catch {
+            // ignore storage errors
+          }
+          renderReceiptWall();
+          return;
+        }
+        if (action === 'wall-edit-lesson') {
+          e.stopPropagation();
+          const runId = actEl.dataset.run || '';
+          const field = actEl.dataset.field === 'pit' ? 'pit' : 'lesson';
+          state.wallEditingRunId = runId;
+          state.wallEditingField = field;
+          renderReceiptWall();
+          const editor = document.querySelector(`[data-lesson-editor="${field}"][data-run="${CSS.escape(runId)}"]`);
+          if (editor) {
+            editor.focus();
+            const range = document.createRange();
+            range.selectNodeContents(editor);
+            range.collapse(false);
+            const sel = window.getSelection();
+            if (sel) {
+              sel.removeAllRanges();
+              sel.addRange(range);
+            }
+          }
+          return;
+        }
+        if (action === 'wall-toggle-stack') {
+          e.stopPropagation();
+          const key = actEl.dataset.stackKey || '';
+          if (key) {
+            if (state.wallExpandedStacks.has(key)) state.wallExpandedStacks.delete(key);
+            else state.wallExpandedStacks.add(key);
+            renderReceiptWall();
+          }
+          return;
+        }
+        if (action === 'wall-open-lessons-md') {
+          e.stopPropagation();
+          openLessonsMdDrawer();
+          return;
+        }
+        if (action === 'copy-lessons-md') {
+          e.stopPropagation();
+          copyLessonsMd();
+          return;
+        }
+        if (action === 'open-lessons-md-finder') {
+          e.stopPropagation();
+          openLessonsMdInFinder();
+          return;
+        }
+        if (action === 'wall-save-lesson') {
+          e.stopPropagation();
+          const runId = actEl.dataset.run || '';
+          const stackRuns = actEl.dataset.stackRuns || runId;
+          const field = actEl.dataset.field === 'pit' ? 'pit' : 'lesson';
+          const editor = document.querySelector(`[data-lesson-editor="${field}"][data-run="${CSS.escape(runId)}"]`);
+          const val = editor ? (editor.innerText || editor.textContent || '') : '';
+          saveWallLesson(stackRuns, field, val);
+          return;
+        }
+        if (action === 'wall-cancel-lesson') {
+          e.stopPropagation();
+          state.wallEditingRunId = null;
+          state.wallEditingField = null;
           renderReceiptWall();
           return;
         }
@@ -7354,6 +8613,10 @@
           state.wallDetailRunId = actEl.dataset.run || null;
           state.drawerMode = 'wall-detail';
           renderDrawer();
+          return;
+        }
+        if (action === 'followup') {
+          openFollowupModal(actEl.dataset.runId || actEl.dataset.run);
           return;
         }
         if (action === 'tear-run') {
@@ -7482,6 +8745,20 @@
           }
           return;
         }
+        if (e.target && e.target.dataset && e.target.dataset.lessonEditor) {
+          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+            e.preventDefault();
+            saveWallLesson(e.target.dataset.stackRuns || e.target.dataset.run, e.target.dataset.lessonEditor, e.target.innerText || e.target.textContent || '');
+            return;
+          }
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            state.wallEditingRunId = null;
+            state.wallEditingField = null;
+            renderReceiptWall();
+            return;
+          }
+        }
         if (e.key === 'Escape' && state.drawerMode) {
           state.drawerMode = null;
           renderDrawer();
@@ -7505,6 +8782,7 @@
       renderAll();
       syncNativeWindowMode(state.layoutMode === 'hud' ? 'narrow' : 'wide');
       fetchControlTowerData();
+      fetchWallLessons();
       // ===== 统一新建/绑定文件夹派单通道弹窗 =====
       const DISPATCH_AGENTS = [
         { id: 'Antigravity', label: 'Antigravity' },
@@ -7725,6 +9003,218 @@
       });
 
       connectSse();
+
+      // ===== #followupModal 原地续发指令弹窗 =====
+      const followupModalState = {
+        open: false,
+        submitting: false,
+        runId: '',
+        writeScope: 'workspace-write'
+      };
+
+      function findFollowupTargetRun(runId) {
+        return state.runs.find((r) => String(r.id) === String(runId)) || null;
+      }
+
+      function getRunExternalSid(run) {
+        if (!run) return '';
+        if (run.externalSid && String(run.externalSid).trim()) return String(run.externalSid).trim();
+        const nodes = Array.isArray(run.nodes) ? run.nodes : [];
+        for (let i = nodes.length - 1; i >= 0; i--) {
+          const sid = nodes[i]?.externalSid;
+          if (sid && String(sid).trim()) return String(sid).trim();
+        }
+        return '';
+      }
+
+      function setFollowupScope(scope) {
+        followupModalState.writeScope = scope === 'read-only' ? 'read-only' : 'workspace-write';
+        const seg = $('#followupScopeSeg');
+        if (seg) {
+          seg.querySelectorAll('[data-followup-scope]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.followupScope === followupModalState.writeScope);
+          });
+        }
+      }
+
+      function setFollowupError(msg) {
+        const errEl = $('#followupError');
+        if (!errEl) return;
+        const text = String(msg || '').trim();
+        errEl.textContent = text;
+        errEl.classList.toggle('show', Boolean(text));
+      }
+
+      function renderFollowupContextBar(run) {
+        const bar = $('#followupContextBar');
+        if (!bar) return;
+        if (!run) {
+          bar.innerHTML = '<span style="color:var(--fg-muted);">未找到目标小票</span>';
+          return;
+        }
+        const agId = normalizeAgent(resolveFollowupAgentRaw(run) || run.chiefAgent || 'Antigravity');
+        const ag = AGENTS[agId] || AGENTS.Antigravity;
+        const wsName = run.workspaceName || getWorkspaceById(run.workspaceId).name || run.workspaceId || '未命名项目';
+        const codeLabel = run.code || run.id;
+        const extSid = getRunExternalSid(run);
+        bar.innerHTML = `
+          <div class="followup-context-main">
+            <span class="run-code mono">${escHtml(codeLabel)}</span>
+            <span class="proj-tag" title="${escHtml(wsName)}">${escHtml(wsName)}</span>
+            <span class="followup-context-agent">
+              ${renderAgentIcon(ag.id, { size: 'sm' })}
+              <span>${escHtml(ag.label)}</span>
+            </span>
+          </div>
+          ${extSid ? '<span class="followup-resume-badge">原地续聊</span>' : ''}
+        `;
+      }
+
+      // 与后端 /followup 的 targetAgent 逻辑保持一致：
+      // 优先取该小票最后一个非 origin 执行节点的 agent（排除 merge 优先），再兜底 chiefAgent。
+      function resolveFollowupAgentRaw(run) {
+        if (!run) return '';
+        const nodes = Array.isArray(run.nodes) ? run.nodes : [];
+        const lastExec =
+          [...nodes].reverse().find((n) => n && n.agent && n.stepType !== 'origin' && n.stepType !== 'merge') ||
+          [...nodes].reverse().find((n) => n && n.agent && n.stepType !== 'origin') ||
+          null;
+        return (lastExec && lastExec.agent) || run.chiefAgent || '';
+      }
+
+      function openFollowupModal(runId) {
+        const run = findFollowupTargetRun(runId);
+        if (!run) {
+          showToast('未找到目标小票，请刷新后重试');
+          return;
+        }
+        const backdrop = $('#followupBackdrop');
+        if (!backdrop) return;
+        followupModalState.open = true;
+        followupModalState.submitting = false;
+        followupModalState.runId = String(run.id);
+        setFollowupScope('workspace-write');
+        setFollowupError('');
+        renderFollowupContextBar(run);
+        const openNativeEl = $('#followupOpenNative');
+        if (openNativeEl) openNativeEl.checked = false;
+        const tipEl = $('#followupStatusTip');
+        if (tipEl) tipEl.textContent = '不另开新票，直接追加到当前小票执行轨迹';
+        const submitBtn = $('#followupSubmitBtn');
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '↳ 发送续发指令';
+        }
+        backdrop.classList.add('open');
+        backdrop.setAttribute('aria-hidden', 'false');
+        const promptEl = $('#followupPrompt');
+        if (promptEl) setTimeout(() => promptEl.focus(), 20);
+      }
+
+      function closeFollowupModal() {
+        followupModalState.open = false;
+        const backdrop = $('#followupBackdrop');
+        if (backdrop) {
+          backdrop.classList.remove('open');
+          backdrop.setAttribute('aria-hidden', 'true');
+        }
+      }
+
+      async function submitFollowupModal() {
+        if (followupModalState.submitting || !followupModalState.runId) return;
+        const promptEl = $('#followupPrompt');
+        const prompt = (promptEl?.innerText || '').trim();
+        if (!prompt) {
+          setFollowupError('请输入要续发的指令内容');
+          if (promptEl) promptEl.focus();
+          return;
+        }
+        const run = findFollowupTargetRun(followupModalState.runId);
+        const codeLabel = run?.code || followupModalState.runId;
+        const openNative = Boolean($('#followupOpenNative')?.checked);
+        const btn = $('#followupSubmitBtn');
+        const tipEl = $('#followupStatusTip');
+
+        setFollowupError('');
+        followupModalState.submitting = true;
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '发送中…';
+        }
+        if (tipEl) tipEl.textContent = `正在向 ${codeLabel} 原地续发指令…`;
+
+        try {
+          const res = await fetch(`${API_BASE}/api/v6/control-tower/runs/${encodeURIComponent(followupModalState.runId)}/followup`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt,
+              writeScope: followupModalState.writeScope,
+              openNative
+            })
+          });
+          let data = null;
+          try {
+            data = await res.json();
+          } catch {
+            data = null;
+          }
+          if (!res.ok || !data || !data.ok) {
+            setFollowupError(data?.error || `续发失败（HTTP ${res.status}）`);
+            if (tipEl) tipEl.textContent = '请调整后重试，已保留当前输入内容';
+            return;
+          }
+          if (promptEl) promptEl.textContent = '';
+          closeFollowupModal();
+          if (state.wallOpen) {
+            state.wallOpen = false;
+            state.wallDetailRunId = null;
+            state.drawerMode = null;
+          }
+          showToast(`↳ 已向 ${codeLabel} 原地续发指令`);
+          await fetchControlTowerData({ isSseUpdate: false });
+        } catch (err) {
+          setFollowupError(`网络异常：${err?.message || '请确认 8790 服务在线'}`);
+          if (tipEl) tipEl.textContent = '发送未完成，已保留当前输入内容';
+        } finally {
+          followupModalState.submitting = false;
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '↳ 发送续发指令';
+          }
+        }
+      }
+
+      if ($('#followupCloseBtn')) {
+        $('#followupCloseBtn').addEventListener('click', () => closeFollowupModal());
+      }
+      if ($('#followupCancelBtn')) {
+        $('#followupCancelBtn').addEventListener('click', () => closeFollowupModal());
+      }
+      if ($('#followupSubmitBtn')) {
+        $('#followupSubmitBtn').addEventListener('click', () => submitFollowupModal());
+      }
+      if ($('#followupBackdrop')) {
+        $('#followupBackdrop').addEventListener('click', (e) => {
+          if (e.target && e.target.id === 'followupBackdrop') closeFollowupModal();
+        });
+      }
+      if ($('#followupScopeSeg')) {
+        $('#followupScopeSeg').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-followup-scope]');
+          if (btn) setFollowupScope(btn.dataset.followupScope);
+        });
+      }
+      document.addEventListener('keydown', (e) => {
+        if (!followupModalState.open) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeFollowupModal();
+        } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          submitFollowupModal();
+        }
+      });
     })();
   </script>
 </body>

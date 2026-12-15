@@ -113,6 +113,9 @@ Raya 的 `Gemini` 席位支持通过 **GeminiDock** 桥接命令行（`gemini-ap
   GEMINI_BIN=/usr/local/bin/gemini-app-run
   ```
 - **多分支小票融合与终态回写**：GeminiDock 执行时会在 `/tmp/gemini-app-run-state/tasks/` 写入任务状态清单；Raya 控制塔会自动按 `parentRunId` 与上游对话 `conversationId` 将同源并行分支融合成单张多分支热敏小票，并在回合结束、报错或取消时自动回写终态（`delivered` / `failed` / `cancelled`）。
+- **指挥官收口与原地续发**：多分支小票的全部子分支进入终态后，末尾自动追加归属发起人的 `merge` 指挥官收口节点；任意小票均可原地续发指令（`POST /api/v6/control-tower/runs/:id/followup`），直接续聊对应原厂会话。
+- **「吃一堑，长一智」复盘账本**：同类报错小票按根因指纹自动归类到小票墙（`~/.config/raya/data/wall-lessons.json`，并实时渲染 Markdown 账本 `GET /api/v6/control-tower/lessons-md`）；失效纯报错小票可用 `POST /api/v6/control-tower/sweep-stale-errors` 自动入账归档。
+- **手动会话轻量吸纳**：轮询 Gemini.app 侧栏手动新建的对话并入控制塔，与调度槽位做去重，不抢占前台焦点。
 
 ---
 
