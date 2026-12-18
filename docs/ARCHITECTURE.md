@@ -1,5 +1,7 @@
 # Raya 4.0 Architecture Guide
 
+> The public checkout and the current local build are different. Screenshots in the READMEs use synthetic data. The newer local review flow is not shipped by this documentation update; see the [changelog](../CHANGELOG.md).
+
 ## 1. Core Design Philosophy
 
 Raya follows three strict architectural boundaries:
