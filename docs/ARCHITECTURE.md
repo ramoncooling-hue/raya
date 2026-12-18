@@ -103,3 +103,5 @@ To schedule the local macOS **`Gemini.app`** desktop client without coupling Ray
 ├── src/                # Core Node ESM server, SQLite store, DAG & adapters
 └── tests/              # Unit & dispatch-isolation regression tests
 ```
+
+4.0.1 ships the receipt and archive UI. The offline demo uses synthetic review events; reviewer signing and private deployment authority are not part of this release.
