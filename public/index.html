@@ -121,6 +121,16 @@
       --head-ok-chip-bg: rgba(22, 163, 74, 0.13);
       --head-ok-btn-bg: rgba(255, 255, 255, 0.78);
 
+      --head-review-bg: linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 100%);
+      --head-review-border: rgba(2, 132, 199, 0.26);
+      --head-review-ink: #0c4a6e;
+      --head-review-sub: #0369a1;
+      --head-review-chip-bg: rgba(2, 132, 199, 0.13);
+      --head-review-btn-bg: rgba(255, 255, 255, 0.78);
+      --review-pending: #0284c7;
+      --review-pending-soft: rgba(2, 132, 199, 0.11);
+      --review-pending-border: rgba(2, 132, 199, 0.28);
+
       --spine: rgba(15, 23, 42, 0.18);
 
       --shadow-paper:
@@ -303,6 +313,16 @@
       --head-ok-sub: #6ee7b7;
       --head-ok-chip-bg: rgba(52, 211, 153, 0.19);
       --head-ok-btn-bg: rgba(15, 23, 42, 0.45);
+
+      --head-review-bg: linear-gradient(180deg, rgba(14, 165, 233, 0.22) 0%, rgba(12, 74, 110, 0.16) 100%);
+      --head-review-border: rgba(56, 189, 248, 0.30);
+      --head-review-ink: #e0f2fe;
+      --head-review-sub: #7dd3fc;
+      --head-review-chip-bg: rgba(56, 189, 248, 0.20);
+      --head-review-btn-bg: rgba(15, 23, 42, 0.45);
+      --review-pending: #38bdf8;
+      --review-pending-soft: rgba(56, 189, 248, 0.14);
+      --review-pending-border: rgba(56, 189, 248, 0.34);
 
       --spine: rgba(255, 255, 255, 0.18);
 
@@ -583,6 +603,7 @@
         0 2px 7px -1px rgba(0, 0, 0, 0.6),
         0 1px 2px rgba(0, 0, 0, 0.45);
     }
+    .agent-icon.xs { width: 14px; height: 14px; border-radius: 4px; }
     .agent-icon.sm { width: 18px; height: 18px; }
     .agent-icon.md { width: 22px; height: 22px; }
     .agent-icon.lg { width: 28px; height: 28px; }
@@ -708,6 +729,65 @@
     .mini-dot.warn { background: var(--warn); }
     .mini-dot.err { background: var(--err); }
     .mini-dot.ok { background: var(--ok); }
+
+    .nav-project-list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max-content;
+      gap: 2px 4px;
+    }
+    .nav-project {
+      grid-column: 1 / -1;
+      min-height: 32px;
+      padding: 0 10px 0 0;
+      gap: 4px;
+      cursor: pointer;
+    }
+    @supports (grid-template-columns: subgrid) {
+      .nav-project { display: grid; grid-template-columns: subgrid; }
+    }
+    .nav-project-main {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      gap: 4px;
+    }
+    .nav-project-name {
+      align-self: stretch;
+      flex: 1;
+      min-width: 0;
+      border-radius: 7px;
+      padding: 6px 0 6px 10px;
+      font: inherit;
+      text-align: left;
+    }
+    .nav-project-name:focus-visible, .nav-status-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .nav-project .nav-badges { gap: 0.5px; }
+    .nav-status-btn, .nav-alert-slot {
+      display: inline-grid;
+      flex: 0 0 auto;
+      width: 10px;
+      height: 24px;
+      place-items: center;
+      border-radius: 5px;
+    }
+    .nav-status-btn:hover { background: var(--bg-hover); }
+    .nav-status-btn[aria-pressed="true"] {
+      background: var(--status-soft);
+      box-shadow: inset 0 0 0 1px var(--status-border);
+    }
+    .nav-status-btn.run { --status-soft: var(--run-soft); --status-border: var(--run-border); }
+    .nav-status-btn.ok { --status-soft: var(--ok-soft); --status-border: var(--ok-border); }
+    .nav-active-count {
+      color: var(--fg-muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      white-space: nowrap;
+    }
 
     /* Main Canvas (Micro-Dot Background) */
     .canvas-area {
@@ -1076,6 +1156,7 @@
     .chip.warn { background: var(--warn-soft); color: var(--warn); }
     .chip.err { background: var(--err-soft); color: var(--err); }
     .chip.ok { background: var(--ok-soft); color: var(--ok); }
+    .chip.review { background: var(--review-pending-soft); color: var(--head-review-sub); }
     .chip.neutral { background: var(--bg-pill); color: var(--fg-secondary); }
 
     .avatar-stack {
@@ -1255,6 +1336,35 @@
       align-items: center;
       gap: 10px;
       min-width: 0;
+    }
+
+    .project-status-strip {
+      display: flex;
+      align-items: center;
+      flex: none;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 5px 14px;
+      background: var(--bg-topbar);
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--fg-secondary);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1024px) {
+      .project-bar.has-status-filter {
+        min-height: 48px;
+        height: auto;
+        padding: 6px 10px;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .has-status-filter .project-bar-left,
+      .has-status-filter .project-bar-right {
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .has-status-filter .project-bar-left { flex: 1 1 100%; }
     }
 
     .filter-pills {
@@ -1528,6 +1638,11 @@
       gap: 7px;
       min-width: 0;
       max-width: 100%;
+      width: 100%;
+      height: 126px;
+      min-height: 126px;
+      max-height: 126px;
+      overflow: hidden;
       border-radius: 11px 11px 0 0;
       transition: background 220ms var(--ease), border-color 220ms var(--ease);
     }
@@ -1557,6 +1672,19 @@
     .receipt-head.head-ok .run-code { background: var(--head-ok-chip-bg); color: var(--head-ok-ink); }
     .receipt-head.head-ok .tear-btn { background: var(--head-ok-btn-bg); border-color: var(--head-ok-border); color: var(--head-ok-ink); }
 
+    .receipt-head.head-review { background: var(--head-review-bg); border-bottom-color: var(--head-review-border); }
+    .receipt-head.head-review .receipt-title { color: var(--head-review-ink); }
+    .receipt-head.head-review .run-id-row, .receipt-head.head-review .receipt-meta { color: var(--head-review-sub); }
+    .receipt-head.head-review .run-code { background: var(--head-review-chip-bg); color: var(--head-review-ink); }
+    .receipt-head.head-review .tear-btn { background: var(--head-review-btn-bg); border-color: var(--head-review-border); color: var(--head-review-ink); }
+    .receipt[data-rf-managed="true"] .receipt-head.head-review .chip.neutral { box-shadow: inset 0 0 0 1px var(--border-subtle); }
+
+    .receipt-head.head-neutral { background: var(--bg-paper-head); border-bottom-color: var(--border-strong); }
+    .receipt-head.head-neutral .receipt-title { color: var(--fg-primary); }
+    .receipt-head.head-neutral .run-id-row, .receipt-head.head-neutral .receipt-meta { color: var(--fg-secondary); }
+    .receipt-head.head-neutral .run-code { background: var(--bg-pill); color: var(--fg-primary); }
+    .receipt-head.head-neutral .tear-btn { background: var(--bg-paper); border-color: var(--border-strong); color: var(--fg-secondary); }
+
     .receipt-head-top {
       display: flex;
       align-items: center;
@@ -1564,17 +1692,35 @@
       gap: 8px;
       min-width: 0;
       max-width: 100%;
+      height: 24px;
+      min-height: 24px;
+      flex-shrink: 0;
     }
 
     .run-id-row {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       font-size: 11px;
       color: var(--fg-muted);
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      overflow: hidden;
       min-width: 0;
       flex: 1;
+    }
+    .run-id-row > * {
+      flex-shrink: 0;
+    }
+    .run-id-row .proj-tag {
+      flex-shrink: 1;
+      min-width: 0;
+    }
+    .run-id-row .chip {
+      min-width: 0;
+      max-width: 136px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .run-code {
@@ -1603,6 +1749,8 @@
       padding: 3px 8px;
       border-radius: 6px;
       font-size: 11px;
+      height: 24px;
+      line-height: 1;
       font-weight: 600;
       color: var(--fg-secondary);
       background: var(--bg-paper);
@@ -1629,7 +1777,15 @@
       font-size: 14px;
       font-weight: 700;
       color: var(--fg-primary);
-      line-height: 1.35;
+      line-height: 19px;
+      height: 38px;
+      min-height: 38px;
+      max-height: 38px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-overflow: ellipsis;
       min-width: 0;
       max-width: 100%;
       overflow-wrap: anywhere;
@@ -1640,12 +1796,25 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       min-width: 0;
       max-width: 100%;
-      flex-wrap: wrap;
+      height: 22px;
+      min-height: 22px;
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+      overflow: hidden;
+      white-space: nowrap;
       font-size: 11.5px;
       color: var(--fg-secondary);
+    }
+    .receipt-meta > * {
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .receipt-meta > .mono {
+      margin-left: auto;
+      flex-shrink: 0;
     }
 
     .lead-badge {
@@ -1654,6 +1823,13 @@
       gap: 6px;
       font-weight: 500;
       min-width: 0;
+      flex: 0 1 auto;
+      overflow: hidden;
+    }
+    .lead-badge > span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .receipt-body-wrap {
@@ -1730,6 +1906,8 @@
     .rail-dot {
       width: 6px;
       height: 6px;
+      flex: 0 0 6px;
+      min-width: 6px; min-height: 6px; aspect-ratio: 1;
       padding: 0;
       border: none;
       border-radius: 999px;
@@ -1745,7 +1923,11 @@
     }
     .rail-dot.status-recovered {
       background: var(--warn);
-      opacity: 0.45;
+      opacity: 0.55;
+    }
+    .rail-dot.status-ignored {
+      background: var(--fg-muted);
+      opacity: 0.4;
     }
     .rail-dot.status-pending_approval {
       background: var(--warn);
@@ -1764,8 +1946,8 @@
       transform: scale(1.35);
     }
     .rail-dot.is-active {
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
       background: var(--fg-primary);
       opacity: 1;
       box-shadow: 0 0 0 2px var(--bg-paper);
@@ -1787,6 +1969,108 @@
       transition: opacity var(--t-fast) var(--ease);
     }
     .tl-row.dimmed { opacity: 0.34; }
+    .tl-row.is-mainline-compact { min-height: 32px; }
+    .tl-mainline-line {
+      min-width: 0;
+      margin: 2px 2px 2px 0;
+      padding: 5px 7px;
+      color: var(--fg-secondary);
+      font-size: 11.5px;
+    }
+    .tl-mainline-line.is-native-milestone {
+      border: 1px solid var(--review-pending-border);
+      border-inline-start: 3px solid var(--review-pending);
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--review-pending) 8%, var(--bg-paper));
+    }
+    .tl-mainline-line strong { color: var(--fg-primary); }
+    .tl-mainline-kicker { color: var(--fg-muted); }
+    .tl-mainline-purpose summary,
+    .tl-dispatch-audit summary {
+      color: var(--fg-secondary);
+      cursor: pointer;
+    }
+    .tl-mainline-purpose summary {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      list-style: none;
+    }
+    .tl-mainline-purpose summary::-webkit-details-marker { display: none; }
+    .tl-mainline-purpose summary strong { flex-shrink: 0; }
+    .tl-mainline-purpose .tl-purpose-preview {
+      flex: 1;
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      color: var(--fg-secondary);
+    }
+    .tl-mainline-purpose[open] .tl-purpose-preview { visibility: hidden; }
+    .tl-mainline-purpose .tl-purpose-full { margin-top: 3px; overflow-wrap: anywhere; }
+    .tl-purpose-chevron { color: var(--fg-muted); }
+    .tl-mainline-purpose[open] .tl-purpose-chevron { rotate: 180deg; }
+    .tl-mainline-purpose .tl-purpose-record { padding-top: 3px; color: var(--fg-muted); font-size: 10.5px; }
+    .tl-mainline-line summary:hover, .tl-dispatch-audit summary:hover { color: var(--accent); }
+    .tl-mainline-marker {
+      position: absolute;
+      top: 50%;
+      left: 28.125%;
+      z-index: 2;
+      translate: -50% -50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .tl-node-point, .tl-mainline-gate {
+      width: 7px; height: 7px; min-width: 7px; min-height: 7px;
+      flex: 0 0 7px; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+    }
+    .tl-node-point {
+      position: absolute; left: 28.125%; top: var(--point-y);
+      translate: -50% -50%; background: var(--point-color); z-index: 1;
+    }
+    .tl-active-segment {
+      position: absolute; top: 12%; bottom: 12%; left: 28.125%;
+      width: 3px; translate: -50% 0; overflow: hidden; pointer-events: none;
+    }
+    .tl-active-segment::after {
+      content: ""; display: block; width: 3px; height: 36%;
+      background: linear-gradient(transparent,var(--review-pending) 69%,var(--bg-paper) 90%,transparent);
+      animation: tl-flow 2.5s ease-in-out infinite;
+    }
+    @keyframes tl-flow {
+      from { transform: translateY(-100%); opacity: 0; }
+      18%,78% { opacity: .88; }
+      to { transform: translateY(285%); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { .tl-active-segment::after { animation: none; display: none; } }
+    .tl-mainline-gate {
+      box-shadow: 0 0 0 2px var(--bg-paper);
+      display: block; background: var(--ok);
+    }
+    .tl-mainline-gate.is-pending, .tl-mainline-gate.is-testing, .tl-mainline-gate.is-tech-pass { background: var(--review-pending); }
+    .tl-mainline-gate.is-testing { box-shadow: 0 0 0 3px var(--review-pending-soft); }
+    .tl-mainline-gate.is-returned { background: var(--review-returned); }
+    .tl-mainline-gate.is-error { background: var(--err); }
+    .tl-mainline-line summary:focus-visible, .tl-dispatch-audit summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .tl-dispatch-audit {
+      margin: 6px 2px 0 18px;
+      padding: 4px 7px;
+      border: 1px dashed var(--border-subtle);
+      border-radius: 7px;
+      font-size: 11px;
+      color: var(--fg-secondary);
+    }
+    .tl-dispatch-audit-list { margin: 5px 0 0 14px; overflow-wrap: anywhere; }
+    .tl-dispatch-audit-list li { padding-top: 4px; }
+    .tl-dispatch-audit-meta { color: var(--fg-muted); font-size: 10.5px; }
+    .tl-card.is-historical-error { border-color: var(--err-border); }
+
 
     .tl-graph-cell {
       position: relative;
@@ -1843,15 +2127,409 @@
       border-color: var(--warn-border);
       background: var(--warn-soft);
     }
+    /* Business acceptance is distinct from the executor receipt. */
+    .receipt {
+      --review-returned: var(--fg-muted);
+    }
+    .rail-dot.status-review-pending,
+    .rail-dot.status-review-pending.is-active,
+    .rail-dot.status-review-awaiting,
+    .rail-dot.status-review-awaiting.is-active,
+    .rail-dot.status-tech-passed,
+    .rail-dot.status-tech-passed.is-active,
+    .rail-dot.status-delivery-done,
+    .rail-dot.status-delivery-done.is-active {
+      background: var(--review-pending);
+      opacity: 1;
+    }
+    .rail-dot.status-review-returned,
+    .rail-dot.status-review-returned.is-active {
+      background: var(--review-returned);
+      border-radius: 50%;
+      opacity: 1;
+    }
+    .rail-dot.status-work-return, .rail-dot.status-work-return.is-active,
+    .rail-dot.status-review-accepted,
+    .rail-dot.status-review-accepted.is-active {
+      background: var(--ok);
+      opacity: 1;
+    }
+    .tl-card.status-review-pending,
+    .tl-card.status-review-awaiting {
+      border-color: var(--review-pending-border);
+      border-inline-start: 3px solid var(--review-pending);
+      background: var(--review-pending-soft);
+    }
+    .tl-card.status-tech-passed,
+    .tl-card.status-delivery-done {
+      border-color: var(--review-pending-border);
+      border-inline-start: 3px solid var(--review-pending);
+      background: color-mix(in srgb, var(--review-pending) 8%, var(--bg-paper));
+    }
+    .tl-card.status-review-returned {
+      border-color: var(--border-strong);
+      border-inline-start: 3px solid var(--review-returned);
+      background: var(--bg-pill);
+    }
+    .tl-card.status-work-return,
+    .tl-card.status-review-accepted {
+      border-color: var(--ok-border);
+      border-inline-start: 3px solid var(--ok);
+      background: var(--ok-soft);
+    }
+    .timeline-review-label {
+      color: var(--fg-primary);
+      font-weight: 650;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .timeline-review-label.status-review-pending,
+    .timeline-review-label.status-review-awaiting,
+    .timeline-review-label.status-tech-passed,
+    .timeline-review-label.status-delivery-done {
+      color: var(--head-review-ink);
+      background: var(--review-pending-soft);
+      box-shadow: inset 0 -1px var(--review-pending);
+    }
+    .timeline-review-label.status-review-returned {
+      color: var(--fg-secondary);
+      background: color-mix(in srgb, var(--review-returned) 18%, var(--bg-paper));
+      box-shadow: inset 0 -1px var(--review-returned);
+    }
+    .timeline-review-label.status-work-return,
+    .timeline-review-label.status-review-accepted {
+      background: var(--ok-soft);
+      box-shadow: inset 0 -1px var(--ok);
+    }
+    .tl-return-reason {
+      font-size: 11px;
+      color: var(--fg-secondary);
+      line-height: 1.45;
+    }
+    .tl-terminal-evidence {
+      margin: 4px 2px 6px;
+      padding: 8px 9px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      border: 1px dashed var(--border-subtle);
+      border-inline-start: 3px solid var(--review-pending-border);
+      border-radius: 8px;
+      background: var(--bg-paper);
+      color: var(--fg-secondary);
+      font-size: 11px;
+    }
+    .tl-terminal-evidence[data-terminal-kind="followup_interrupted"] { border-inline-start-color: var(--warn-border); }
+    .tl-terminal-evidence-line { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .tl-terminal-evidence-line strong { color: var(--fg-primary); }
+    .tl-terminal-evidence-source { margin-top: 3px; }
+    /* Managed receiptFlow (schemaVersion 1) isolated styles */
+    .tl-card.rf-phase-neutral {
+      border-color: var(--border-subtle);
+      border-inline-start: 3px solid var(--review-pending-border);
+      background: var(--bg-paper);
+      cursor: default;
+    }
+    .tl-card.rf-phase-blue {
+      border-color: var(--review-pending-border);
+      border-inline-start: 3px solid var(--review-pending);
+      background: color-mix(in srgb, var(--review-pending) 8%, var(--bg-paper));
+      cursor: default;
+    }
+    .tl-card.rf-phase-returned-history {
+      border-color: var(--border-strong);
+      border-inline-start: 3px solid var(--fg-muted);
+      background: var(--bg-pill);
+      color: var(--fg-secondary);
+      cursor: default;
+    }
+    .tl-card.rf-phase-orange {
+      border-color: var(--warn-border);
+      border-inline-start: 3px solid var(--warn);
+      background: var(--warn-soft);
+      cursor: default;
+    }
+    .tl-card.rf-phase-complete {
+      border-color: var(--ok-border);
+      border-inline-start: 3px solid var(--ok);
+      background: var(--ok-soft);
+      cursor: default;
+    }
+    .rf-phase-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 650;
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rf-phase-badge.is-pending { color: var(--fg-secondary); background: var(--bg-paper); box-shadow: inset 0 0 0 1px var(--border-strong); }
+    .rf-phase-badge.is-blue { color: var(--head-review-ink); background: var(--review-pending-soft); box-shadow: inset 0 -1px var(--review-pending); }
+    .rf-phase-badge.is-orange { color: var(--head-warn-ink); background: var(--warn-soft); box-shadow: inset 0 -1px var(--warn); }
+    .rf-phase-badge.is-gray { color: var(--fg-secondary); background: var(--bg-paper-head); box-shadow: inset 0 -1px var(--fg-muted); }
+    .rf-phase-badge.is-ok { color: var(--head-ok-ink); background: var(--ok-soft); box-shadow: inset 0 -1px var(--ok); }
+    .rf-phase-badge.is-err { color: var(--head-err-ink); background: var(--err-soft); box-shadow: inset 0 -1px var(--err); }
+    .receipt[data-rf-managed="true"] .tl-card-top {
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .receipt[data-rf-managed="true"] .tl-agent-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      gap: 4px;
+    }
+    .receipt[data-rf-managed="true"] .tl-time {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      line-height: 1.5;
+    }
+    .receipt[data-rf-managed="true"] .tl-avatar-anchor {
+      left: 71.875%; top: 50%; translate: -50% -50%; transform: none;
+    }
+    .receipt[data-rf-managed="true"] button.tl-avatar-anchor:hover { transform: scale(1.06); }
+    .receipt[data-rf-managed="true"] .tl-card-foot button { min-height: 24px; }
+    .receipt[data-rf-managed="true"] button.tl-jump-hint {
+      padding: 2px 4px; color: var(--fg-secondary); opacity: 1; border-radius: 5px;
+    }
+    .receipt[data-rf-managed="true"] button.tl-jump-hint:hover {
+      color: var(--accent); background: var(--accent-soft);
+    }
+    .receipt[data-rf-managed="true"] :is(button.tl-avatar-anchor,.tl-card-foot button):focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 1px;
+    }
+    .rf-actor-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      max-width: 100%;
+      color: var(--fg-secondary);
+      font-weight: 550;
+    }
+    .rf-actor-chip > span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rf-ver-details {
+      margin-top: 2px;
+      border: 1px dashed var(--border-subtle);
+      border-radius: 6px;
+      background: var(--bg-paper);
+      min-width: 0;
+      max-width: 100%;
+    }
+    .rf-ver-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 7px;
+      font-size: 10.5px;
+      color: var(--fg-secondary);
+      cursor: pointer;
+      min-width: 0;
+      max-width: 100%;
+      user-select: none;
+    }
+    .rf-ver-summary::-webkit-details-marker { display: none; }
+    .rf-ver-label {
+      flex-shrink: 0;
+      color: var(--fg-muted);
+      font-weight: 600;
+    }
+    .rf-ver-short {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--fg-primary);
+      font-weight: 600;
+    }
+    .rf-ver-caret {
+      flex-shrink: 0;
+      color: var(--fg-muted);
+      font-size: 10px;
+      transition: transform 140ms ease;
+    }
+    .rf-ver-details[open] .rf-ver-caret {
+      transform: rotate(180deg);
+    }
+    .rf-ver-body {
+      padding: 6px 7px 7px;
+      border-top: 1px dashed var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .rf-ver-full {
+      display: block;
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: var(--fg-primary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 4px 6px;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      user-select: all;
+    }
+    .rf-ver-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
+    }
+    .rf-copy-btn {
+      appearance: none;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .rf-copy-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+    .rf-ver-meta {
+      font-size: 10px;
+      color: var(--fg-muted);
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .rf-receipt-tail {
+      padding: 8px 12px 10px;
+      border-top: 1px dashed var(--border-dashed);
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--fg-secondary);
+    }
+    .rf-receipt-tail-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .tl-card.is-recovered-fold {
       padding: 0;
-      border-color: var(--border-subtle);
-      background: var(--bg-paper-head);
+      border-color: var(--warn-border);
+      background: var(--warn-soft);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0;
     }
     .tl-card.is-recovered-fold:hover {
       border-color: var(--warn-border);
       background: var(--warn-soft);
       transform: none;
+    }
+    .tl-card.is-recovered-fold.is-ignored {
+      border-color: var(--border-subtle);
+      background: var(--bg-paper-head);
+    }
+    .tl-card.is-recovered-fold.is-ignored:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+      transform: none;
+    }
+    .tl-card.is-recovered-fold > .tl-recovered-bar {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: stretch;
+      min-width: 0;
+      padding-right: 6px;
+    }
+    .tl-card.is-recovered-fold > .tl-resolve-undo {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .tl-card.is-recovered-fold > .tl-recovered-detail {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .tl-recovered-badge.is-healed {
+      color: var(--warn);
+      border-color: var(--warn-border);
+      background: var(--warn-soft);
+    }
+    .tl-recovered-badge.is-ignored {
+      color: var(--fg-muted);
+      border-color: var(--border-strong);
+      background: var(--bg-pill);
+    }
+    .tl-resolve-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-right: auto;
+    }
+    .tl-resolve-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-paper);
+      color: var(--fg-secondary);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.4;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .tl-resolve-btn.is-healed:hover {
+      color: var(--warn);
+      border-color: var(--warn-border);
+      background: var(--warn-soft);
+    }
+    .tl-resolve-btn.is-ignored:hover {
+      color: var(--fg-primary);
+      border-color: var(--fg-muted);
+      background: var(--bg-pill);
+    }
+    .tl-resolve-undo {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--fg-muted);
+      border-radius: 6px;
+      padding: 2px 7px;
+      margin-right: 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .tl-resolve-undo:hover {
+      color: var(--fg-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-pill);
     }
     .tl-recovered-bar {
       width: 100%;
@@ -1922,6 +2600,10 @@
       flex-wrap: wrap;
       font-size: 11px;
       color: var(--fg-muted);
+    }
+    .tl-recovered-detail-meta > .mono, .tl-recovered-jump {
+      min-width: 0;
+      max-width: 100%;
     }
     .tl-recovered-jump {
       border: 1px solid var(--border-subtle);
@@ -2974,34 +3656,39 @@
 
     .wall-header {
       flex-shrink: 0;
-      padding: 12px 22px;
+      max-height: 48%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 10px 18px;
       background: var(--wall-header-bg);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border-subtle);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
       z-index: 5;
     }
     .wall-header-top {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-areas: "center counter projects";
       align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      gap: 12px;
+      min-width: 0;
+      max-width: 100%;
     }
     .wall-counter-block {
+      grid-area: counter;
+      justify-self: center;
       display: flex;
       align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
+      min-width: 0;
+      flex-shrink: 0;
     }
     .wall-odometer {
       display: inline-flex;
       align-items: center;
+      max-width: 100%;
       gap: 4px;
-      padding: 5px 9px;
+      padding: 5px 10px;
       border-radius: 10px;
       background: var(--wall-counter-bg);
       color: var(--wall-counter-fg);
@@ -3018,15 +3705,16 @@
     }
     .wall-flip-digit {
       position: relative;
-      width: 24px;
-      height: 32px;
+      min-width: 0;
+      width: clamp(26px, 2.0vw, 38px);
+      height: clamp(32px, 2.2vw, 42px);
       border-radius: 5px;
       background: var(--wall-counter-bg);
       border: 1px solid var(--wall-counter-seam);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 20px;
+      font-size: clamp(19px, 1.35vw, 26px);
       font-weight: 800;
       line-height: 1;
       letter-spacing: 0;
@@ -3051,37 +3739,114 @@
     .wall-odometer.bump {
       animation: wallCounterPop 420ms var(--spring);
     }
-    .wall-counter-meta {
+    .wall-center-bar {
+      grid-area: center;
+      justify-self: start;
       display: flex;
-      flex-direction: column;
-      gap: 3px;
+      align-items: center;
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      gap: 5px;
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      padding: 2px 0;
     }
-    .wall-counter-title {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: var(--fg-primary);
+    .wall-stat-group,
+    .wall-tool-group {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 4px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+      min-width: 0;
     }
-    .wall-counter-stats {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+    .wall-center-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border-subtle);
+      flex-shrink: 0;
+    }
+    .wall-stat-pill {
+      height: 28px;
+      padding: 0 7px;
+      border-radius: 999px;
       font-size: 11px;
+      font-weight: 500;
       color: var(--fg-secondary);
-    }
-    .wall-header-actions {
-      display: flex;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-subtle);
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: all var(--t-fast) var(--ease);
+    }
+    .wall-stat-pill:hover {
+      color: var(--fg-primary);
+      border-color: var(--border-strong);
+    }
+    .wall-stat-pill.active {
+      background: var(--bg-pill-active);
+      color: var(--fg-pill-active);
+      border-color: var(--bg-pill-active);
+      font-weight: 600;
+    }
+    .wall-stat-pill.is-today:not(.active) {
+      color: var(--ok);
+      border-color: var(--ok-border);
+      background: var(--ok-soft);
+    }
+    .wall-stat-pill.is-today.active {
+      background: var(--ok);
+      color: var(--fg-on-solid);
+      border-color: var(--ok);
+    }
+    .wall-stat-pill.is-lesson:not(.active) {
+      color: var(--wall-lesson-ink);
+      border-color: var(--wall-lesson-border);
+      background: var(--wall-lesson-badge-bg);
+    }
+    .wall-stat-pill.is-lesson.active {
+      background: var(--wall-lesson-ink);
+      color: var(--bg-surface);
+      border-color: var(--wall-lesson-ink);
+    }
+    .wall-center-bar .ctrl-btn {
+      height: 28px;
+      padding: 0 7px;
+      font-size: 11px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .wall-search-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .wall-search-toggle {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .wall-search-toggle.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
     }
     .wall-search-input {
-      height: 30px;
-      width: 210px;
-      padding: 0 11px;
+      height: 28px;
+      min-width: 0;
+      width: 148px;
+      max-width: 42vw;
+      padding: 0 9px;
       border-radius: 8px;
       border: 1px solid var(--border-strong);
       background: var(--bg-paper);
@@ -3094,15 +3859,68 @@
       border-color: var(--accent);
       box-shadow: 0 0 0 2px var(--accent-soft);
     }
-    .wall-filter-row {
+    .wall-project-strip {
+      grid-area: projects;
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
+      max-width: 100%;
       overflow-x: auto;
-      scrollbar-width: none;
-      padding-bottom: 1px;
+      overflow-y: hidden;
+      flex-wrap: nowrap;
+      scrollbar-width: thin;
+      padding: 2px 0;
     }
-    .wall-filter-row::-webkit-scrollbar { display: none; }
+    .wall-project-strip > :first-child {
+      margin-left: auto;
+    }
+    .wall-project-strip .wall-pill {
+      height: 28px;
+      max-width: 170px;
+    }
+    .wall-project-name { overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 1180px) {
+      .wall-header-top {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "counter"
+          "center"
+          "projects";
+        gap: 8px;
+      }
+      .wall-center-bar { justify-self: center; justify-content: center; flex-wrap: wrap; }
+      .wall-project-strip > :first-child { margin-left: 0; }
+    }
+    @media (max-width: 740px) {
+      .wall-header { padding: 8px 12px; }
+      .wall-header-top {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "counter"
+          "center"
+          "projects";
+        gap: 8px;
+      }
+      .wall-counter-block { justify-self: center; }
+      .wall-center-bar { justify-self: center; justify-content: center; flex-wrap: wrap; }
+      .wall-project-strip > :first-child { margin-left: 0; }
+      .wall-odometer { gap: 3px; padding: 4px 8px; }
+      .wall-flip-digit { width: 26px; height: 32px; font-size: 18px; }
+      .wall-search-input { width: 132px; }
+    }
+    body.is-narrow-mode .wall-header { padding: 8px 12px; }
+    body.is-narrow-mode .wall-header-top {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "counter"
+        "center"
+        "projects";
+      gap: 8px;
+    }
+    body.is-narrow-mode .wall-counter-block { justify-self: center; }
+    body.is-narrow-mode .wall-center-bar { justify-self: center; justify-content: center; flex-wrap: wrap; }
+    body.is-narrow-mode .wall-project-strip > :first-child { margin-left: 0; }
     .wall-pill {
       height: 25px;
       padding: 0 10px;
@@ -3942,6 +4760,68 @@
       line-height: 1.6;
     }
 
+    /* New-ticket feedback has its own top strip; ordinary toasts stay local. */
+    body.has-dispatch-banner { --dispatch-h: 52px; --bar-h: 46px; }
+    body.has-dispatch-banner.is-narrow-mode { --bar-h: 42px; }
+    .dispatch-banner { display: none; }
+    .has-dispatch-banner .dispatch-banner {
+      position: relative;
+      z-index: 121;
+      display: flex;
+      flex: 0 0 var(--dispatch-h);
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 0 14px;
+      background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-paper);
+      border-bottom: 1px solid var(--accent-border);
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .dispatch-banner.is-error {
+      background: linear-gradient(var(--err-soft), var(--err-soft)), var(--bg-paper);
+      border-color: var(--err-border);
+    }
+    .dispatch-banner-copy {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+      max-width: min(84%, 960px);
+    }
+    .dispatch-banner-copy strong { flex: none; color: var(--accent); font-size: 16px; }
+    .dispatch-banner.is-error strong { color: var(--err); }
+    .dispatch-banner-copy span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    .dispatch-banner button {
+      flex: 0 0 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 19px;
+      color: var(--fg-secondary);
+    }
+    .dispatch-banner button:hover { background: var(--bg-hover); }
+    body.has-dispatch-banner .shell ~ :is(.receipt-wall, .drawer-backdrop, .drawer) {
+      top: calc(var(--bar-h) + var(--dispatch-h));
+    }
+    body.has-dispatch-banner.is-narrow-mode .hud-frame { max-height: 100%; }
+    body.has-dispatch-banner:has(.dispatch-backdrop.open) .dispatch-banner {
+      position: fixed;
+      inset: 0 0 auto;
+      height: var(--dispatch-h);
+    }
+    .has-dispatch-banner .dispatch-backdrop { top: var(--dispatch-h); }
+    .has-dispatch-banner .dispatch-modal { max-height: calc(100vh - var(--dispatch-h) - 44px); }
+    #dispatchStatusTip { min-width: 0; overflow-wrap: anywhere; }
+    @media (max-width: 640px) {
+      body.has-dispatch-banner { --dispatch-h: 68px; }
+      .dispatch-banner-copy { flex: 1; flex-direction: column; gap: 2px; font-size: 14px; }
+    }
+
     .toast {
       position: fixed;
       bottom: 20px;
@@ -4050,6 +4930,24 @@
     body.is-narrow-mode .receipt-head {
       padding: 11px 12px 10px;
       gap: 6px;
+      height: 112px;
+      min-height: 112px;
+      max-height: 112px;
+    }
+    body.is-narrow-mode .receipt-head-top {
+      height: 22px;
+      min-height: 22px;
+    }
+    body.is-narrow-mode .receipt-title {
+      font-size: 13.5px;
+      line-height: 18px;
+      height: 36px;
+      min-height: 36px;
+      max-height: 36px;
+    }
+    body.is-narrow-mode .receipt-meta {
+      height: 20px;
+      min-height: 20px;
     }
     body.is-narrow-mode .receipt-body {
       padding: 10px 18px 14px 4px;
@@ -4064,6 +4962,7 @@
     body.is-narrow-mode .tear-btn {
       padding: 2px 7px;
       font-size: 10.5px;
+      height: 22px;
     }
     body.is-narrow-mode .tl-row {
       grid-template-columns: 44px minmax(0, 1fr);
@@ -4074,12 +4973,29 @@
     body.is-narrow-mode .tl-avatar-anchor {
       left: 20px;
     }
+    body.is-narrow-mode .receipt[data-rf-managed="true"] .tl-card {
+      padding: 8px 9px;
+    }
+    body.is-narrow-mode .receipt[data-rf-managed="true"] .tl-card-top {
+      gap: 6px;
+    }
+    body.is-narrow-mode .receipt[data-rf-managed="true"] .rf-phase-badge {
+      font-size: 10px;
+      padding: 1px 5px;
+    }
+    body.is-narrow-mode .receipt[data-rf-managed="true"] .rf-ver-summary {
+      padding: 3px 6px;
+      gap: 4px;
+    }
     body.is-narrow-mode .agent-icon.node-sz {
       width: 22px;
       height: 22px;
     }
     body.is-narrow-mode .tl-card {
       padding: 8px 9px;
+    }
+    body.is-narrow-mode .tl-card.is-recovered-fold {
+      padding: 0;
     }
 
     @media (min-width: 641px) {
@@ -4475,14 +5391,9 @@
           <span class="brand-title">Raya 4.0 控制塔</span>
         </div>
         <span class="conn-pill" id="connPill"><span class="conn-dot"></span><span>连接中…</span></span>
-        <div class="seg wide-only" role="tablist" aria-label="视图层级">
-          <button class="seg-btn active" data-view-layer="overview">✦ 全局总览</button>
-          <button class="seg-btn" data-view-layer="project">单项目小票画布</button>
-          <button class="seg-btn" data-view-layer="wiki">✦ 知识 Wiki</button>
-        </div>
         <div class="seg wide-only" role="tablist" aria-label="屏幕形态">
-          <button class="seg-btn active" data-layout-mode="wide">宽屏贴纸画布</button>
-          <button class="seg-btn" data-layout-mode="hud">窄轨 HUD</button>
+          <button class="seg-btn active" data-layout-mode="wide" title="宽屏贴纸画布">宽屏</button>
+          <button class="seg-btn" data-layout-mode="hud" title="窄轨 HUD">窄轨</button>
         </div>
       </div>
       <div class="topbar-right">
@@ -4495,6 +5406,13 @@
       </div>
     </header>
 
+    <div class="dispatch-banner" id="dispatchBanner">
+      <div class="dispatch-banner-copy" role="status" aria-live="polite" aria-atomic="true">
+        <strong id="dispatchBannerLabel"></strong>
+        <span id="dispatchBannerDetail"></span>
+      </div>
+      <button type="button" id="dispatchBannerClose" aria-label="关闭下票提醒">×</button>
+    </div>
     <main class="stage" id="stage"></main>
   </div>
 
@@ -4640,20 +5558,63 @@
           label: 'WorkBuddy',
           icon: `${ICON_PREFIX}workbuddy.png`,
           fallbackSvg: '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="gWb" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="var(--brand-wb-a)"/><stop offset="100%" stop-color="var(--brand-wb-b)"/></linearGradient></defs><rect width="32" height="32" fill="url(#gWb)"/><path d="M7 11L11.2 22L16 13L20.8 22L25 11" stroke="var(--fg-on-solid)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'
+        },
+        ACV: {
+          id: 'ACV',
+          label: 'ACV',
+          icon: '',
+          fallbackSvg: '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="gAcv" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="var(--brand-ag-a)"/><stop offset="100%" stop-color="var(--brand-gem-c)"/></linearGradient></defs><rect width="32" height="32" fill="url(#gAcv)"/><path d="M16 5L25 9.5V16.5C25 21.6 21.1 25.8 16 27C10.9 25.8 7 21.6 7 16.5V9.5L16 5Z" fill="none" stroke="var(--fg-on-solid)" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.2 16.2L15 19L20.2 13.5" fill="none" stroke="var(--fg-on-solid)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        },
+        Dot: {
+          id: 'Dot',
+          label: 'Dot',
+          icon: '',
+          fallbackSvg: '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="gDot" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="var(--brand-cdx-a)"/><stop offset="100%" stop-color="var(--brand-dsh-b)"/></linearGradient></defs><rect width="32" height="32" fill="url(#gDot)"/><circle cx="16" cy="16" r="6.5" fill="none" stroke="var(--fg-on-solid)" stroke-width="2.6"/><circle cx="16" cy="16" r="2.4" fill="var(--fg-on-solid)"/></svg>'
         }
       };
 
+      const UNKNOWN_ISSUER_LABEL = '未记录';
+
+      function normalizeIssuerDisplay(raw) {
+        const s = String(raw || '').trim().toLowerCase();
+        if (!s || s === '未记录' || s === 'unknown' || s === 'unrecorded' || s === 'none') return UNKNOWN_ISSUER_LABEL;
+        if (s === 'ramon' || s === 'human' || s === 'user' || s === 'raya-app-manual') return 'Ramon';
+        if (s.includes('antigravity') || s === 'ag' || s === 'chief') return 'Antigravity';
+        if (s.includes('gemini')) return 'Gemini';
+        if (s.includes('dsh') || s.includes('claude')) return 'DSH';
+        if (s === 'acv') return 'ACV';
+        if (s === 'dot' || s === 'dot-qa') return 'Dot';
+        if (s.includes('codex') || s === 'openai') return 'Codex';
+        if (s.includes('workbuddy') || s === 'wb') return 'WorkBuddy';
+        return UNKNOWN_ISSUER_LABEL;
+      }
+
+      function isNonAgentIssuer(raw) {
+        const norm = normalizeIssuerDisplay(raw);
+        return norm === 'Ramon' || norm === UNKNOWN_ISSUER_LABEL;
+      }
+
+      function getRunIssuerDisplay(run) {
+        if (!run) return UNKNOWN_ISSUER_LABEL;
+        if (run.issuerLabel && String(run.issuerLabel).trim()) return normalizeIssuerDisplay(run.issuerLabel);
+        if (run.issuer !== undefined) return run.issuer ? normalizeIssuerDisplay(run.issuer) : UNKNOWN_ISSUER_LABEL;
+        return normalizeIssuerDisplay(run.chiefAgent);
+      }
+
       function normalizeAgent(raw) {
-        const s = String(raw || '').toLowerCase();
+        const s = String(raw || '').trim().toLowerCase();
         if (s.includes('antigravity') || s === 'ag') return 'Antigravity';
         if (s.includes('gemini')) return 'Gemini';
         if (s.includes('dsh') || s.includes('claude')) return 'DSH';
+        if (s === 'acv') return 'ACV';
+        if (s === 'dot' || s === 'dot-qa') return 'Dot';
         if (s.includes('codex')) return 'Codex';
         if (s.includes('workbuddy') || s === 'wb') return 'WorkBuddy';
         return 'Gemini';
       }
 
       function getJumpLabel(agentRaw, nodeJumpLabel) {
+        if (isNonAgentIssuer(agentRaw)) return '';
         if (nodeJumpLabel && String(nodeJumpLabel).trim()) return String(nodeJumpLabel).trim();
         const id = normalizeAgent(agentRaw);
         if (id === 'Gemini') return '打开原会话';
@@ -4687,11 +5648,11 @@
           { agent: 'WorkBuddy', running: 0, doneToday: 1, loadPct: 10 }
         ],
         workspaces: [
-          { id: '02', name: '02-raya-control-tower', progressPct: 75, activeCount: 2, p0Count: 1, p1Count: 1, agents: ['Antigravity', 'Gemini', 'Codex'], latestSummary: 'Raya 4.0 控制塔前端联调中', deliveredFilesToday: 3 },
-          { id: '07', name: '04-industry-research', progressPct: 100, activeCount: 1, p0Count: 0, p1Count: 0, agents: ['WorkBuddy'], latestSummary: '窄屏卡片热区走查运行中', deliveredFilesToday: 1 }
+          { id: '02', name: '02-超级Agent系统', progressPct: 75, activeCount: 2, p0Count: 1, p1Count: 1, agents: ['Antigravity', 'Gemini', 'Codex'], latestSummary: 'Raya 4.0 控制塔前端联调中', deliveredFilesToday: 3 },
+          { id: '07', name: '07-浪浪山', progressPct: 100, activeCount: 1, p0Count: 0, p1Count: 0, agents: ['WorkBuddy'], latestSummary: '窄屏卡片热区走查运行中', deliveredFilesToday: 1 }
         ],
         recentActivity: [
-          { runId: 'DEMO-01', workspaceId: '02', workspaceName: '02-raya-control-tower', agent: 'Antigravity', priority: 'P0', statusLabel: '1 待审批', title: 'Raya 4.0 生产版控制塔上线', summary: '等待批准切换主入口', time: new Date().toISOString() }
+          { runId: 'DEMO-01', workspaceId: '02', workspaceName: '02-超级Agent系统', agent: 'Antigravity', priority: 'P0', statusLabel: '1 待审批', title: 'Raya 4.0 生产版控制塔上线', summary: '等待批准切换主入口', time: new Date().toISOString() }
         ]
       };
 
@@ -4700,7 +5661,7 @@
           id: 'DEMO-01',
           code: '#R-DEMO01',
           workspaceId: '02',
-          workspaceName: '02-raya-control-tower',
+          workspaceName: '02-超级Agent系统',
           title: '离线预览 · 控制塔与飞行记录仪示例',
           chiefAgent: 'Antigravity',
           priority: 'P0',
@@ -4726,6 +5687,7 @@
         viewLayer: 'overview',   // 'overview' | 'project' | 'wiki'
         activeProjectId: '02',
         agentFilter: 'ALL',
+        projectStatusFilter: '', // sidebar ticket-state filter; presentation only
         hudCategory: 'p0',
         hudActiveRunId: null,
         hudP2Expanded: false,
@@ -4738,6 +5700,7 @@
         wallWorkspace: 'ALL',
         wallCategory: 'ALL',
         wallQuery: '',
+        wallSearchOpen: false,
         wallDetailRunId: null,
         wallCounterBump: false,
         wallSplitMode: localStorage.getItem('raya4-wall-split-v1') === '1',
@@ -4748,6 +5711,7 @@
         lessonsMd: null,         // { loading, markdown, filePath, error }
         overview: FALLBACK_OVERVIEW,
         runs: FALLBACK_RUNS,
+        archivedHistory: [],
         knownRunIds: new Set(),
         knownP0Ids: new Set(),
         quietCronCount: 0,
@@ -4756,6 +5720,7 @@
         manualRelayOpen: false,
         receiptScrollMap: {},
         expandedRecoveredNodes: new Set(),
+        expandedMainlineDetails: new Set(),
         // Wiki state
         wikiLoaded: false,
         wikiLoading: false,
@@ -5054,6 +6019,39 @@
         }
         showToast('请手动选中抽屉内容复制');
       }
+      async function copyTextWithFeedback(text, successMsg = '📋 已复制到剪贴板') {
+        const val = String(text || '');
+        if (!val) return false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(val);
+            showToast(successMsg);
+            return true;
+          }
+        } catch {
+          // fallback below
+        }
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = val;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          ta.style.pointerEvents = 'none';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand && document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) {
+            showToast(successMsg);
+            return true;
+          }
+        } catch {
+          // ignore
+        }
+        showToast('请展开后手动选中复制完整 SHA');
+        return false;
+      }
       async function openLessonsMdInFinder() {
         const filePath = state.lessonsMd && state.lessonsMd.filePath ? state.lessonsMd.filePath : '';
         if (!filePath) {
@@ -5305,9 +6303,19 @@
       })();
 
       function renderAgentIcon(agentRaw, opts = {}) {
-        const ag = AGENTS[normalizeAgent(agentRaw)] || AGENTS.Gemini;
         const sizeCls = opts.size || 'md';
         const extraCls = opts.extraCls || '';
+        const issuerNorm = normalizeIssuerDisplay(agentRaw);
+        if (issuerNorm === 'Ramon' || issuerNorm === UNKNOWN_ISSUER_LABEL) {
+          const svg = issuerNorm === 'Ramon'
+            ? '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" rx="8" fill="var(--bg-subtle)"/><circle cx="16" cy="11.5" r="4.5" fill="var(--fg-secondary)"/><path d="M8.5 25c0-4.2 3.4-7.2 7.5-7.2s7.5 3 7.5 7.2" fill="none" stroke="var(--fg-secondary)" stroke-width="2.4" stroke-linecap="round"/></svg>'
+            : '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" rx="8" fill="var(--bg-subtle)"/><circle cx="16" cy="16" r="8" fill="none" stroke="var(--fg-muted)" stroke-width="2"/><path d="M13.5 13.5a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.1-2.5 3.7" fill="none" stroke="var(--fg-muted)" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="21.5" r="1.2" fill="var(--fg-muted)"/></svg>';
+          return `<span class="agent-icon ${sizeCls} ${extraCls}" title="${esc(opts.title || issuerNorm)}">
+            <span class="icon-fallback" style="display:flex;">${svg}</span>
+          </span>`;
+        }
+
+        const ag = AGENTS[normalizeAgent(agentRaw)] || AGENTS.Gemini;
         const clickable = opts.clickable ? 'clickable' : '';
         const tag = opts.clickable ? 'button' : 'span';
         const defaultJumpTitle = `↗ ${getJumpLabel(ag.id, opts.jumpLabel)}`;
@@ -5320,6 +6328,23 @@
           <span class="icon-fallback">${ag.fallbackSvg}</span>
         </${tag}>`;
       }
+
+      let dispatchBannerTimer, submittedRunId;
+      function dismissDispatchBanner() {
+        clearTimeout(dispatchBannerTimer);
+        document.body.classList.remove('has-dispatch-banner');
+        $('#dispatchBanner').classList.remove('is-error');
+      }
+      function showDispatchBanner(label, detail, error = false) {
+        clearTimeout(dispatchBannerTimer);
+        $('#dispatchBannerLabel').textContent = label;
+        $('#dispatchBannerDetail').textContent = detail;
+        $('#dispatchBannerDetail').title = detail;
+        $('#dispatchBanner').classList.toggle('is-error', error);
+        document.body.classList.add('has-dispatch-banner');
+        if (!error) dispatchBannerTimer = setTimeout(dismissDispatchBanner, 10000);
+      }
+      $('#dispatchBannerClose').addEventListener('click', dismissDispatchBanner);
 
       let toastTimer = null;
       function showToast(text, cmd = null) {
@@ -5348,11 +6373,72 @@
         return 'p2';
       }
 
+      function projectBlueLabel(running, pending) {
+        return [running ? '进行中 ' + running + ' 张' : '', pending ? '待验收 ' + pending + ' 张' : '']
+          .filter(Boolean).join('，') || '进行中 / 待验收 0 张';
+      }
+
+      function getProjectTicketState(run) {
+        if (!state.connected || run.supersededByRunId) return '';
+
+        // Explicit problems survive filing away; historic/healed errors do not.
+        if (run.headTone === 'err' && run.unresolvedErrorCount > 0) return 'err';
+        if (run.needsReview || run.awaitingReviewerSignature ||
+            (run.headTone === 'warn' && (run.nodes || []).some((n) => n.status === 'pending_approval'))) return 'warn';
+        if (run.archived) return '';
+
+        // One latest observation per branch, never an old audit or an origin node.
+        const latest = new Map();
+        for (const node of (run.nodes || [])) {
+          if (node.stepType === 'origin') continue;
+          const key = node.taskId || node.runId || node.id;
+          const time = Date.parse(node.time || '') || 0;
+          if (!latest.has(key) || time >= latest.get(key).time) latest.set(key, { node, time });
+        }
+        const current = Array.from(latest.values(), ({ node }) => node);
+
+        const hasNativeGeminiRef = (node) => node.agent === 'Gemini' &&
+          /^sidebar\.conversation\.[a-z0-9_-]+$/i.test(node.externalSid || '') &&
+          (node.files || []).some((file) => /(^|\/)\.gemini-task\/[^/]+\/result\.md$/.test(file));
+        const isNativeGeminiNode = (node) => hasNativeGeminiRef(node) && /^ext-gemini-.+:gemini$/.test(node.id || '');
+
+        if (run.workCloseout && current.some((node) => workReturn(run, node)?.complete)) return 'ok';
+        if (run.accepted === true && run.tone === 'ok' && run.headTone === 'ok' && run.reviewer) {
+          const sameVersion = (node) => !run.outputVersion || node.outputVersion === run.outputVersion;
+          const namedCurrentReview = current.some((node) => node.status === 'done' &&
+            node.reviewStatus === 'accepted' && node.eventType === 'accepted' &&
+            (node.stepType === 'merge' || node.stepType === 'review') && node.runId === run.id &&
+            node.reviewer === run.reviewer && sameVersion(node));
+          const acceptedByPolicy = run.reviewerSource === 'policy-auto-issuer' && run.outputVersion &&
+            current.some((node) => node.status === 'done' && node.reviewStatus === 'accepted' &&
+              node.eventType === 'delivered' && node.runId === run.id);
+          if (namedCurrentReview || acceptedByPolicy || run.reviewerSource === 'orch-root-session') return 'ok';
+        }
+
+        if (run.accepted !== true && run.headTone === 'review' && current.some((node) =>
+          node.stepType === 'branch' && node.status === 'done' && node.reviewStatus === 'pending' &&
+          (node.eventType === 'delivered' || isNativeGeminiNode(node))
+        )) return 'pending';
+
+        // "started" is also emitted while the bridge queues. A new Gemini turn needs the
+        // bound native conversation plus its attempt-scoped result reference. A follow-up
+        // can inherit a conversation from the old turn, so that case is not a proof.
+        if (run.accepted !== true && run.tone === 'run' && run.headTone === 'run' &&
+            current.some((node) => (
+              node.stepType === 'branch' && node.status === 'running' && !node.errorReason &&
+              (node.runId
+                ? hasNativeGeminiRef(node) && node.eventType === 'started' && Boolean(node.taskId) && !node.taskId.startsWith('ct-fu-')
+                : isNativeGeminiNode(node))
+            ))) return 'running';
+
+        return '';
+      }
+
       function getPriorityBuckets() {
         const active = state.runs.filter((r) => !r.archived);
-        const p0 = active.filter((r) => getRunPriorityKey(r) === 'p0');
-        const p1 = active.filter((r) => getRunPriorityKey(r) === 'p1');
-        const p2 = active.filter((r) => getRunPriorityKey(r) === 'p2');
+        const p0 = state.runs.filter((r) => getRunPriorityKey(r) === 'p0');
+        const p1 = active.filter((r) => getRunPriorityKey(r) === 'p1' && !r.accepted);
+        const p2 = active.filter((r) => getRunPriorityKey(r) === 'p2' && !r.accepted);
         return { p0, p1, p2 };
       }
 
@@ -5387,7 +6473,12 @@
             const newlyArrived = incomingRuns.find((r) => !r.archived && !state.knownRunIds.has(r.id));
             if (newlyArrived) {
               state.justPrintedRunId = newlyArrived.id;
-              showToast(`🖨️ 新任务小票已吐出：${newlyArrived.title}`, newlyArrived.code || newlyArrived.id);
+              // The same manual dispatch can arrive via SSE before or after its POST response.
+              if (newlyArrived.id !== submittedRunId &&
+                  !(dispatchModalState.submitting && newlyArrived.issuerSource === 'raya-app-manual') &&
+                  !$('#dispatchBanner').classList.contains('is-error')) {
+                showDispatchBanner('新小票', [newlyArrived.code || newlyArrived.id, newlyArrived.title].join(' · '));
+              }
             }
             const newP0 = incomingRuns.find(
               (r) => !r.archived && getRunPriorityKey(r) === 'p0' && !state.knownP0Ids.has(r.id)
@@ -5403,6 +6494,7 @@
           }
 
           state.runs = incomingRuns;
+          state.archivedHistory = Array.isArray(runsJson.archivedHistory) ? runsJson.archivedHistory : [];
           syncWallStatsFromRuns(incomingRuns);
           state.knownRunIds = new Set(incomingRuns.map((r) => r.id));
           state.knownP0Ids = new Set(
@@ -5412,6 +6504,7 @@
           const wsList = getWorkspacesList();
           if (wsList.length > 0 && !wsList.some((w) => String(w.id) === String(state.activeProjectId))) {
             state.activeProjectId = String(wsList[0].id);
+            state.projectStatusFilter = '';
           }
 
           if (state.viewLayer === 'project' && state.activeProjectId) {
@@ -5459,7 +6552,11 @@
         if (!card) {
           const run = state.runs.find((r) => r.id === runId);
           if (run && run.archived) {
-            showToast(`该阶段对应小票 ${run.code || run.id} 已归档，可在「已撕票匣」查看`);
+            state.wallOpen = true;
+            state.wallDetailRunId = run.id;
+            state.drawerMode = 'wall-detail';
+            renderAll();
+            showToast(`已打开已归档小票 ${run.code || run.id}`);
           } else {
             showToast(`当前画布未找到对应小票 ${runId}`);
           }
@@ -5643,69 +6740,122 @@
         if (!run || run.archived) return;
         const cardEl = document.querySelector(`[data-receipt-id="${CSS.escape(runId)}"]`);
         const rect = cardEl ? cardEl.getBoundingClientRect() : null;
-        fx.spawnTearParticles(rect);
-
-        const wallStats = recordWallTear(runId);
 
         const commitLocal = () => {
-          run.archived = true;
-          if (state.selectedNode && state.selectedNode.runId === runId) {
-            state.selectedNode = null;
-            state.drawerMode = null;
+          fx.spawnTearParticles(rect);
+          const wallStats = recordWallTear(runId);
+          const seqTag = `#${String(wallStats.totalTorn).padStart(4, '0')}`;
+          const applyUi = () => {
+            run.archived = true;
+            if (state.selectedNode && state.selectedNode.runId === runId) {
+              state.selectedNode = null;
+              state.drawerMode = null;
+            }
+            if (state.hudActiveRunId === runId) state.hudActiveRunId = null;
+            renderAll();
+          };
+          if (cardEl) {
+            cardEl.classList.add('tearing');
+            setTimeout(applyUi, 340);
+          } else {
+            applyUi();
           }
-          if (state.hudActiveRunId === runId) state.hudActiveRunId = null;
-          renderAll();
+          return seqTag;
         };
 
-        if (cardEl) {
-          cardEl.classList.add('tearing');
-          setTimeout(commitLocal, 340);
-        } else {
-          commitLocal();
-        }
-
-        const seqTag = `#${String(wallStats.totalTorn).padStart(4, '0')}`;
         if (state.connected) {
           try {
             const res = await fetch(`${API_BASE}/api/v6/control-tower/runs/${encodeURIComponent(runId)}/tear`, {
               method: 'POST'
             });
-            const data = await res.json();
-            if (data.ok) {
-              showToast(`✂ 已贴上小票墙 ${seqTag} · ${run.code || run.id}`);
-              setTimeout(() => fetchControlTowerData(), 380);
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data || !data.ok) {
+              const errMsg = (data && data.error) || `HTTP ${res.status}`;
+              showToast(`撕单归档失败：${errMsg}`);
               return;
             }
-          } catch {
-            // fallback toast below
+            const seqTag = commitLocal();
+            showToast(`✂ 已贴上小票墙 ${seqTag} · ${run.code || run.id}`);
+            setTimeout(() => fetchControlTowerData(), 380);
+            return;
+          } catch (err) {
+            showToast(`撕单归档失败：${(err && err.message) || '网络异常'}`);
+            return;
           }
         }
+
+        const seqTag = commitLocal();
         showToast(`✂ 已贴上小票墙 ${seqTag} · ${run.code || run.id}`);
       }
 
       async function restoreRun(runId) {
         const run = state.runs.find((r) => r.id === runId);
-        if (run) {
-          run.archived = false;
-          state.activeProjectId = String(run.workspaceId || state.activeProjectId);
-          state.viewLayer = 'project';
-          state.justPrintedRunId = run.id;
-          state.wallOpen = false;
-          state.wallDetailRunId = null;
-          state.drawerMode = null;
-          renderAll();
-        }
+        const applyRestoreUi = () => {
+          if (run) {
+            run.archived = false;
+            state.activeProjectId = String(run.workspaceId || state.activeProjectId);
+            state.viewLayer = 'project';
+            state.projectStatusFilter = '';
+            state.justPrintedRunId = run.id;
+            state.wallOpen = false;
+            state.wallDetailRunId = null;
+            state.drawerMode = null;
+            renderAll();
+          }
+        };
+
         if (state.connected) {
           try {
-            await fetch(`${API_BASE}/api/v6/control-tower/runs/${encodeURIComponent(runId)}/restore`, {
+            const res = await fetch(`${API_BASE}/api/v6/control-tower/runs/${encodeURIComponent(runId)}/restore`, {
               method: 'POST'
             });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data || !data.ok) {
+              const errMsg = (data && data.error) || `HTTP ${res.status}`;
+              showToast(`贴回原画布失败：${errMsg}`);
+              return;
+            }
+            applyRestoreUi();
+            showToast('📌 已将小票贴回原项目画布');
             fetchControlTowerData();
-          } catch {
-            // ignore
+            return;
+          } catch (err) {
+            showToast(`贴回原画布失败：${(err && err.message) || '网络异常'}`);
+            return;
           }
         }
-        showToast(`📌 已将小票贴回原项目画布`);
+
+        applyRestoreUi();
+        showToast('📌 已将小票贴回原项目画布');
+      }
+
+      async function resolveErrorNode(runId, nodeId, resolution) {
+        if (!nodeId || !resolution) return;
+        const labelMap = {
+          healed: '✓ 已标记为已自修复',
+          ignored: '⊘ 已标记为忽略（无关紧要）',
+          clear: '↺ 已撤销节点处置',
+        };
+        if (state.isOffline) {
+          showToast(`${labelMap[resolution] || '已更新'}（离线预览）`);
+          return;
+        }
+        try {
+          const res = await fetch(`${API_BASE}/api/v6/control-tower/nodes/resolve`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ runId, nodeId, resolution }),
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            showToast(labelMap[resolution] || '已更新节点状态');
+            await fetchControlTowerData();
+          } else {
+            showToast(`节点处置失败：${data.error || res.status}`);
+          }
+        } catch (err) {
+          showToast(`节点处置请求失败：${(err && err.message) || '网络异常'}`);
+        }
       }
 
       async function resolveApprovalNode(runId, nodeId, decision, clickEvent) {
@@ -6813,8 +7963,121 @@
         wikiSimRequestDraw();
       }
 
+      function processOnlyDispatch(node) {
+        if (['origin', 'merge', 'review', 'error'].includes(node.stepType) ||
+            node.reviewStatus || node.trustedTechnicalFeedback || node.technicalVerdict || node.errorReason ||
+            node.files?.length || node.decisions?.length || node.countsAsBranch === true ||
+            ['failed', 'err', 'blocked', 'pending_approval'].includes(node.status)) return false;
+        // Old "started" alone is not an acknowledgement. Only typed machine logistics
+        // may be removed from the default line; prose notes and decisions stay.
+        return ['dispatch_requested', 'dispatch_queued', 'queued', 'dispatch_retried', 'requeued'].includes(node.eventType) ||
+          (node.stepType === 'dispatch' && node.eventKind === 'dispatch' && node.countsAsBranch === false &&
+            ['started', 'dispatched'].includes(node.eventType));
+      }
+
+      function isNativeMilestone(node) {
+        return node.eventType === 'native_acknowledged' && node.eventKind === 'intake' &&
+          Boolean(node.runId && node.taskId && node.time) && node.id === 'native-ack:' + node.runId;
+      }
+
+      function matchesMainlineReview(run, node, proof) {
+        const b = proof?.binding;
+        const assignment = node.reviewAssignment;
+        if (!assignment?.id || !assignment.subjectId || !assignment.authorityId ||
+            assignment.id !== proof?.assignmentId || assignment.subjectId !== proof?.reviewerSubjectId ||
+            assignment.authorityId !== proof?.authorityId || assignment.displayName !== proof?.reviewer ||
+            assignment.active !== true) return false;
+        return node.trustedTechnicalFeedback === true && !node.isHistoricalVersion && !run.supersededByRunId &&
+          ['pending', 'awaiting_signature'].includes(node.reviewStatus) && node.eventType === 'delivered' &&
+          node.status === 'done' && !run.needsReview && (!run.outputVersion || node.runId !== run.id || node.outputVersion === run.outputVersion) &&
+          (!run.deliveryId || node.runId !== run.id || node.deliveryId === run.deliveryId) &&
+          Boolean(proof?.eventId && proof.reviewer && proof.proofRef && proof.testId && proof.reviewerSubjectId &&
+          node.taskId && node.runId && node.deliveryId && node.outputVersion && b &&
+          String(run.workspaceId) === b.workspaceId && node.taskId === b.taskId && node.runId === b.runId &&
+          node.deliveryId === b.deliveryId && node.outputVersion === b.outputVersion &&
+          proof.deliveryId === node.deliveryId && proof.outputVersion === node.outputVersion &&
+          node.id === 'ctev:' + proof.deliveredEventId);
+      }
+
+      // Historical work completion is not a reviewer signature. Never infer a
+      // return from text, branch counts or a named actor in a message.
+      function workReturn(run, node) {
+        const w = run.workCloseout;
+        if (w?.kind !== 'verified-work' || w.runId !== run.id || !w.actor ||
+            !w.eventId || !w.checkpointId || w.eventId === w.checkpointId ||
+            run.headTone !== 'ok' || run.accepted || run.needsReview || run.supersededByRunId ||
+            node.runId !== run.id || node.taskId !== run.taskId || node.eventType !== 'decision' ||
+            node.isHistoricalVersion || node.reviewStatus || node.status !== 'done') return null;
+        const complete = node.id === 'ctev:' + w.eventId;
+        if (!complete && node.id !== 'ctev:' + w.checkpointId) return null;
+        return { stage: 'work-return', actor: w.actor, complete, time: node.time,
+          label: complete ? '已汇回主干 · 已收口' : '已汇回主干' };
+      }
+
+      function getMainlineGate(run, node) {
+        const work = workReturn(run, node);
+        if (work) return work;
+        if (run.workCloseout?.kind === 'verified-work' && run.headTone === 'ok' &&
+            node.eventType === 'delivered' && node.reviewStatus === 'pending' &&
+            run.nodes.some((n) => workReturn(run, n)?.complete)) {
+          return { stage: 'delivery-history', label: '已交付', time: node.time };
+        }
+        const start = node.qaStarted;
+        const verdict = node.technicalVerdict;
+        const started = matchesMainlineReview(run, node, start) && start.phase === 'first_test_started' &&
+          Number.isFinite(Date.parse(start.startedAt)) && Date.parse(start.startedAt) >= Date.parse(node.time);
+        if (started) {
+          const hasVerdict = matchesMainlineReview(run, node, verdict) && verdict.qaStartEventId === start.eventId &&
+            verdict.testId === start.testId && verdict.reviewerSubjectId === start.reviewerSubjectId && verdict.reviewer === start.reviewer &&
+            Date.parse(verdict.concludedAt) >= Date.parse(start.startedAt);
+          if (hasVerdict && verdict.verdict === 'pass' && node.teamTechnicalStatus === 'awaiting_read') {
+            return { stage: 'tech-pass', label: '已通过', actor: verdict.reviewer, time: verdict.concludedAt, passed: true, evidence: verdict.eventId };
+          }
+          if (hasVerdict && verdict.verdict === 'return' && node.teamTechnicalStatus === 'changes_requested') {
+            return { stage: 'tech-return', label: '测试不通过 · 退回', actor: verdict.reviewer, time: verdict.concludedAt, evidence: verdict.eventId };
+          }
+          if (!verdict && node.reviewInProgress === true && node.teamTechnicalStatus === 'in_progress') {
+            return { stage: 'testing', label: '正在测试', actor: start.reviewer, time: start.startedAt, evidence: start.eventId };
+          }
+        }
+        const formal = run.accepted === true && !run.supersededByRunId && !run.needsReview &&
+          Boolean(run.reviewer && node.reviewer && node.reviewer === run.reviewer && node.reviewerSource) &&
+          node.reviewStatus === 'accepted' && node.status === 'done' && node.eventType === 'accepted' &&
+          ['review', 'merge'].includes(node.stepType) && node.runId === run.id &&
+          (!run.outputVersion || run.outputVersion === node.outputVersion);
+        return formal ? { stage: 'formal-pass', label: '验收通过', actor: node.reviewer, passed: true, time: node.time } : null;
+      }
+
+      function getTimelineReviewMeta(node, gate = null) {
+        if (gate?.stage === 'delivery-history') {
+          return { cls: 'status-delivery-done', label: gate.label, glyph: '◆', stroke: 'var(--review-pending)' };
+        }
+        if (gate?.stage === 'work-return') {
+          return { cls: 'status-work-return', label: gate.label, glyph: '↩', stroke: 'var(--ok)' };
+        }
+        if (gate?.stage === 'tech-pass') {
+          return { cls: 'status-tech-passed', label: gate.actor ? gate.label + ' · ' + gate.actor : gate.label, glyph: '✓', stroke: 'var(--review-pending)' };
+        }
+        if (gate?.stage === 'tech-return') {
+          return { cls: 'status-review-returned', label: gate.label + ' · ' + gate.actor, glyph: '↺', stroke: 'var(--review-returned)' };
+        }
+        if (gate?.stage === 'testing') {
+          return { cls: 'status-review-pending', label: gate.actor ? gate.actor + ' 正在测试' : '正在测试', glyph: '◎', stroke: 'var(--review-pending)' };
+        }
+        const status = String(node && node.reviewStatus || '');
+        const label = String(node && node.reviewStatusLabel || '').trim();
+        if (status === 'pending') return { cls: 'status-review-pending', label: label || '已交付 · 待验收', glyph: '◆', stroke: 'var(--review-pending)' };
+        if (status === 'awaiting_signature') return { cls: 'status-review-awaiting', label: label || '等待署名验收', glyph: '◇', stroke: 'var(--review-pending)' };
+        if (status === 'changes_requested') return { cls: 'status-review-returned', label: label || '验收不通过 · 返工', glyph: '↺', stroke: 'var(--review-returned)' };
+        if (status === 'accepted') return gate?.passed
+          ? { cls: 'status-review-accepted', label: gate.label, glyph: '✓', stroke: 'var(--ok)' }
+          : { cls: 'status-audit-review', label: '原验收记录', glyph: '·', stroke: 'var(--fg-muted)' };
+        if (!status && node && node.eventType === 'delivered' && node.status === 'done') return { cls: 'status-delivery-done', label: '已交付', glyph: '◆', stroke: 'var(--review-pending)' };
+        return null;
+      }
+
       // ===== SVG Cubic-Bezier Git Branch Graph Generator =====
-      function buildGraphSVG(node, idx, total) {
+      function buildGraphSVG(node, idx, total, gate = null, compact = false, lane = null) {
         const isFirst = idx === 0;
         const isLast = idx === total - 1;
         const spineX = 18;
@@ -6822,41 +8085,61 @@
         const midY = 50;
 
         const colorMap = {
-          done: 'var(--ok)',
+          done: 'var(--fg-muted)',
           running: 'var(--run)',
           pending_approval: 'var(--warn)',
           failed: 'var(--err)'
         };
-        const strokeColor = (node.status === 'failed' && node.recovered) ? 'var(--warn)' : (colorMap[node.status] || 'var(--accent)');
+        const reviewMeta = lane || getTimelineReviewMeta(node, gate);
+        const strokeColor = reviewMeta?.stroke || (((node.status === 'failed' || node.status === 'err') && node.resolvedStatus === 'healed')
+          ? 'var(--warn)'
+          : ((node.status === 'failed' || node.status === 'err') && node.resolvedStatus === 'ignored')
+            ? 'var(--fg-muted)'
+            : (node.status === 'failed' && node.recovered)
+              ? 'var(--warn)'
+              : (colorMap[node.status] || 'var(--accent)'));
 
         let paths = '';
-        const y1 = isFirst ? midY : 0;
-        const y2 = isLast ? midY : 100;
+        let points = '';
+        // Keep dots out of the stretching SVG: the curve may grow, a point must not.
+        const point = (y, color) => `<i aria-hidden="true" class="tl-node-point" style="--point-y:${y}%;--point-color:${color}"></i>`;
+        const y1 = isFirst ? (lane ? 12 : midY) : 0;
+        const y2 = isLast ? (lane ? 88 : midY) : 100;
         paths += `<line x1="${spineX}" y1="${y1}" x2="${spineX}" y2="${y2}" stroke="var(--spine)" stroke-width="2" />`;
 
-        if (node.stepType === 'origin' || node.stepType === 'merge') {
-          const fill = node.stepType === 'merge' ? 'var(--ok)' : 'var(--fg-primary)';
-          paths += `<circle cx="${spineX}" cy="${midY}" r="5.5" fill="${fill}" stroke="var(--bg-paper)" stroke-width="2" />`;
+        if (compact || node.stepType === 'origin' || node.stepType === 'merge') {
+          const fill = reviewMeta?.stroke || (node.status === 'warn' ? 'var(--warn)' : 'var(--fg-muted)');
+          points += point(midY, fill);
         } else {
           paths += `<path d="M ${spineX} 12 C ${spineX} 34, ${branchX} 26, ${branchX} ${midY}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" />`;
-          if (node.status === 'done') {
-            paths += `<path d="M ${branchX} ${midY} C ${branchX} 74, ${spineX} 66, ${spineX} 88" fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" />`;
-            paths += `<circle cx="${spineX}" cy="88" r="3.2" fill="var(--ok)" />`;
+          if (lane ? !lane.active : (node.status === 'done' || reviewMeta)) {
+            const returnStroke = reviewMeta?.stroke || 'var(--fg-muted)';
+            const reviewDash = reviewMeta?.cls === 'status-review-returned' ? 'stroke-dasharray="3 2"' : '';
+            paths += `<path d="M ${branchX} ${midY} C ${branchX} 74, ${spineX} 66, ${spineX} 88" fill="none" stroke="${returnStroke}" ${reviewDash} stroke-width="2" stroke-linecap="round" />`;
+            points += point(88, returnStroke);
           }
-          paths += `<circle cx="${spineX}" cy="12" r="2.8" fill="${strokeColor}" />`;
+          points += point(12, strokeColor);
         }
 
-        return `<svg class="tl-svg" viewBox="0 0 64 100" preserveAspectRatio="none">${paths}</svg>`;
+        return `<svg class="tl-svg" viewBox="0 0 64 100" preserveAspectRatio="none">${paths}</svg>${points}`;
       }
 
       // ===== Dot Rail Scrubber & Default-to-Latest Scroll =====
-      function getRailNodeMeta(node) {
+      function getRailNodeMeta(node, run) {
+        const meta = getTimelineReviewMeta(node, getMainlineGate(run, node));
+        if (isNativeMilestone(node)) return { cls: node.status === 'running' ? 'status-running' : 'status-done', label: '已接活' };
+        if (meta) return { cls: meta.cls, label: meta.label };
+        if ((node.status === 'failed' || node.status === 'err') && node.resolvedStatus === 'healed') return { cls: 'status-recovered', label: '已自修复' };
+        if ((node.status === 'failed' || node.status === 'err') && node.resolvedStatus === 'ignored') return { cls: 'status-ignored', label: '已忽略' };
         if (node.status === 'failed' && node.recovered) return { cls: 'status-recovered', label: '已自愈' };
-        if (node.status === 'failed') return { cls: 'status-failed', label: '报错 / 中断' };
+        if (node.status === 'failed' || node.status === 'err') return { cls: 'status-failed', label: '报错 / 中断' };
         if (node.status === 'pending_approval') return { cls: 'status-pending_approval', label: '等待审批' };
-        if (node.status === 'running') return { cls: 'status-running', label: '进行中' };
-        if (node.stepType === 'origin') return { cls: 'status-done', label: '起点 · 下发' };
-        if (node.stepType === 'merge') return { cls: 'status-done', label: '合拢交付' };
+        if (node.status === 'running') return node.eventType === 'started'
+          ? { cls: 'status-done', label: '执行状态待核实' } : { cls: 'status-running', label: '进行中' };
+        if (node.eventType === 'decision') return { cls: 'status-done', label: '工作记录' };
+        if (node.eventType === 'failed') return { cls: 'status-recovered', label: '先前报错' };
+        if (node.stepType === 'origin') return { cls: 'status-done', label: '任务目的' };
+        if (node.stepType === 'merge') return node.status === 'warn' ? { cls: 'status-pending_approval', label: '待决' } : { cls: 'status-done', label: '合拢交付' };
         return { cls: 'status-done', label: '已汇回主干' };
       }
 
@@ -6883,8 +8166,8 @@
           const node = nodes[idx];
           const agId = normalizeAgent(node.agent);
           const ag = AGENTS[agId] || AGENTS.Gemini;
-          const meta = getRailNodeMeta(node);
-          const tip = `${fmtTime(node.time)} · ${ag.label} · ${meta.label}`;
+          const meta = getRailNodeMeta(node, run);
+          const tip = `${fmtTime(node.time)} · ${workReturn(run, node)?.actor || ag.label} · ${meta.label}`;
           return `<button type="button" class="rail-dot ${meta.cls}" data-action="rail-jump" data-run="${esc(run.id)}" data-node-idx="${idx}" title="${esc(tip)}" aria-label="${esc(tip)}"></button>`;
         }).join('');
         return `
@@ -6990,28 +8273,691 @@
         });
       }
 
+      function buildMainlineMarker(run, node, gate, current) {
+        let stage = gate?.stage;
+        let label = gate?.label;
+        if (stage === 'work-return') stage = 'returned-to-main';
+        else if (stage === 'tech-return') stage = 'returned';
+        else if (!stage && current && node.eventType === 'delivered' && node.reviewStatus === 'pending') {
+          stage = 'pending'; label = '已交付 · 待验收';
+        } else if (!stage && current && node.reviewStatus === 'changes_requested') {
+          stage = 'returned'; label = '验收不通过 · 退回';
+        } else if (!stage && current && node.status === 'failed' && !node.resolvedStatus && !node.recovered) {
+          stage = 'error'; label = '报错 / 中断';
+        }
+        const active = !run.archived && !run.supersededByRunId && !run.needsReview && !run.accepted &&
+          !run.unresolvedErrorCount && state.connected && ((current && stage === 'testing') ||
+          (isNativeMilestone(node) && current && node.status === 'running' && run.headTone === 'run'));
+        const light = active ? '<span aria-hidden="true" class="tl-active-segment"></span>' : '';
+        if (!stage || stage === 'delivery-history' || (!current && !gate?.passed && !gate?.complete && !active)) return light;
+        return `${light}<div class="tl-mainline-marker"><span class="tl-mainline-gate is-${stage}" role="img" aria-label="${esc(label)}" title="${esc(label)}"></span></div>`;
+      }
+
+      function buildProcessRecord(run, machineNodes) {
+        if (!machineNodes.length) return '';
+        const key = run.id + ':dispatch';
+        return `<details class="tl-dispatch-audit" data-mainline-details="${esc(key)}" ${state.expandedMainlineDetails.has(key) ? 'open' : ''}>
+          <summary>派发过程记录 · ${machineNodes.length} 条</summary>
+          <ol class="tl-dispatch-audit-list">
+          ${machineNodes.map((node) => `<li>
+            <div class="tl-dispatch-audit-meta mono">${esc([fmtTime(node.time), node.agent, node.eventType, node.status].filter(Boolean).join(' · '))}</div>
+            <strong>${esc(node.title || node.nativeRequestedText || '派发过程')}</strong>
+            ${node.summary ? `<div>${esc(node.summary)}</div>` : ''}
+            ${node.nativeReceiptCause?.decisionEventId ? `<div class="tl-dispatch-audit-meta">承接退回裁决 ${esc(node.nativeReceiptCause.decisionEventId)}${node.nativeReceiptCause.outputVersion ? ' · ' + esc(node.nativeReceiptCause.outputVersion) : ''}</div>` : ''}
+          </li>`).join('')}
+          </ol>
+        </details>`;
+      }
+
+      function getReceiptTerminalEvidence(run, managed) {
+        const d = run?.receiptTerminalDisplay;
+        if (d?.schemaVersion !== 1 || d.round !== 2 || d.rootRunId !== run.id ||
+            d.workspaceId !== run.workspaceId || d.source !== 'control-tower-lifecycle' ||
+            !d.runId || d.runId === run.id || !d.eventId || !d.time ||
+            run.archived || run.accepted || run.supersededByRunId || Number(run.unresolvedErrorCount || 0) > 0) return null;
+        if (!managed && d.kind === 'followup_interrupted') return d;
+        if (managed && managed.headerPhase === 'unknown' && managed.bindingState === 'unverified' &&
+            Number(managed.currentIncidentCount || 0) === 0 && d.kind === 'delivered_without_technical_review') return d;
+        return null;
+      }
+
+      function buildReceiptTerminalEvidence(d) {
+        if (!d) return '';
+        const stopped = d.kind === 'followup_interrupted';
+        const label = stopped ? '第二轮已中断 · 未交付' : '第二轮已交付 · 未进入技术验收';
+        const detail = stopped
+          ? (d.reason ? '中断原因：' + d.reason : 'Raya 原始执行记录：本轮已中断')
+          : '来源：Raya 原始交付记录（仅展示，不产生验收或签收）';
+        return `<aside class="tl-terminal-evidence" data-terminal-kind="${esc(d.kind)}" data-terminal-event-id="${esc(d.eventId)}">
+          <div class="tl-terminal-evidence-line"><strong>${esc(label)}</strong><span class="mono">${esc(fmtTime(d.time))}</span></div>
+          <div class="tl-terminal-evidence-source">${esc(detail)}</div>
+        </aside>`;
+      }
+
+      function getManagedReceiptFlow(run) {
+        const rf = run && run.receiptFlow;
+        if (!rf || typeof rf !== 'object') return null;
+        if (rf.schemaVersion !== 1 || rf.managed !== true) return null;
+        if (!rf.scope || rf.scope.workspaceId == null || !rf.scope.rootRunId) return null;
+        if (String(rf.scope.rootRunId) !== String(run.id)) return null;
+        if (!Array.isArray(rf.nodes)) return null;
+        return rf;
+      }
+
+      function formatManagedVersionShort(rawVer) {
+        const s = String(rawVer || '').trim();
+        if (!s) return '';
+        const shaMatch = s.match(/^(sha256:)([0-9a-f]{12,})$/i);
+        if (shaMatch) return `${shaMatch[1].toLowerCase()}${shaMatch[2].slice(0, 8)}…${shaMatch[2].slice(-4)}`;
+        if (s.length > 20) return `${s.slice(0, 10)}…${s.slice(-6)}`;
+        return s;
+      }
+
+      // Visual only. No fuzzy provider, title, text, branch position or "last SID" fallback.
+      function managedActorIconId(actor) {
+        if (actor === 'Max · Dot 验收通道' || actor === 'Dot（现版单票）') return 'Dot';
+        return typeof actor === 'string' && Object.hasOwn(AGENTS, actor) ? actor : '';
+      }
+
+      // Only the original, uniquely matched native delivery can open its session or artifact.
+      // A reviewer can share the delivery ID but is NOT the delivery's actor.
+      function managedDeliveryActions(run, rf, node) {
+        if (node.phase !== 'delivered_pending_review' || node.actor !== 'Gemini' ||
+            rf.bindingState !== 'verified' || rf.scope.workspaceId !== run.workspaceId ||
+            rf.scope.rootRunId !== run.id || !run.workspaceId || !node.runId ||
+            !node.workItemId || !node.attemptId || !node.sourceEventId ||
+            !/^sha256:[0-9a-f]{64}$/i.test(node.outputVersion || '') || !Array.isArray(run.nodes)) return null;
+        const match = run.nodes.filter(n => n?.id === 'ctev:' + node.sourceEventId);
+        const src = match[0];
+        if (match.length !== 1 || src.eventType !== 'delivered' || src.stepType !== 'branch' ||
+            src.status !== 'done' || src.runId !== node.runId || src.agent !== node.actor ||
+            (src.workspaceId && src.workspaceId !== run.workspaceId) ||
+            (src.outputVersion && src.outputVersion !== node.outputVersion)) return null;
+        const origin = run.nodes.filter(n => n?.stepType === 'origin' && n.id === run.id + ':origin');
+        if (origin.length !== 1 || !origin[0].workspacePath || src.workspacePath !== origin[0].workspacePath) return null;
+        const acks = rf.nodes.filter(n => n?.phase === 'native_acknowledged' && n.actor === node.actor &&
+          n.runId === node.runId && n.attemptId === node.attemptId && n.workItemId === node.workItemId);
+        const key = acks[0]?.nativeReceiptId;
+        if (acks.length !== 1 || !/^\d{8}-\d{6}(?:-\d{2,})?$/.test(key || '') ||
+            node.deliveryId !== 'native-output:' + node.runId + ':' + key) return null;
+        const rel = '.gemini-task/' + key + '/result.md';
+        const hasFile = Array.isArray(src.files) && src.files.some(f => f === rel || f === src.workspacePath + '/' + rel);
+        const sid = typeof src.externalSid === 'string' && /^sidebar\.conversation\.c_[a-zA-Z0-9_-]+$/.test(src.externalSid)
+          ? src.externalSid : '';
+        return { sid, file: hasFile ? rel : '' };
+      }
+
+      function managedTaskFoot(run, actions) {
+        if (!actions || (!actions.sid && !actions.file)) return '';
+        const ws = esc(run.workspaceId);
+        const file = actions.file ? `<span class="tl-file-list"><button type="button" class="tl-file-btn mono" data-action="preview-file" data-ws="${ws}" data-path="${esc(actions.file)}" title="只读预览：${esc(actions.file)}">📄 result.md</button></span>` : '';
+        const jump = actions.sid ? `<button type="button" class="tl-jump-hint" data-action="jump-agent" data-agent="Gemini" data-ws="${ws}" data-sid="${esc(actions.sid)}" data-title="${esc(run.title)}" data-jump-label="打开原会话">↗ 打开原会话</button>` : '';
+        return `<div class="tl-card-foot">${file}${jump}</div>`;
+      }
+
+      function buildManagedVersionDetails(runId, node, idx) {
+        const fullVer = String(node.outputVersion || '').trim();
+        if (!fullVer) return '';
+        const shortVer = formatManagedVersionShort(fullVer);
+        const detailsKey = `${runId}:rf-ver:${node.eventId || idx}`;
+        const isOpen = state.expandedMainlineDetails.has(detailsKey);
+        const extraMeta = [
+          node.deliveryId ? `交付：${node.deliveryId}` : '',
+          node.testId ? `testId：${node.testId}` : ''
+        ].filter(Boolean);
+        return `<details class="rf-ver-details" data-mainline-details="${esc(detailsKey)}" ${isOpen ? 'open' : ''}>
+          <summary class="rf-ver-summary">
+            <span class="rf-ver-label">版本</span>
+            <span class="rf-ver-short mono" title="${esc(fullVer)}">${esc(shortVer)}</span>
+            <span class="rf-ver-caret" aria-hidden="true">▾</span>
+          </summary>
+          <div class="rf-ver-body">
+            <code class="rf-ver-full mono">${esc(fullVer)}</code>
+            <div class="rf-ver-actions">
+              <button type="button" class="rf-copy-btn" data-action="copy-rf-version" data-copy-value="${esc(fullVer)}" title="复制完整版本标识">复制完整 SHA</button>
+              ${extraMeta.length ? `<span class="rf-ver-meta mono">${esc(extraMeta.join(' · '))}</span>` : ''}
+            </div>
+          </div>
+        </details>`;
+      }
+
+      function getManagedRailNodeMeta(node, rf) {
+        if (!node || typeof node !== 'object') return { cls: 'status-done', role: '系统', label: '流记录' };
+        const phase = node.phase || '';
+        if (phase === 'dispatch_requested' || phase === 'dispatch_queued') {
+          return { cls: 'status-done', role: node.actor || '派单', label: node.reworkOfEventId ? '同票再次派发 · 待接单' : '待接单' };
+        }
+        if (phase === 'native_acknowledged') {
+          const verified = Boolean(node.nativeReceiptId);
+          const activeDev = verified && node.stillDeveloping !== false && node.currentForWorkItem !== false && rf.headerPhase === 'developing';
+          if (activeDev) return { cls: 'status-running', role: node.actor || '执行席', label: '已接单 · 正在开发' };
+          if (verified && rf.headerPhase === 'intake_unverified' && node.currentForWorkItem !== false) {
+            return { cls: 'status-done', role: node.actor || '执行席', label: '已接单 · 状态待核实' };
+          }
+          return { cls: 'status-done', role: node.actor || '执行席', label: verified ? '已接单' : '接单未核实' };
+        }
+        if (phase === 'delivered_pending_review') {
+          if (node.disposition === 'returned') return { cls: 'status-review-returned', role: node.actor || '执行席', label: '已退回（历史）' };
+          if (node.disposition === 'passed') return { cls: 'status-tech-passed', role: node.actor || '执行席', label: '已通过' };
+          if (node.disposition === 'testing') return { cls: 'status-review-pending', role: node.actor || '执行席', label: '正在验收' };
+          return { cls: 'status-review-pending', role: node.actor || '执行席', label: '已交付 · 待验收' };
+        }
+        if (phase === 'review_started') {
+          return { cls: 'status-review-pending', role: node.actor || '验收席', label: '正在验收' };
+        }
+        if (phase === 'review_returned') {
+          return { cls: 'status-pending_approval', role: node.actor || '验收席', label: '测试不通过 · 退回' };
+        }
+        if (phase === 'review_passed') {
+          return { cls: 'status-tech-passed', role: node.actor || '验收席', label: '测试通过' };
+        }
+        if (phase === 'execution_cancelled' || phase === 'execution_interrupted') {
+          return { cls:'status-pending_approval', role:node.actor || '原生桥', label:'本轮中断 · 未交付' };
+        }
+        if (phase === 'execution_failed') {
+          return node.resolvedByEventId
+            ? { cls: 'status-ignored', role: node.actor || '执行席', label: '先前故障（已恢复）' }
+            : { cls: 'status-failed', role: node.actor || '执行席', label: '未解故障' };
+        }
+        if (phase === 'technical_closeout') {
+          return { cls: 'status-review-accepted', role: node.actor || '总票', label: '技术通过 · 待查收' };
+        }
+        return { cls: 'status-done', role: node.actor || '系统', label: phase || '流记录' };
+      }
+
+      function buildManagedReceiptDotRail(run, rf, railNodes) {
+        if (!Array.isArray(railNodes) || railNodes.length < 4) return '';
+        const indices = sampleRailIndices(railNodes.length, 20);
+        const dotsHtml = indices.map((idx) => {
+          const node = railNodes[idx];
+          const meta = getManagedRailNodeMeta(node, rf);
+          const tip = `${fmtTime(node.time)} · ${meta.role} · ${meta.label}`;
+          return `<button type="button" class="rail-dot ${meta.cls}" data-action="rail-jump" data-run="${esc(run.id)}" data-node-idx="${idx}" title="${esc(tip)}" aria-label="${esc(tip)}"></button>`;
+        }).join('');
+        return `
+          <aside class="receipt-dot-rail" data-rail-for="${esc(run.id)}" aria-label="节点快速导航">
+            <button type="button" class="rail-top-btn" data-action="rail-top" data-run="${esc(run.id)}" title="回到起点" aria-label="回到起点">^</button>
+            <div class="rail-dots">${dotsHtml}</div>
+          </aside>
+        `;
+      }
+
+      function renderManagedReceiptCard(run, rf, opts = {}) {
+        const reqTotal = Number(rf.required?.total || 0);
+        const reqPassed = Number(rf.required?.passed || 0);
+        const reqOpen = Number(rf.required?.open || 0);
+        const incidentCount = Math.max(0, Number(rf.currentIncidentCount || 0));
+        const closeout = rf.technicalCloseout && typeof rf.technicalCloseout === 'object' && rf.technicalCloseout.at
+          ? rf.technicalCloseout : null;
+        const isTechComplete = rf.headerPhase === 'technical_complete' &&
+          reqTotal > 0 && reqPassed === reqTotal && reqOpen === 0 &&
+          incidentCount === 0 && Boolean(closeout);
+
+        let headTone = 'review';
+        let chipTone = 'neutral';
+        const terminalEvidence = getReceiptTerminalEvidence(run, rf);
+        let headLabel = '状态待核实';
+        if (incidentCount > 0 || rf.headerPhase === 'blocked') {
+          headTone = 'err';
+          chipTone = 'err';
+          headLabel = incidentCount > 0 ? `${incidentCount} 未解故障` : '阻塞 · 待处理';
+        } else if (rf.headerPhase === 'returned') {
+          headTone = 'warn';
+          chipTone = 'warn';
+          headLabel = '已退回 · 待返工';
+        } else if (rf.headerPhase === 'interrupted' || rf.headerPhase === 'cancelled') {
+          headTone = 'warn';
+          chipTone = 'warn';
+          headLabel = '本轮中断 · 未交付';
+        } else if (isTechComplete) {
+          headTone = 'ok';
+          chipTone = 'ok';
+          headLabel = rf.readState === 'read_delegated' ? '技术通过 · Dot 已代查收' : rf.readState === 'read' ? '技术通过 · 已阅' : '技术通过 · 待查收';
+        } else if (rf.headerPhase === 'testing') {
+          headTone = 'review';
+          chipTone = 'review';
+          headLabel = '正在验收';
+        } else if (rf.headerPhase === 'delivered_pending_review') {
+          headTone = 'review';
+          chipTone = 'review';
+          headLabel = '已交付 · 待验收';
+        } else if (rf.headerPhase === 'developing') {
+          headTone = 'review';
+          chipTone = 'review';
+          headLabel = '正在开发';
+        } else if (rf.headerPhase === 'queued') {
+          headTone = 'review';
+          chipTone = 'neutral';
+          headLabel = '待接单';
+        } else if (rf.headerPhase === 'intake_unverified') {
+          headTone = 'review';
+          chipTone = 'neutral';
+          headLabel = '接单未核实';
+        } else if (terminalEvidence) {
+          headLabel = 'R2 已交付 · 未验收';
+        }
+
+        const leadDisplay = getRunIssuerDisplay(run);
+        const leadIsNonAgent = isNonAgentIssuer(leadDisplay);
+        const leadMeta = leadIsNonAgent
+          ? { id: leadDisplay, label: leadDisplay }
+          : (AGENTS[normalizeAgent(leadDisplay)] || { id: leadDisplay, label: leadDisplay });
+        const leadPrefix = leadMeta.id === 'Antigravity' ? '总师' : '发起';
+        const leadNodes = Array.isArray(run.nodes) ? run.nodes : [];
+        const originSid = String(leadNodes[0]?.externalSid || '').trim();
+        const canJumpLead = !leadIsNonAgent && Boolean(originSid);
+        const leadJumpLabel = canJumpLead ? getJumpLabel(leadMeta.id, leadNodes[0]?.jumpLabel) : '';
+
+        const visibleNodes = [];
+        const foldedNodes = [];
+        for (const node of rf.nodes) {
+          if (!node || typeof node !== 'object') continue;
+          const isPlainQueue = (node.phase === 'dispatch_requested' || node.phase === 'dispatch_queued') && !node.reworkOfEventId;
+          const isTransportRec = node.phase === 'transport_recovered';
+          if (isPlainQueue || isTransportRec) foldedNodes.push(node);
+          else visibleNodes.push(node);
+        }
+
+        const pointSvg = (color, isFirst, isLast) => {
+          const y1 = isFirst ? 50 : 0;
+          const y2 = isLast ? 50 : 100;
+          return `<svg class="tl-svg" viewBox="0 0 64 100" preserveAspectRatio="none"><line x1="18" y1="${y1}" x2="18" y2="${y2}" stroke="var(--spine)" stroke-width="2" /></svg><i aria-hidden="true" class="tl-node-point" style="--point-y:50%;--point-color:${color}"></i>`;
+        };
+
+        const tailItems = [];
+        const mainNodes = [];
+        for (const node of visibleNodes) {
+          if (node.phase === 'read_confirmed' || node.phase === 'business_accepted' || node.phase === 'archived') {
+            tailItems.push(node);
+          } else {
+            mainNodes.push(node);
+          }
+        }
+
+        const totalRows = mainNodes.length + (isTechComplete ? 1 : 0);
+        const origin = leadNodes.find(n => n?.stepType === 'origin' && n.id === run.id + ':origin');
+        const purposeKey = run.id + ':rf-purpose';
+        const purpose = origin ? esc(origin.summary || origin.title || run.title) : '';
+        const purposeHtml = purpose ? `<div class="tl-row is-mainline-compact">
+          <div class="tl-graph-cell">${pointSvg('var(--fg-muted)', true, totalRows === 0)}</div>
+          <details class="tl-mainline-line tl-mainline-purpose" data-mainline-details="${esc(purposeKey)}" ${state.expandedMainlineDetails.has(purposeKey) ? 'open' : ''}>
+            <summary><strong>任务目的</strong><span class="tl-purpose-preview">${purpose}</span><span class="tl-purpose-chevron" aria-hidden="true">▾</span></summary>
+            <div class="tl-purpose-full">${purpose}</div>
+            <div class="tl-purpose-record">${esc([fmtTime(origin.time), origin.agent, origin.title].filter(Boolean).join(' · '))}</div>
+          </details>
+        </div>` : '';
+        const renderMainNode = (node, idx) => {
+          const isFirst = idx === 0 && !purposeHtml;
+          const isLast = idx === totalRows - 1;
+          const actorText = node.actor ? esc(node.actor) : '';
+          const iconId = managedActorIconId(node.actor);
+          const actorChipHtml = actorText ? `<span class="rf-actor-chip"><span>${actorText}</span></span>` : '';
+          const actions = managedDeliveryActions(run, rf, node);
+          const versionDetailsHtml = buildManagedVersionDetails(run.id, node, idx);
+          const timeText = esc(fmtTime(node.time));
+
+          if (node.phase === 'execution_failed' && node.resolvedByEventId) {
+            const recKey = `${run.id}::rf::${node.eventId || idx}`;
+            const isExpanded = state.expandedRecoveredNodes.has(recKey);
+            return `<div class="tl-row" data-node-idx="${idx}" data-rf-phase="execution_failed" data-rf-resolved="true">
+              <div class="tl-graph-cell">${pointSvg('var(--fg-muted)', isFirst, isLast)}</div>
+              <div class="tl-card is-recovered-fold is-ignored">
+                <button type="button" class="tl-recovered-bar" data-action="toggle-recovered" data-node-key="${esc(recKey)}" aria-expanded="${isExpanded ? 'true' : 'false'}">
+                  <span class="tl-recovered-main">
+                    <span class="tl-recovered-badge is-ignored">已恢复</span>
+                    <span class="tl-recovered-msg">${esc(node.reason || '先前故障已由后续交付接替')}</span>
+                  </span>
+                  <span class="tl-recovered-toggle">${isExpanded ? '收起 ▴' : '展开 ▾'}</span>
+                </button>
+                ${isExpanded ? `<div class="tl-recovered-detail"><div class="tl-summary">${esc(node.reason || '原故障记录')}</div><div class="tl-recovered-detail-meta mono"><span>接替事件：${esc(node.resolvedByEventId)}</span><span>${timeText}</span></div></div>` : ''}
+              </div>
+            </div>`;
+          }
+
+          let cardCls = 'rf-phase-neutral';
+          let dotColor = 'var(--border-strong)';
+          let badgeHtml = '<span class="rf-phase-badge is-pending">记录</span>';
+          let titleHtml = esc(node.phase || 'event');
+          let detailHtml = '';
+
+          if (node.phase === 'dispatch_requested' || node.phase === 'dispatch_queued') {
+            cardCls = 'rf-phase-neutral';
+            dotColor = 'var(--border-strong)';
+            badgeHtml = `<span class="rf-phase-badge is-pending">${node.reworkOfEventId ? '同票再次派发 · 待接单' : '待接单'}</span>`;
+            titleHtml = node.reworkOfEventId ? `承接退回 ${esc(node.reworkOfEventId)}` : '等待原生接单';
+            detailHtml = `<div class="tl-sub"><span>此时只是等待原生接单，不能标成开发中</span></div>`;
+          } else if (node.phase === 'native_acknowledged') {
+            const verified = Boolean(node.nativeReceiptId);
+            const isActivelyDeveloping = verified && node.stillDeveloping !== false &&
+              node.currentForWorkItem !== false && rf.headerPhase === 'developing';
+            const isUnverifiedAfterAck = verified && !isActivelyDeveloping &&
+              rf.headerPhase === 'intake_unverified' && node.currentForWorkItem !== false;
+            cardCls = isActivelyDeveloping ? 'rf-phase-blue' : 'rf-phase-neutral';
+            dotColor = isActivelyDeveloping ? 'var(--review-pending)' : 'var(--border-strong)';
+            if (isActivelyDeveloping) {
+              badgeHtml = '<span class="rf-phase-badge is-blue">已接单 · 正在开发</span>';
+              titleHtml = '收到原生接单凭据，正在开发';
+              detailHtml = `<div class="tl-sub"><span class="mono">凭据：${esc(node.nativeReceiptId)}</span></div>`;
+            } else if (isUnverifiedAfterAck) {
+              badgeHtml = '<span class="rf-phase-badge is-pending">已接单 · 状态待核实</span>';
+              titleHtml = '历史已接单，原生回报已断开，当前状态待核实';
+              detailHtml = `<div class="tl-sub"><span class="mono">历史凭据：${esc(node.nativeReceiptId)}</span></div>`;
+            } else if (verified) {
+              badgeHtml = '<span class="rf-phase-badge is-pending">已接单</span>';
+              titleHtml = '已收到原生接单凭据';
+              detailHtml = `<div class="tl-sub"><span class="mono">凭据：${esc(node.nativeReceiptId)}</span></div>`;
+            } else {
+              badgeHtml = '<span class="rf-phase-badge is-pending">接单未核实</span>';
+              titleHtml = '未收到当前原生握手凭据';
+              detailHtml = '';
+            }
+          } else if (node.phase === 'delivered_pending_review') {
+            if (node.disposition === 'returned') {
+              cardCls = 'rf-phase-returned-history';
+              dotColor = 'var(--fg-muted)';
+              badgeHtml = '<span class="rf-phase-badge is-gray">已交付待验（历史）</span>';
+              titleHtml = '本轮交付已退回，原记录保留';
+            } else if (node.disposition === 'passed') {
+              cardCls = 'rf-phase-blue';
+              dotColor = 'var(--review-pending)';
+              badgeHtml = '<span class="rf-phase-badge is-blue">✓ 已通过</span>';
+              titleHtml = '本轮交付复测通过';
+            } else if (node.disposition === 'testing') {
+              cardCls = 'rf-phase-blue';
+              dotColor = 'var(--review-pending)';
+              badgeHtml = '<span class="rf-phase-badge is-blue">正在验收</span>';
+              titleHtml = '本轮交付验收中';
+            } else {
+              cardCls = 'rf-phase-blue';
+              dotColor = 'var(--review-pending)';
+              badgeHtml = '<span class="rf-phase-badge is-blue">已交付 · 待验收</span>';
+              titleHtml = '已交付，等待验收席开测';
+            }
+            const subParts = [
+              !versionDetailsHtml && node.deliveryId ? `<span class="mono">交付：${esc(node.deliveryId)}</span>` : ''
+            ].filter(Boolean);
+            detailHtml = (subParts.length ? `<div class="tl-sub">${subParts.join('')}</div>` : '') + versionDetailsHtml;
+          } else if (node.phase === 'review_started') {
+            cardCls = 'rf-phase-blue';
+            dotColor = 'var(--review-pending)';
+            const stillTesting = rf.bindingState === 'verified' && rf.headerPhase === 'testing' && node.currentForWorkItem !== false &&
+              node.currentForAssignment !== false;
+            badgeHtml = '<span class="rf-phase-badge is-blue">' + (stillTesting ? '正在验收' : '已开测（历史）') + '</span>';
+            titleHtml = `${actorText || '验收席'} 已开测`;
+            const subParts = [
+              !versionDetailsHtml && node.testId ? `<span class="mono">testId：${esc(node.testId)}</span>` : ''
+            ].filter(Boolean);
+            detailHtml = (subParts.length ? `<div class="tl-sub">${subParts.join('')}</div>` : '') + versionDetailsHtml;
+          } else if (node.phase === 'review_returned') {
+            cardCls = 'rf-phase-orange';
+            dotColor = 'var(--warn)';
+            badgeHtml = '<span class="rf-phase-badge is-orange">↺ 测试不通过 · 退回</span>';
+            titleHtml = `原因：${esc(node.reason || '未提供退回原因')}`;
+            const reworkNote = node.causedReworkRunId ? `同票再派：${esc(node.causedReworkRunId)}` : '尚未续派下一轮';
+            detailHtml = `<div class="tl-sub"><span>${reworkNote}</span></div>` + versionDetailsHtml;
+          } else if (node.phase === 'review_passed') {
+            cardCls = 'rf-phase-blue';
+            dotColor = 'var(--review-pending)';
+            badgeHtml = '<span class="rf-phase-badge is-blue">✓ 已通过</span>';
+            titleHtml = '本轮交付测试通过';
+            const subParts = [
+              !versionDetailsHtml ? esc([node.deliveryId, node.testId].filter(Boolean).join(' · ')) : ''
+            ].filter(Boolean);
+            detailHtml = (subParts.length ? `<div class="tl-sub mono">${subParts.join('')}</div>` : '') + versionDetailsHtml;
+          } else if (node.phase === 'execution_cancelled' || node.phase === 'execution_interrupted') {
+            cardCls = 'rf-phase-orange';
+            dotColor = 'var(--warn)';
+            badgeHtml = '<span class="rf-phase-badge is-orange">本轮中断 · 未交付</span>';
+            titleHtml = esc(node.reason || 'Raya 执行桥已中断');
+            detailHtml = '<div class="tl-sub">原生任务状态待核实；不代表已经交付、验收或退回。</div>';
+          } else if (node.phase === 'execution_failed') {
+            cardCls = 'status-failed';
+            dotColor = 'var(--err)';
+            badgeHtml = '<span class="rf-phase-badge is-err">× 未解故障</span>';
+            titleHtml = esc(node.reason || '执行中断');
+            detailHtml = '';
+          }
+
+          const active = rf.bindingState === 'verified' && state.connected && !run.archived &&
+            !run.supersededByRunId && !run.accepted && !incidentCount && node.currentForWorkItem !== false &&
+            node.currentForAssignment !== false && ((node.phase === 'native_acknowledged' && node.nativeReceiptId &&
+              node.stillDeveloping !== false && rf.headerPhase === 'developing') ||
+              (node.phase === 'review_started' && rf.headerPhase === 'testing'));
+          const light = active ? '<span aria-hidden="true" class="tl-active-segment"></span>' : '';
+          const avatar = iconId ? renderAgentIcon(iconId, {
+            size: 'node-sz', extraCls: 'tl-avatar-anchor', clickable: Boolean(actions?.sid),
+            workspaceId: run.workspaceId, sid: actions?.sid, runTitle: run.title,
+            title: actions?.sid ? node.actor + ' · ↗ 打开原会话' : node.actor
+          }) : '';
+          const graph = avatar
+            ? buildGraphSVG(node, idx + (purposeHtml ? 1 : 0), totalRows + (purposeHtml ? 1 : 0), null, false,
+                { stroke: dotColor, active, cls: node.phase === 'review_returned' ? 'status-review-returned' : '' })
+            : pointSvg(dotColor, isFirst, isLast);
+
+          return `<div class="tl-row" data-node-idx="${idx}" data-rf-phase="${esc(node.phase || '')}" data-rf-event-id="${esc(node.eventId || '')}" data-rf-disposition="${esc(node.disposition || '')}">
+            <div class="tl-graph-cell">${graph}${light}${avatar}</div>
+            <div class="tl-card ${cardCls}">
+              <div class="tl-card-top">
+                <span class="tl-agent-name">${actorChipHtml}${badgeHtml}</span>
+                <span class="tl-time mono">${timeText}</span>
+              </div>
+              <div class="tl-summary">${titleHtml}</div>
+              ${detailHtml}
+              ${managedTaskFoot(run, actions)}
+            </div>
+          </div>`;
+        };
+
+        const nodesHtml = purposeHtml + mainNodes.map(renderMainNode).join('') + (isTechComplete ? `
+          <div class="tl-row" data-node-idx="${mainNodes.length}" data-rf-phase="technical_closeout">
+            <div class="tl-graph-cell">${pointSvg('var(--ok)', mainNodes.length === 0 && !purposeHtml, true)}</div>
+            <div class="tl-card rf-phase-complete">
+              <div class="tl-card-top">
+                <span class="tl-agent-name"><span class="rf-phase-badge is-ok">总票 · 全部通过 · ${rf.readState === 'read_delegated' ? 'Dot 已代查收' : rf.readState === 'read' ? '已阅' : '待查收'}</span></span>
+                <span class="tl-time mono">${esc(fmtTime(closeout.at))}</span>
+              </div>
+              <div class="tl-summary">必需项 ${reqPassed}/${reqTotal} · 无新失败或未完分支</div>
+            </div>
+          </div>` : '');
+
+        const foldedHtml = foldedNodes.length ? (() => {
+          const key = run.id + ':rf-machine';
+          return `<details class="tl-dispatch-audit" data-mainline-details="${esc(key)}" ${state.expandedMainlineDetails.has(key) ? 'open' : ''}>
+            <summary>过程记录 · ${foldedNodes.length} 条</summary>
+            <ol class="tl-dispatch-audit-list">
+              ${foldedNodes.map((n) => `<li><div class="tl-dispatch-audit-meta mono">${esc([fmtTime(n.time), n.phase, n.runId].filter(Boolean).join(' · '))}</div><div>${esc(n.reason || n.phase)}</div></li>`).join('')}
+            </ol>
+          </details>`;
+        })() : '';
+
+        const readBadge = rf.readState === 'read_delegated' ? '<span class="rf-phase-badge is-ok">Dot 已代查收</span>' : rf.readState === 'read' ? '<span class="rf-phase-badge is-ok">已阅</span>'
+          : (rf.readState === 'awaiting_read' ? '<span class="rf-phase-badge is-pending">待查收</span>' : '');
+        const bizBadge = rf.businessAcceptance === 'accepted' ? '<span class="rf-phase-badge is-ok">本人已签收</span>'
+          : (rf.businessAcceptance === 'pending' ? '<span class="rf-phase-badge is-pending">待本人签收</span>' : '');
+        const archBadge = rf.archiveState === 'archived' || run.archived ? '<span class="rf-phase-badge is-pending">已归档</span>' : '';
+        const hasTail = Boolean(readBadge || bizBadge || archBadge || tailItems.length);
+        const tailHtml = hasTail ? `<div class="rf-receipt-tail" data-rf-tail="true">
+          <div class="rf-receipt-tail-row"><strong>查收与归档</strong><span>${[readBadge, bizBadge, archBadge].filter(Boolean).join(' ')}</span></div>
+          ${rf.delegatedRead ? '<div class="rf-receipt-tail-row"><span>Dot 记录单票阅知，不代表本人签收或归档</span><span>'+esc(fmtTime(rf.delegatedRead.at))+'</span></div>' : ''}
+          ${tailItems.map((t) => `<div class="rf-receipt-tail-row mono"><span>${esc(t.phase === 'read_confirmed' ? '已阅确认' : (t.phase === 'business_accepted' ? '本人已签收' : '已归档'))}${t.actor ? ' · ' + esc(t.actor) : ''}</span><span>${esc(fmtTime(t.time))}</span></div>`).join('')}
+        </div>` : '';
+
+        const highlightCls = state.highlightedRunId === run.id ? 'dag-highlight' : '';
+        const animCls = state.justPrintedRunId === run.id ? 'printing' : (opts.inHud && state.springPopRunId === run.id ? 'spring-pop' : '');
+        const isArchived = Boolean(run.archived || rf.archiveState === 'archived');
+        const canRestore = Boolean(run.archived && rf.archiveAuthority !== 'owner_recorded');
+        const isReady = !isArchived && isTechComplete;
+        const separateOwner = rf.ownerActionMode === 'private_owner';
+        const ownerArchiveIndicator = '<button class="tear-btn" type="button" disabled title="查阅与归档只接受本人已授权的操作，不由验收席代办">' +
+          (isTechComplete ? '本人查阅后归档' : '验收后可归档') + '</button>';
+        const topArchiveBtn = canRestore
+          ? `<button class="tear-btn" data-action="restore-run" data-run="${esc(run.id)}" title="将此归档小票贴回原项目画布">📌 贴回画布</button>`
+          : (isArchived
+            ? '<button type="button" class="tear-btn" disabled data-rf-archived-lock="true" style="opacity:0.65;cursor:default;" title="后端已归档，当前仅只读展示">已归档</button>'
+            : separateOwner ? ownerArchiveIndicator
+            : `<button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}" title="撕下此小票并归档到已撕票匣">✂ 撕下归档</button>`);
+        const footArchiveBtn = canRestore
+          ? `<button class="tear-btn" data-action="restore-run" data-run="${esc(run.id)}">📌 贴回画布</button>`
+          : (isArchived || separateOwner ? '' : `<button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}">✂ 撕下归档</button>`);
+        const railNodes = isTechComplete ? [...mainNodes, { phase: 'technical_closeout', time: closeout.at, actor: '总票' }] : mainNodes;
+
+        return `
+          <article class="receipt ${animCls} ${highlightCls}" data-receipt-id="${esc(run.id)}" data-rf-managed="true" data-rf-header-phase="${esc(rf.headerPhase || 'unknown')}">
+            <div class="receipt-head head-${headTone}">
+              <div class="receipt-head-top">
+                <div class="run-id-row">
+                  ${opts.showProjectTag ? `<span class="proj-tag">${esc(run.workspaceName || run.workspaceId)}</span>` : ''}
+                  <span class="run-code mono">${esc(run.code || run.id)}</span>
+                  <span class="mono">${esc(fmtTime(run.createdAt))}</span>
+                  <span class="chip ${chipTone}">${esc(headLabel)}</span>
+                  ${isArchived ? '<span class="chip neutral">已归档</span>' : ''}
+                </div>
+                ${topArchiveBtn}
+              </div>
+              <div class="receipt-title">${esc(run.title)}</div>
+              <div class="receipt-meta">
+                <span class="lead-badge">
+                  ${renderAgentIcon(leadMeta.id, {
+                    size: 'sm',
+                    clickable: canJumpLead,
+                    workspaceId: run.workspaceId,
+                    sid: originSid,
+                    runTitle: run.title,
+                    jumpLabel: leadJumpLabel,
+                    title: canJumpLead ? `${leadPrefix} ${leadMeta.label} · ↗ ${leadJumpLabel}` : `${leadPrefix}：${leadMeta.label}`
+                  })}
+                  <span>${esc(leadPrefix)}：${esc(leadMeta.label)}</span>
+                </span>
+                <span class="mono" data-rf-required="true">必需项 ${reqPassed}/${reqTotal} 通过</span>
+              </div>
+            </div>
+            <div class="receipt-body-wrap">
+              <div class="receipt-body" data-receipt-body="${esc(run.id)}" data-node-count="${rf.nodes.length}">
+                <div class="timeline-list">${nodesHtml}</div>${buildReceiptTerminalEvidence(terminalEvidence)}
+                ${foldedHtml}
+                ${(Array.isArray(rf.supervision)?rf.supervision:[]).slice(0,3).map(k=>`<aside class="tl-terminal-evidence">
+                  <div class="tl-terminal-evidence-line"><strong>30 分钟运行查验</strong><span class="mono">${esc(fmtTime(k.checkedAt))}</span></div>
+                  <div class="tl-terminal-evidence-source">${esc(({
+                    native_working:'该轮原生仍在进行，继续等待交付',
+                    waiting_attention:'原生正在等待操作确认，未替用户授权',
+                    stopped_without_delivery:'原生停在未交付，待派单员处理',
+                    native_unverified:'原生状态尚未核实，未强制中止'
+                  })[k.status]||'状态待核实')}</div></aside>`).join('')}
+                ${tailHtml}
+              </div>
+              ${buildManagedReceiptDotRail(run, rf, railNodes)}
+            </div>
+            <div class="receipt-foot">
+              <span class="mono">${rf.nodes.length} 条流记录 · 必需项 ${reqPassed}/${reqTotal}</span>
+              <div class="receipt-foot-actions">
+                <button type="button" class="tear-btn followup-btn" data-action="followup" data-run-id="${escHtml(run.id)}" title="在原上下文继续下发指令（不另开新票）">↳ 续发</button>
+                ${footArchiveBtn}
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
       // ===== Render Single Receipt Tape =====
+      // Feature-verification receipt only, not a technical verdict. Human-readable milestones
+      // come from bound native proofs, not summary keywords, queue events, or an old SID.
+      function renderFreshNativeProof(run) {
+        if(!Array.isArray(run.nativeFreshProof)||!run.nativeFreshProof.length)return '';
+        const r=run.nativeFreshProof[0],ack=run.nativeFreshProof.find(p=>p.phase==='native_acknowledged'),
+          done=run.nativeFreshProof.find(p=>p.phase==='native_delivered');
+        if(r.phase!=='registered'||r.runId!==run.id||ack&&(ack.runId!==r.runId||ack.taskId!==r.taskId)||
+          done&&(!ack||done.runId!==r.runId||done.taskId!==r.taskId||done.nativeSid!==ack.nativeSid||done.nativeReceiptId!==ack.nativeReceiptId))return '';
+        const status=done?'原生已接单 → 已交付':ack?'原生已接单 · 等待交付':'等待原生接单凭据';
+        return `<details class="tl-mainline-line" data-native-fresh-proof="1"><summary><strong>新会话实测</strong> · ${esc(status)}</summary><div class="tl-purpose-full">${esc(ack?.nativeSid||'尚无原生会话凭据')}${done?'<br>'+esc(done.nativeReceiptId)+' · '+esc(done.outputVersion):''}</div></details>`;
+      }
+
       function renderReceiptCard(run, opts = {}) {
+        const managedFlow = getManagedReceiptFlow(run);
+        if (managedFlow) return renderManagedReceiptCard(run, managedFlow, opts);
+        const terminalEvidence = getReceiptTerminalEvidence(run, null);
         const nodes = Array.isArray(run.nodes) ? run.nodes : [];
-        const leadId = normalizeAgent(run.chiefAgent || 'Antigravity');
-        const leadMeta = AGENTS[leadId] || AGENTS.Antigravity;
+        const machineNodes = nodes.filter(processOnlyDispatch);
+        const mainline = machineNodes.length ? nodes.filter((node) => !processOnlyDispatch(node)) : nodes;
+        const gates = mainline.map((node) => getMainlineGate(run, node));
+        const isStageCandidate = (node, gate) => node.eventType === 'delivered' || node.eventType === 'accepted' ||
+          Boolean(node.reviewStatus) || Boolean(gate && gate.stage !== 'delivery-history') ||
+          node.status === 'running' || node.status === 'pending_approval' ||
+          ((node.status === 'failed' || node.status === 'err') && !node.resolvedStatus && !node.recovered);
+        let currentIndex = -1;
+        let currentTime = -Infinity;
+        let stageIndex = -1;
+        let stageTime = -Infinity;
+        mainline.forEach((node, idx) => {
+          if (run.archived || run.supersededByRunId || node.stepType === 'origin' || node.isHistoricalVersion) return;
+          const ts = Date.parse(node.time || '') || 0;
+          if (ts >= currentTime) { currentIndex = idx; currentTime = ts; }
+          if (isStageCandidate(node, gates[idx]) && ts >= stageTime) { stageIndex = idx; stageTime = ts; }
+        });
+        if (stageIndex >= 0) currentIndex = stageIndex;
+        const leadDisplay = getRunIssuerDisplay(run);
+        const leadIsNonAgent = isNonAgentIssuer(leadDisplay);
+        const leadMeta = leadIsNonAgent ? { id: leadDisplay, label: leadDisplay } : (AGENTS[normalizeAgent(leadDisplay)] || AGENTS.Antigravity);
         const fileSet = new Set();
         nodes.forEach((n) => (n.files || []).forEach((f) => fileSet.add(f)));
 
         const tone = run.tone || 'ok';
-        const headStateCls = `head-${tone}`;
-        const statusChip = `<span class="chip ${tone}">${esc(run.statusLabel || '待验收')}</span>`;
-        const isReady = getRunPriorityKey(run) === 'p1';
-        const branchNodes = nodes.filter((n) => n.stepType !== 'origin' && n.stepType !== 'merge');
-        const doneBranches = branchNodes.filter((n) => n.status === 'done').length;
+        const activeGate = currentIndex >= 0 ? gates[currentIndex] : null;
+        const phase = !run.archived && !run.accepted && !run.needsReview && !run.supersededByRunId &&
+          !run.unresolvedErrorCount && !run.awaitingReviewerSignature && (run.headTone === 'review' || run.reviewPhase) &&
+          activeGate && ['tech-return', 'testing', 'tech-pass'].includes(activeGate.stage) &&
+          (activeGate.stage !== 'tech-pass' || !run.reviewPhase || run.reviewPhase === 'passed')
+          ? activeGate : null;
+        const disconnected = run.ordinaryWaitStatus === 'disconnected_unknown' && !run.archived && !run.accepted;
+        const headTone = disconnected ? 'review' : phase?.stage === 'tech-return' ? 'warn' : phase?.stage === 'tech-pass' ? 'ok' : (run.headTone || tone);
+        const headStateCls = `head-${headTone}`;
+        const exactStart = mainline.some((node) => isNativeMilestone(node) && node.status === 'running');
+        const unverifiedStart = headTone === 'run' && !exactStart && mainline.some((node) => node.eventType === 'started' && node.status === 'running');
+        const stageLabel = phase?.stage === 'testing' ? phase.actor + ' 正在测试' :
+          phase?.stage === 'tech-pass' ? '测试通过 · 待你验收' : phase?.label;
+        const statusChip = disconnected ? '<span class="chip neutral">连接中断 · 原生状态未知</span>' : terminalEvidence && !phase
+          ? '<span class="chip warn">R2 已中断 · 未交付</span>'
+          : `<span class="chip ${unverifiedStart ? 'neutral' : headTone}">${esc(stageLabel || (unverifiedStart ? '执行状态待核实' : (run.statusLabel || '待验收')))}</span>`;
+        const isReady = !run.archived && (getRunPriorityKey(run) === 'p1' || Boolean(run.accepted));
+        const branchNodes = mainline.filter((n) => n.stepType !== 'origin' && n.stepType !== 'merge' && n.countsAsBranch !== false);
+        const doneBranches = branchNodes.filter((n) => n.status === 'done' || ((n.status === 'failed' || n.status === 'err') && (n.recovered === true || n.resolvedStatus === 'healed' || n.resolvedStatus === 'ignored'))).length;
 
         const animCls = state.justPrintedRunId === run.id
           ? 'printing'
           : (opts.inHud && state.springPopRunId === run.id ? 'spring-pop' : '');
 
-        const nodesHtml = nodes.map((node, idx) => {
-          const agId = normalizeAgent(node.agent);
-          const ag = AGENTS[agId] || AGENTS.Gemini;
+        const nodesHtml = mainline.map((node, idx) => {
+          const gate = gates[idx];
+          const marker = buildMainlineMarker(run, node, gate, currentIndex === idx);
+          const nodeIsOriginOrMerge = node.stepType === 'origin' || node.stepType === 'merge';
+          const reviewMeta = getTimelineReviewMeta(node, gate);
+          if (node.stepType === 'origin') {
+            const detailsKey = run.id + ':purpose:' + node.id;
+            return `<div class="tl-row is-mainline-compact" data-node-idx="${idx}">
+              <div class="tl-graph-cell">${buildGraphSVG(node, idx, mainline.length, null, true)}</div>
+              <details class="tl-mainline-line tl-mainline-purpose" data-mainline-details="${esc(detailsKey)}" ${state.expandedMainlineDetails.has(detailsKey) ? 'open' : ''}>
+                <summary><strong>任务目的</strong><span class="tl-purpose-preview">${esc(node.summary || node.title || run.title)}</span><span class="tl-purpose-chevron" aria-hidden="true">▾</span></summary>
+                <div class="tl-purpose-full">${esc(node.summary || node.title || run.title)}</div>
+                <div class="tl-purpose-record">${esc([fmtTime(node.time), node.agent, node.title].filter(Boolean).join(' · '))}</div>
+              </details>
+            </div>`;
+          }
+          if (isNativeMilestone(node)) {
+            const timed = [node.agent, fmtTime(node.time), node.status === 'running' ? '执行中' : ''].filter(Boolean).join(' · ');
+            return `<div class="tl-row is-mainline-compact" data-node-idx="${idx}">
+              <div class="tl-graph-cell">${buildGraphSVG(node, idx, mainline.length, null, true)}${marker}</div>
+              <div class="tl-mainline-line is-native-milestone" title="${esc(node.summary || '')}"><strong>已接活</strong> <span class="tl-mainline-kicker">${esc(timed)}</span></div>
+            </div>`;
+          }
+          const isReviewNote = node.stepType === 'review';
+          const isMergeNode = node.stepType === 'merge';
+          const reviewerName = node.reviewer ? String(node.reviewer).trim() : '';
+          const visibleReviewer = isReviewNote ? (reviewerName || '独立验收') : (isMergeNode && reviewerName ? reviewerName : '');
+          const recordedBy = gate?.stage === 'work-return' ? gate.actor : '';
+          const agId = recordedBy || (nodeIsOriginOrMerge ? normalizeIssuerDisplay(node.agent || leadDisplay) : normalizeAgent(node.agent));
+          const nodeIsNonAgent = isNonAgentIssuer(agId);
+          const ag = nodeIsNonAgent ? { id: agId, label: agId } : (AGENTS[agId] || AGENTS.Gemini);
+          const hasVerifiableSid = Boolean(node.externalSid && String(node.externalSid).trim());
+          const canJumpNode = !recordedBy && !isReviewNote && !nodeIsNonAgent && (!nodeIsOriginOrMerge || hasVerifiableSid);
           const dimmed = !opts.inHud && state.agentFilter !== 'ALL' && agId !== state.agentFilter;
 
           let statusBadge = '';
@@ -7019,11 +8965,21 @@
           if (node.stepType === 'origin') {
             statusBadge = '<span style="color:var(--fg-muted);font-weight:500;">起点 · 下发</span>';
           } else if (node.stepType === 'merge') {
-            statusBadge = '<span style="color:var(--ok);font-weight:600;">✓ 合拢交付</span>';
+            statusBadge = node.status === 'warn'
+              ? '<span style="color:var(--warn);font-weight:600;">⚠ 待决</span>'
+              : '<span class="tl-mainline-kicker">汇总</span>';
+          } else if (node.eventType === 'native_observation_lost') {
+            statusBadge = '<span class="tl-mainline-kicker">原生观察中断 · 待核实</span>';
+          } else if (node.eventType === 'failed' && node.status === 'done') {
+            statusBadge = '<span style="color:var(--err);font-weight:600;">先前报错</span>';
           } else if (node.status === 'done') {
-            statusBadge = '<span style="color:var(--ok);font-weight:600;">↩ 已汇回主干</span>';
+            statusBadge = node.eventType === 'delivered'
+              ? '<span class="tl-mainline-kicker">已交付</span>'
+              : '<span class="tl-mainline-kicker">工作记录</span>';
           } else if (node.status === 'running') {
-            statusBadge = '<span style="color:var(--run);font-weight:600;display:inline-flex;align-items:center;gap:5px;"><span class="pulse-dot"></span>进行中</span>';
+            statusBadge = node.eventType === 'started'
+              ? '<span class="tl-mainline-kicker">执行状态待核实</span>'
+              : '<span style="color:var(--run);font-weight:600;display:inline-flex;align-items:center;gap:5px;"><span class="pulse-dot"></span>进行中</span>';
           } else if (node.status === 'pending_approval') {
             statusBadge = '<span style="color:var(--warn);font-weight:600;">◆ 等待审批</span>';
             inlineActions = `
@@ -7036,43 +8992,64 @@
             statusBadge = '<span style="color:var(--err);font-weight:600;">× 报错 / 中断</span>';
           }
 
-          const jumpLabel = getJumpLabel(ag.id, node.jumpLabel);
-          if (node.status === 'failed' && node.recovered === true) {
+          if (reviewMeta) {
+            statusBadge = `<span class="timeline-review-label ${reviewMeta.cls}" aria-label="${esc(reviewMeta.label)}"><span aria-hidden="true">${reviewMeta.glyph}</span> ${esc(reviewMeta.label)}</span>`;
+          }
+          const jumpLabel = canJumpNode ? getJumpLabel(ag.id, node.jumpLabel) : '';
+          const isManualResolved = (node.status === 'failed' || node.status === 'err') && (node.resolvedStatus === 'healed' || node.resolvedStatus === 'ignored');
+          if ((node.status === 'failed' && node.recovered === true) || isManualResolved) {
             const recKey = `${run.id}::${node.id}`;
             const isExpanded = state.expandedRecoveredNodes.has(recKey);
-            const recNote = node.recoveryNote || '已由后续节点自动恢复';
-            const recBy = node.recoveredBy ? ` · 恢复席位：${node.recoveredBy}` : '';
-            const recAt = node.recoveredAt ? ` (${fmtTime(node.recoveredAt)})` : '';
+            const recBadgeCls = isManualResolved ? `is-${node.resolvedStatus}` : '';
+            const recBadgeText = node.resolvedStatus === 'healed'
+              ? '✓ 已自修复'
+              : node.resolvedStatus === 'ignored'
+                ? '⊘ 已忽略（无关紧要）'
+                : '↺ 已自愈';
+            const recNote = isManualResolved
+              ? (node.resolvedReason || (node.resolvedStatus === 'healed' ? '已确认自修复' : '已忽略（无关紧要）'))
+              : (node.recoveryNote || '已由后续节点自动恢复');
+            const recBy = isManualResolved ? '' : (node.recoveredBy ? ` · 恢复席位：${node.recoveredBy}` : '');
+            const recAt = isManualResolved
+              ? (node.resolvedAt ? ` (${fmtTime(node.resolvedAt)})` : '')
+              : (node.recoveredAt ? ` (${fmtTime(node.recoveredAt)})` : '');
+            const recSummaryText = isManualResolved
+              ? `${fmtTime(node.time)} · ${ag.label} · ${node.title || '报错节点'}`
+              : `${fmtTime(node.time)} · ${ag.label} 瞬时报错 → ${recNote}`;
+            const undoBtnHtml = isManualResolved
+              ? `<button type="button" class="tl-resolve-undo" data-action="resolve-node" data-resolution="clear" data-run-id="${esc(run.id)}" data-node-id="${esc(node.id)}" title="撤销处置，恢复为待处置报错">撤销</button>`
+              : '';
+            const foldStateCls = isManualResolved ? `is-${node.resolvedStatus}` : 'is-healed';
             return `
               <div class="tl-row ${dimmed ? 'dimmed' : ''}" data-node-idx="${idx}">
                 <div class="tl-graph-cell">
-                  ${buildGraphSVG(node, idx, nodes.length)}
+                  ${buildGraphSVG(node, idx, mainline.length, gate)}${marker}
                 </div>
-                <div class="tl-card is-recovered-fold">
+                <div class="tl-card is-recovered-fold ${foldStateCls}">
                   <button type="button"
                           class="tl-recovered-bar"
                           data-action="toggle-recovered"
                           data-node-key="${esc(recKey)}"
                           aria-expanded="${isExpanded ? 'true' : 'false'}">
                     <span class="tl-recovered-main">
-                      <span class="tl-recovered-badge">↺ 已自愈</span>
-                      <span class="tl-recovered-msg">${esc(fmtTime(node.time))} · ${esc(ag.label)} 瞬时报错 → ${esc(recNote)}</span>
+                      <span class="tl-recovered-badge ${recBadgeCls}">${recBadgeText}</span>
+                      <span class="tl-recovered-msg">${esc(recSummaryText)}</span>
                     </span>
                     <span class="tl-recovered-toggle">${isExpanded ? '收起详情 ▴' : '展开详情 ▾'}</span>
-                  </button>
+                  </button>${undoBtnHtml}
                   ${isExpanded ? `
                     <div class="tl-recovered-detail">
                       <div class="tl-summary">${esc(node.errorReason || node.summary || node.title)}</div>
                       <div class="tl-recovered-detail-meta">
                         <span class="mono">${esc(recNote)}${esc(recBy)}${esc(recAt)}</span>
-                        <button type="button"
+                        ${canJumpNode ? `<button type="button"
                                 class="tl-recovered-jump"
                                 data-action="jump-agent"
                                 data-agent="${esc(ag.id)}"
                                 data-ws="${esc(run.workspaceId)}"
                                 data-sid="${esc(node.externalSid || '')}"
                                 data-title="${esc(run.title)}"
-                                data-jump-label="${esc(jumpLabel)}">↗ ${esc(jumpLabel)}</button>
+                                data-jump-label="${esc(jumpLabel)}">↗ ${esc(jumpLabel)}</button>` : ''}
                       </div>
                     </div>
                   ` : ''}
@@ -7094,42 +9071,48 @@
             ? `<span class="tl-file-list">${nodeFiles.slice(0, 2).map((f) => `<button type="button" class="tl-file-btn mono" data-action="preview-file" data-ws="${esc(run.workspaceId)}" data-path="${esc(f)}" title="只读预览：${esc(f)}">📄 ${esc(String(f).split('/').pop())}</button>`).join('')}${nodeFiles.length > 2 ? `<span class="mono" style="font-size:10px;color:var(--fg-muted);">+${nodeFiles.length - 2}</span>` : ''}</span>`
             : '';
 
+          const mainSummary = String(node.errorReason || node.summary || node.title || '').trim();
+          const returnReason = reviewMeta?.cls === 'status-review-returned'
+            ? String(node.technicalVerdict?.reason || node.returnReason || node.reviewReason || '').trim() : '';
+          const returnReasonHtml = returnReason && !mainSummary.includes(returnReason)
+            ? `<div class="tl-return-reason">退回原因：${esc(returnReason)}</div>` : '';
           return `
             <div class="tl-row ${dimmed ? 'dimmed' : ''}" data-node-idx="${idx}">
               <div class="tl-graph-cell">
-                ${buildGraphSVG(node, idx, nodes.length)}
-                ${node.stepType !== 'origin' && node.stepType !== 'merge' ? renderAgentIcon(ag.id, {
+                ${buildGraphSVG(node, idx, mainline.length, gate)}${marker}
+                ${!isReviewNote && node.stepType !== 'origin' && node.stepType !== 'merge' ? renderAgentIcon(ag.id, {
                   size: 'node-sz',
-                  clickable: true,
+                  clickable: !recordedBy,
                   extraCls: 'tl-avatar-anchor',
                   workspaceId: run.workspaceId,
-                  sid: node.externalSid || '',
+                  sid: recordedBy ? '' : (node.externalSid || ''),
                   runTitle: run.title,
                   jumpLabel,
-                  title: `${ag.label} · ↗ ${jumpLabel}`
+                  title: recordedBy || `${ag.label} · ↗ ${jumpLabel}`
                 }) : ''}
               </div>
-              <div class="tl-card status-${esc(node.status)}"
-                   data-action="jump-agent"
-                   data-agent="${esc(ag.id)}"
-                   data-ws="${esc(run.workspaceId)}"
-                   data-sid="${esc(node.externalSid || '')}"
-                   data-title="${esc(run.title)}"
-                   data-jump-label="${esc(jumpLabel)}"
-                   title="${esc(`${ag.label} · ↗ ${jumpLabel}`)}">
+              <div class="tl-card status-${esc(node.status)} ${reviewMeta ? reviewMeta.cls : ''}${node.eventType === 'failed' && node.status === 'done' ? ' is-historical-error' : ''}"
+                   ${canJumpNode ? `data-action="jump-agent" data-agent="${esc(ag.id)}" data-ws="${esc(run.workspaceId)}" data-sid="${esc(node.externalSid || '')}" data-title="${esc(run.title)}" data-jump-label="${esc(jumpLabel)}" title="${esc(`${ag.label} · ↗ ${jumpLabel}`)}"` : `style="cursor:default;" title="${esc(ag.label)}"`}>
                 <div class="tl-card-top">
                   <span class="tl-agent-name">
-                    <span>${esc(ag.label)}</span>
+                    <span>${esc(visibleReviewer || ag.label)}</span>
                     ${statusBadge}
                     ${versionHtml}
                   </span>
                   <span class="tl-time mono">${esc(fmtTime(node.time))}</span>
                 </div>
                 <div class="tl-summary">${esc(node.errorReason || node.summary || node.title)}</div>
+                ${returnReasonHtml}
                 ${decisionsHtml}
                 <div class="tl-card-foot">
                   ${filesHtml}
-                  <span class="tl-jump-hint">↗ ${esc(jumpLabel)}</span>
+                  ${(node.status === 'failed' || node.status === 'err') && !node.resolvedStatus ? `
+                    <span class="tl-resolve-actions">
+                      <button type="button" class="tl-resolve-btn is-healed" data-action="resolve-node" data-resolution="healed" data-run-id="${esc(run.id)}" data-node-id="${esc(node.id)}" title="标记该报错已自修复，从活跃报错中移除">✓ 已自修复</button>
+                      <button type="button" class="tl-resolve-btn is-ignored" data-action="resolve-node" data-resolution="ignored" data-run-id="${esc(run.id)}" data-node-id="${esc(node.id)}" title="标记该报错无关紧要并忽略">⊘ 忽略</button>
+                    </span>
+                  ` : ''}
+                  ${canJumpNode ? `<span class="tl-jump-hint">↗ ${esc(jumpLabel)}</span>` : ''}
                 </div>
                 ${inlineActions}
               </div>
@@ -7140,7 +9123,10 @@
         const highlightCls = state.highlightedRunId === run.id ? 'dag-highlight' : '';
         const reviewChip = run.needsReview === true ? '<span class="chip warn">需复核</span>' : '';
         const supersededChip = run.supersededByRunId ? '<span class="chip neutral">已由新执行接替</span>' : '';
-        const leadJumpLabel = getJumpLabel(leadMeta.id, nodes[0]?.jumpLabel);
+        const originSid = String(nodes[0]?.externalSid || '').trim();
+        const canJumpLead = !leadIsNonAgent && Boolean(originSid);
+        const leadJumpLabel = canJumpLead ? getJumpLabel(leadMeta.id, nodes[0]?.jumpLabel) : '';
+        const leadPrefix = leadMeta.id === 'Antigravity' ? '总师' : '发起';
 
         return `
           <article class="receipt ${animCls} ${highlightCls}" data-receipt-id="${esc(run.id)}">
@@ -7151,41 +9137,53 @@
                   <span class="run-code mono">${esc(run.code || run.id)}</span>
                   <span class="mono">${esc(fmtTime(run.createdAt))}</span>
                   ${statusChip}
+                  ${run.archived ? '<span class="chip neutral">已归档</span>' : ''}
                   ${reviewChip}
                   ${supersededChip}
                 </div>
-                <button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}" title="撕下此小票并归档到已撕票匣">
-                  ✂ 撕下归档
-                </button>
+                ${run.archived
+                  ? `<button class="tear-btn" data-action="restore-run" data-run="${esc(run.id)}" title="将此归档 P0 小票贴回原项目画布">📌 贴回画布</button>`
+                  : `<button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}" title="撕下此小票并归档到已撕票匣">✂ 撕下归档</button>`}
               </div>
               <div class="receipt-title">${esc(run.title)}</div>
               <div class="receipt-meta">
                 <span class="lead-badge">
                   ${renderAgentIcon(leadMeta.id, {
                     size: 'sm',
-                    clickable: true,
+                    clickable: canJumpLead,
                     workspaceId: run.workspaceId,
-                    sid: nodes[0]?.externalSid || '',
+                    sid: originSid,
                     runTitle: run.title,
                     jumpLabel: leadJumpLabel,
-                    title: `总师 ${leadMeta.label} · ↗ ${leadJumpLabel}`
+                    title: canJumpLead ? `${leadPrefix} ${leadMeta.label} · ↗ ${leadJumpLabel}` : `${leadPrefix}：${leadMeta.label}`
                   })}
-                  <span>总师：${esc(leadMeta.label)}</span>
+                  <span>${esc(leadPrefix)}：${esc(leadMeta.label)}</span>
                 </span>
+                ${run.followupIssuerLabel && run.followupIssuerLabel !== leadMeta.label ? `<span class="lead-badge"><span>续发：${esc(run.followupIssuerLabel)}</span></span>` : ''}
+                ${run.accepted && (run.reviewerLabel || run.reviewer)
+                  ? `<span class="lead-badge"><span>验收：${esc(run.reviewerLabel || run.reviewer)}</span></span>`
+                  : (run.awaitingReviewerSignature
+                    ? `<span class="lead-badge"><span>验收：等待署名验收</span></span>`
+                    : (phase?.stage === 'tech-pass'
+                      ? `<span class="lead-badge"><span>验收：待你验收</span></span>`
+                      : (!phase && !run.accepted && headTone === 'review' ? `<span class="lead-badge"><span>验收：待验收</span></span>` : '')))}
                 <span class="mono">${doneBranches}/${Math.max(1, branchNodes.length)} 分支已汇回</span>
               </div>
             </div>
             <div class="receipt-body-wrap">
               <div class="receipt-body" data-receipt-body="${esc(run.id)}" data-node-count="${nodes.length}">
-                <div class="timeline-list">${nodesHtml}</div>
+                <div class="timeline-list">${nodesHtml}</div>${renderFreshNativeProof(run)}${buildReceiptTerminalEvidence(terminalEvidence)}
+                ${buildProcessRecord(run, machineNodes)}
               </div>
-              ${buildReceiptDotRail(run, nodes)}
+              ${buildReceiptDotRail(run, mainline)}
             </div>
             <div class="receipt-foot">
               <span class="mono">${nodes.length} 节点 · ${fileSet.size} 交付文件</span>
               <div class="receipt-foot-actions">
                 <button type="button" class="tear-btn followup-btn" data-action="followup" data-run-id="${escHtml(run.id)}" title="在原上下文继续下发指令（不另开新票）">↳ 续发</button>
-                <button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}">✂ 撕下归档</button>
+                ${run.archived
+                  ? `<button class="tear-btn" data-action="restore-run" data-run="${esc(run.id)}">📌 贴回画布</button>`
+                  : `<button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}">✂ 撕下归档</button>`}
               </div>
             </div>
           </article>
@@ -7419,12 +9417,30 @@
             const tb = Date.parse(b.updatedAt || b.createdAt || '') || 0;
             return tb - ta;
           });
+        const archivedP0Runs = state.runs.filter(
+          (r) => String(r.workspaceId) === String(ws.id) && r.archived && getRunPriorityKey(r) === 'p0'
+        );
         const filterAgents = ['ALL', 'Antigravity', 'Gemini', 'DSH', 'Codex', 'WorkBuddy'];
-        const dagHtml = renderProjectDagBar(state.projectDags[String(ws.id)] || null);
 
-        const trackHtml = runs.length
-          ? `<div class="receipt-track" id="receiptTrack">${runs.map((r) => renderReceiptCard(r)).join('')}</div>`
-          : `
+        const status = state.projectStatusFilter;
+        const visibleStates = status ? runs.map((r) => [r, getProjectTicketState(r)]) : [];
+        const visible = !status ? runs : visibleStates.filter(([, st]) =>
+          status === 'run' ? st === 'running' || st === 'pending' : st === 'ok').map(([r]) => r);
+        const statusLabel = status === 'run'
+          ? projectBlueLabel(visibleStates.filter(([, st]) => st === 'running').length,
+            visibleStates.filter(([, st]) => st === 'pending').length)
+          : '已验收 ' + visible.length + ' 张';
+        const statusHtml = status ? `
+          <div class="project-status-strip">
+            <span class="mini-dot ${status}" aria-hidden="true"></span>
+            <span role="status">${statusLabel} · 当前共 ${runs.length} 张小票</span>
+            <button type="button" class="ctrl-btn" data-action="clear-project-status">清除筛选</button>
+          </div>` : '';
+        const trackHtml = visible.length
+          ? `<div class="receipt-track" id="receiptTrack">${visible.map((r) => renderReceiptCard(r)).join('')}</div>`
+          : status
+            ? `<div class="empty-canvas">没有符合当前筛选的小票。</div>`
+            : `
             <div class="empty-canvas">
               <div style="font-size:28px;">🧾</div>
               <div style="font-size:14px;font-weight:600;color:var(--fg-primary);">「${esc(ws.name)}」当前画布已清空</div>
@@ -7433,10 +9449,11 @@
           `;
 
         return `
-          <div class="project-bar">
+          <div class="project-bar${status ? ' has-status-filter' : ''}">
             <div class="project-bar-left">
               <strong style="font-size:13.5px;white-space:nowrap;">${esc(ws.name)}</strong>
               <span class="chip neutral">${runs.length} 张小票</span>
+              ${archivedP0Runs.length > 0 ? `<button type="button" class="chip warn" data-action="open-wall" title="该项目存在已归档但仍待处置的 P0 阻塞/报错">⚠ ${archivedP0Runs.length} 项归档 P0 待办</button>` : ''}
               <div class="filter-pills">
                 ${filterAgents.map((a) => `
                   <button class="filter-pill ${state.agentFilter === a ? 'active' : ''}" data-action="set-filter" data-agent="${a}">
@@ -7450,7 +9467,7 @@
               <button class="ctrl-btn" data-action="scroll-cards" data-dir="1">下一张 ▶</button>
             </div>
           </div>
-          ${dagHtml}
+          ${statusHtml}
           ${trackHtml}
         `;
       }
@@ -7458,7 +9475,7 @@
       // ===== LAYER 3: KNOWLEDGE WIKI VIEW =====
       function renderWikiView() {
         if (state.wikiLoading && !state.wikiGraph) {
-          return '<div class="empty-canvas"><div>正在扫描 local-wiki 知识星图…</div></div>';
+          return '<div class="empty-canvas"><div>正在扫描 00-LLMWiki 知识星图…</div></div>';
         }
         const g = state.wikiGraph || { reachable: false, domains: [], nodes: [], edges: [], stats: { total: 0, current: 0, pending: 0, edges: 0 } };
         const allNodes = Array.isArray(g.nodes) ? g.nodes : [];
@@ -7516,7 +9533,7 @@
                 <button class="wiki-mode-btn ${state.wikiMode === 'list' ? 'active' : ''}" data-action="wiki-mode" data-mode="list">≡ 列表</button>
               </div>
               <span class="chip neutral mono">${g.stats?.total || allNodes.length} 星点 · ${g.stats?.edges || (g.edges || []).length} 双链${g.stats?.pending ? ` · ${g.stats.pending} 待审` : ''}</span>
-              <button class="ctrl-btn" data-action="wiki-refresh" title="重新扫描 local-wiki">↻ 刷新</button>
+              <button class="ctrl-btn" data-action="wiki-refresh" title="重新扫描 00-LLMWiki">↻ 刷新</button>
             </div>
             <div class="wiki-float-pills">${pillsHtml}</div>
           </div>
@@ -7573,17 +9590,47 @@
       // ===== WIDE LAYOUT =====
       function renderWideLayout() {
         const workspaces = getWorkspacesList();
+        const countsByProject = new Map();
+        for (const run of state.runs) {
+          const ticketState = getProjectTicketState(run);
+          if (!ticketState) continue;
+          const wsId = String(run.workspaceId);
+          const counts = countsByProject.get(wsId) || { running: 0, pending: 0, ok: 0, err: 0, warn: 0 };
+          counts[ticketState] += 1;
+          countsByProject.set(wsId, counts);
+        }
         const navItems = workspaces.map((ws) => {
           const isActive = state.viewLayer === 'project' && String(state.activeProjectId) === String(ws.id);
+          const counts = countsByProject.get(String(ws.id));
+          const activeCount = Number(ws.activeCount || 0);
+          const accessibleProject = [ws.name, activeCount + ' 张小票',
+            counts?.err ? '报错 ' + counts.err + ' 张' : '',
+            counts?.warn ? '待确认 ' + counts.warn + ' 张' : ''].filter(Boolean).join('，');
+          const extraDots = ['run', 'ok'].map((tone) => {
+            if (!counts) return '';
+            const total = tone === 'run' ? counts.running + counts.pending : counts.ok;
+            if (!total) return '';
+            const label = tone === 'run' ? projectBlueLabel(counts.running, counts.pending) : '已验收 ' + total + ' 张';
+            return `<button type="button" class="nav-status-btn ${tone}" data-action="set-project-status"
+              data-project="${esc(ws.id)}" data-tone="${tone}"
+              aria-label="${esc(ws.name + '：' + label)}" title="${label}"
+              aria-pressed="${isActive && state.projectStatusFilter === tone}">
+              <span class="mini-dot ${tone}" aria-hidden="true"></span>
+            </button>`;
+          }).join('');
           return `
-            <button class="nav-item ${isActive ? 'active' : ''}" data-action="enter-project" data-project="${esc(ws.id)}">
-              <span class="nav-name">${esc(ws.name)}</span>
-              <span class="nav-badges">
-                ${ws.p0Count > 0 ? '<span class="mini-dot err" title="需处理"></span>' : ''}
-                ${ws.p1Count > 0 ? '<span class="mini-dot warn" title="待验收"></span>' : ''}
-                <span class="mono" style="font-size:11px;color:var(--fg-muted);">${Number(ws.activeCount || 0)}</span>
-              </span>
-            </button>
+            <div class="nav-item nav-project ${isActive ? 'active' : ''}" data-action="enter-project" data-project="${esc(ws.id)}">
+              <div class="nav-project-main">
+                <button type="button" class="nav-project-name nav-name" aria-label="${esc(accessibleProject)}"
+                  title="${esc(ws.name)}"${isActive ? ' aria-current="page"' : ''}>${esc(ws.name)}</button>
+                ${counts?.err || counts?.warn || extraDots ? `<span class="nav-badges">
+                  ${counts?.err ? '<span class="nav-alert-slot" title="报错 ' + counts.err + ' 张"><span class="mini-dot err nav-alert-dot" aria-hidden="true"></span></span>' : ''}
+                  ${counts?.warn ? '<span class="nav-alert-slot" title="待确认 ' + counts.warn + ' 张"><span class="mini-dot warn nav-alert-dot" aria-hidden="true"></span></span>' : ''}
+                  ${extraDots}
+                </span>` : ''}
+              </div>
+              <span class="mono nav-active-count" aria-hidden="true">${activeCount}</span>
+            </div>
           `;
         }).join('');
 
@@ -7605,7 +9652,7 @@
                   <span class="mono" style="font-size:11px;color:var(--fg-muted);">${state.wikiGraph?.stats?.total || '·'}</span>
                 </button>
                 <div class="nav-label">单项目小票画布</div>
-                ${navItems}
+                <div class="nav-project-list">${navItems}</div>
               </div>
             </aside>
             <section class="canvas-area">${canvasContent}</section>
@@ -7661,7 +9708,7 @@
               return `
                 <button class="upnext-row" data-action="hud-focus-run" data-run="${esc(r.id)}">
                   <span class="micro-badge ${pri}">${pri === 'p0' ? '处理' : '验收'}</span>
-                  ${renderAgentIcon(r.chiefAgent, { size: 'sm' })}
+                  ${renderAgentIcon(getRunIssuerDisplay(r), { size: 'sm' })}
                   <span class="upnext-text">
                     <span class="upnext-proj">${prefix}[${esc(r.workspaceName || r.workspaceId)}]</span>${esc(r.title)} · ${esc(r.summary || '')}
                   </span>
@@ -7681,7 +9728,7 @@
                     <div class="p2-item">
                       <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
                         <span class="pulse-dot" style="flex-shrink:0;"></span>
-                        ${renderAgentIcon(runNode?.agent || r.chiefAgent, { size: 'sm' })}
+                        ${renderAgentIcon(runNode?.agent || getRunIssuerDisplay(r), { size: 'sm' })}
                         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                           <strong style="color:var(--fg-secondary);">[${esc(r.workspaceName || r.workspaceId)}]</strong> ${esc(r.title)}
                         </span>
@@ -7748,6 +9795,8 @@
         if (!isOpen) return;
 
         const archived = getArchivedRuns();
+        const history = state.archivedHistory;
+        const onWallCount = archived.length + history.length;
         const stats = syncWallStatsFromRuns(state.runs);
         const totalCount = Math.max(stats.totalTorn, archived.length);
         const todayKey = getLocalDateKey(new Date().toISOString());
@@ -7764,9 +9813,15 @@
           prev.count += 1;
           wsCountMap.set(wid, prev);
         }
+        for (const r of history) {
+          if (!r.workspaceId) continue;
+          const wid = String(r.workspaceId);
+          const prev = wsCountMap.get(wid) || { id: wid, name: r.workspaceName || wid, count: 0 };
+          prev.count += 1;
+          wsCountMap.set(wid, prev);
+        }
         const wsTabs = Array.from(wsCountMap.values()).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
         const errCount = archived.filter((r) => isWallErrorTicket(r)).length;
-        const okCount = archived.length - errCount;
         if (state.wallWorkspace !== 'ALL' && !wsCountMap.has(state.wallWorkspace)) {
           state.wallWorkspace = 'ALL';
         }
@@ -7789,35 +9844,40 @@
           })
           .filter((r) => {
             if (state.wallWorkspace !== 'ALL' && String(r.workspaceId) !== String(state.wallWorkspace)) return false;
+            if (state.wallCategory === 'today') {
+              const ts = stats.tornAtMap[r.id] || r.updatedAt || r.createdAt;
+              if (getLocalDateKey(ts) !== todayKey) return false;
+            }
             if (state.wallCategory === 'lesson' && !isWallErrorTicket(r)) return false;
-            if (state.wallCategory === 'ok' && isWallErrorTicket(r)) return false;
             if (q) {
-              const hay = `${r.title || ''} ${r.summary || ''} ${r.workspaceName || ''} ${r.chiefAgent || ''} ${r.code || ''}`.toLowerCase();
+              const hay = `${r.title || ''} ${r.summary || ''} ${r.workspaceName || ''} ${r.issuerLabel || ''} ${r.issuer || ''} ${r.chiefAgent || ''} ${r.code || ''}`.toLowerCase();
               if (!hay.includes(q)) return false;
             }
             return true;
           });
 
-        const digits = String(totalCount).padStart(5, '0').split('');
+        const olderTickets = (state.wallCategory === 'ALL' ? history : [])
+          .filter((r) => state.wallWorkspace === 'ALL' || String(r.workspaceId) === String(state.wallWorkspace))
+          .filter((r) => !q || [r.title, r.workspaceName, r.code, r.id, r.evidence === 'native-receipt' ? 'Gemini' : ''].join(' ').toLowerCase().includes(q))
+          .sort((a, b) => (Date.parse(b.originalTime) || 0) - (Date.parse(a.originalTime) || 0)
+            || String(a.id).localeCompare(String(b.id)));
+        const historicStatus = {
+          done: '交付记录', completed: '交付记录', success: '交付记录', succeeded: '交付记录',
+          failed: '执行失败', error: '执行报错', timeout: '执行超时', cancelled: '已取消', exited: '执行已退出'
+        };
+        const digits = String(totalCount).padStart(8, '0').split('');
         const flipDigitsHtml = digits.map((d) => `<span class="wall-flip-digit mono">${escHtml(d)}</span>`).join('');
         const bumpCls = state.wallCounterBump ? 'bump' : '';
         const fasteners = ['tape-a', 'tape-b', 'tape-c', 'pin'];
 
-        const filterPillsHtml = `
-          <button type="button" class="wall-pill ${state.wallWorkspace === 'ALL' && state.wallCategory === 'ALL' ? 'active' : ''}" data-action="wall-set-ws" data-ws="ALL">全部 <span class="mono" style="opacity:0.7;">${archived.length}</span></button>
-          <button type="button" class="wall-pill ${state.wallCategory === 'ok' ? 'active' : ''}" data-action="wall-set-cat" data-cat="ok">
-            <span>✓ 正常结案</span><span class="cnt mono">${okCount}</span>
+        const projectPillsHtml = wsTabs.map((w) => `
+          <button type="button" class="wall-pill ${state.wallWorkspace === w.id ? 'active' : ''}" data-action="wall-set-ws" data-ws="${escHtml(w.id)}" aria-pressed="${state.wallWorkspace === w.id ? 'true' : 'false'}">
+            <span class="wall-project-name" title="${escHtml(w.name)}">${escHtml(w.name)}</span> <span class="mono" style="opacity:0.7;">${w.count}</span>
           </button>
-          <button type="button" class="wall-pill wall-pill-lesson ${state.wallCategory === 'lesson' ? 'active' : ''}" data-action="wall-set-cat" data-cat="lesson">
-            <span class="wall-pill-dot" aria-hidden="true"></span><span>💡 吃一堑，长一智</span><span class="cnt mono">${errCount}</span>
-          </button>
-          ${wsTabs.map((w) => `
-            <button type="button" class="wall-pill ${state.wallWorkspace === w.id ? 'active' : ''}" data-action="wall-set-ws" data-ws="${escHtml(w.id)}">${escHtml(w.name)} <span class="mono" style="opacity:0.7;">${w.count}</span></button>
-          `).join('')}
-        `;
+        `).join('');
 
         let boardInnerHtml = '';
-        if (archived.length === 0) {
+        if (onWallCount === 0) {
           boardInnerHtml = `
             <div class="wall-empty-wrap">
               <div class="wall-empty-card">
@@ -7829,20 +9889,20 @@
               </div>
             </div>
           `;
-        } else if (filtered.length === 0) {
+        } else if (filtered.length === 0 && olderTickets.length === 0) {
           boardInnerHtml = `
             <div class="wall-empty-wrap">
               <div class="wall-empty-card">
                 <span class="wall-fastener pin"></span>
                 <div class="wall-empty-icon">🔎</div>
                 <div class="wall-empty-title">当前筛选下暂无匹配小票</div>
-                <div class="wall-empty-sub">墙上共有 ${archived.length} 张已撕小票，试试清空关键词或切回「全部」。</div>
+                <div class="wall-empty-sub">墙上共有 ${onWallCount} 张已撕小票，试试清空关键词或切回「在墙」。</div>
                 <button type="button" class="ctrl-btn primary" data-action="wall-reset-filter">重置筛选</button>
               </div>
             </div>
           `;
         } else {
-          const renderTicketCard = (r, stack = null) => {
+          const renderTicketCard = (r, stack = null, recovered = false) => {
             const stackRuns = stack && Array.isArray(stack.runs) && stack.runs.length > 0 ? stack.runs : [r];
             const stackCount = stackRuns.length;
             const isStack = stackCount >= 2;
@@ -7852,17 +9912,19 @@
             const h = hashString(r.id || r.code || r.title);
             const tilt = isStack ? '0.0' : (((h % 49) - 24) / 10).toFixed(1);
             const fastenerCls = fasteners[h % fasteners.length];
-            const isLesson = isWallErrorTicket(r);
+            const isLesson = !recovered && isWallErrorTicket(r);
             const seqNo = String(seqMap.get(r.id) || 1).padStart(4, '0');
-            const agId = normalizeAgent(r.chiefAgent || 'Antigravity');
-            const ag = AGENTS[agId] || AGENTS.Antigravity;
+            const issuerDisplay = recovered ? (r.evidence === 'native-receipt' ? 'Gemini' : '') : getRunIssuerDisplay(r);
+            const ag = !issuerDisplay ? null : (isNonAgentIssuer(issuerDisplay) ? { id: issuerDisplay, label: issuerDisplay } : (AGENTS[normalizeAgent(issuerDisplay)] || AGENTS.Antigravity));
             const nodes = Array.isArray(r.nodes) ? r.nodes : [];
             const fileSet = new Set();
             nodes.forEach((n) => (n.files || []).forEach((f) => fileSet.add(f)));
-            const tornAt = stats.tornAtMap[r.id] || r.updatedAt || r.createdAt;
+            const tornAt = recovered ? r.originalTime : (stats.tornAtMap[r.id] || r.updatedAt || r.createdAt);
             const projNames = Array.from(new Set(stackRuns.map((item) => item.workspaceName || getWorkspaceById(item.workspaceId).name || item.workspaceId).filter(Boolean)));
             const projLabel = projNames.length > 1 ? `${projNames[0]} +${projNames.length - 1}` : (projNames[0] || r.workspaceId);
-            const briefSummary = r.summary || (nodes[nodes.length - 1]?.summary) || `${nodes.length} 个协作节点已归档`;
+            const briefSummary = recovered
+              ? (r.evidence === 'native-receipt' ? (historicStatus[r.nativeStatus] || '已有归档记录') : '原始回执暂不可用')
+              : (r.summary || (nodes[nodes.length - 1]?.summary) || `${nodes.length} 个协作节点已归档`);
 
             let lessonReviewHtml = '';
             if (isLesson) {
@@ -7966,7 +10028,7 @@
                   <span class="wall-fastener ${fastenerCls}"></span>
                   ${isStack ? `<span class="wall-stack-count mono" title="已自动堆叠 ${stackCount} 张同类报错小票">×${stackCount} 次</span>` : ''}
                   <div class="wall-ticket-perf">
-                    <span class="wall-serial mono">#${escHtml(seqNo)}</span>
+                    <span class="wall-serial mono"> ${recovered ? escHtml(r.code || r.id) : `#${escHtml(seqNo)}`}</span>
                     <span class="wall-proj-pill" title="${escHtml(projNames.join(' / ') || projLabel)}">${escHtml(projLabel)}</span>
                   </div>
                   ${isLesson ? `<div class="wall-lesson-row"><span class="wall-lesson-badge">${isStack ? `💡 同类复盘 · 归并 ${stackCount} 张` : '💡 吃一堑，长一智'}</span></div>` : ''}
@@ -7974,31 +10036,32 @@
                   ${isLesson ? lessonReviewHtml : `<div class="wall-ticket-summary">${escHtml(briefSummary)}</div>`}
                   <div class="wall-ticket-meta">
                     <span class="wall-ticket-agent">
-                      ${renderAgentIcon(ag.id, { size: 'sm' })}
-                      <span>${escHtml(ag.label)}</span>
+                      ${ag ? `${renderAgentIcon(ag.id, { size: 'sm' })}<span>${escHtml(ag.label)}</span>` : ''}
                     </span>
-                    <span class="mono">${escHtml(fmtWallDate(tornAt))}</span>
+                    <span class="mono"${recovered ? ` title="${r.originalTimeSource === 'task-identifier' ? '编号时间' : '原任务时间'}"` : ''}>${escHtml(fmtWallDate(tornAt))}</span>
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--fg-muted);">
-                    <span class="mono">${isStack ? `${stackCount} 张原始票 · 最新 ${nodes.length} 节点` : `${nodes.length} 节点 · ${fileSet.size} 产物`}</span>
-                    <span class="mono">${escHtml(r.code || '')}</span>
+                    <span class="mono">${recovered ? (r.attachmentStatus === 'unavailable' ? '原产物暂不可用' : '') : (isStack ? `${stackCount} 张原始票 · 最新 ${nodes.length} 节点` : `${nodes.length} 节点 · ${fileSet.size} 产物`)}</span>
+                    <span class="mono">${recovered ? '' : escHtml(r.code || '')}</span>
                   </div>
-                  ${isLesson ? '<span class="wall-stamp is-lesson mono">吃一堑 · 长一智</span>' : '<span class="wall-stamp mono">✓ 已结案 / DONE</span>'}
-                  <div class="wall-ticket-actions">
+                  ${isLesson ? '<span class="wall-stamp is-lesson mono">吃一堑 · 复盘归档</span>' : recovered ? '<span class="wall-stamp mono">已归档</span>' : r.accepted ? '<span class="wall-stamp mono">✓ 已验收 / ACCEPTED</span>' : '<span class="wall-stamp mono">未验收 · 已归档</span>'}
+                  ${recovered ? '' : `<div class="wall-ticket-actions">
                     <button type="button" class="wall-act-btn" data-action="wall-open-detail" data-run="${escHtml(r.id)}">${isStack ? '查最新票' : '查详情'}</button>
                     <button type="button" class="wall-act-btn restore" data-action="restore-run" data-run="${escHtml(r.id)}">📌 贴回原画布</button>
-                  </div>
+                  </div>`}
                 </article>
               </div>
             `;
           };
 
+          const olderCards = olderTickets.map((r) => renderTicketCard(r, null, true)).join('');
+
           if (state.wallSplitMode) {
             const lessonTickets = filtered.filter((r) => isWallErrorTicket(r));
             const normalTickets = filtered.filter((r) => !isWallErrorTicket(r));
             const lessonStacks = groupWallLessonTickets(lessonTickets);
-            const normalHtml = normalTickets.length > 0
-              ? `<div class="wall-masonry">${normalTickets.map((r) => renderTicketCard(r)).join('')}</div>`
+            const normalHtml = normalTickets.length > 0 || olderCards
+              ? `<div class="wall-masonry">${normalTickets.map((r) => renderTicketCard(r)).join('')}${olderCards}</div>`
               : `<div class="wall-empty-wrap" style="min-height:42vh;"><div class="wall-empty-card"><span class="wall-fastener tape-b"></span><div class="wall-empty-icon">✓</div><div class="wall-empty-title">当前筛选下暂无正常结案小票</div><div class="wall-empty-sub">右侧复盘列已归并展示 ${lessonStacks.length} 叠（共 ${lessonTickets.length} 张）经验小票。</div></div></div>`;
             const lessonColHtml = lessonStacks.length > 0
               ? lessonStacks.map((st) => renderTicketCard(st.primaryRun, st)).join('')
@@ -8042,11 +10105,13 @@
               renderedStackKeys.add(st.key);
               return renderTicketCard(st.primaryRun, st);
             }).join('');
-            boardInnerHtml = `<div class="wall-layout"><div class="wall-main-col"><div class="wall-masonry">${mixedCardsHtml}</div></div></div>`;
+            boardInnerHtml = `<div class="wall-layout"><div class="wall-main-col"><div class="wall-masonry">${mixedCardsHtml}${olderCards}</div></div></div>`;
           }
         }
 
         const isSplit = Boolean(state.wallSplitMode);
+        const searchExpanded = Boolean(state.wallSearchOpen || state.wallQuery);
+        const allActive = state.wallCategory === 'ALL' && state.wallWorkspace === 'ALL';
         wall.innerHTML = `
           <div class="wall-header">
             <div class="wall-header-top">
@@ -8055,29 +10120,25 @@
                   <span class="wall-odometer-prefix mono">NO.</span>
                   ${flipDigitsHtml}
                 </div>
-                <div class="wall-counter-meta">
-                  <div class="wall-counter-title">
-                    <span>累计已撕小票</span>
-                    <span class="chip ok mono">今日 +${todayCount}</span>
-                  </div>
-                  <div class="wall-counter-stats">
-                    <span>在墙 <strong class="mono" style="color:var(--fg-primary);">${archived.length}</strong> 张</span>
-                    <span>·</span>
-                    <span class="${errCount > 0 ? 'wall-lesson-stat' : ''}">吃一堑 <strong class="mono">${errCount}</strong> 张</span>
-                    <span>·</span>
-                    <span>覆盖 <strong class="mono" style="color:var(--fg-primary);">${wsTabs.length}</strong> 个项目</span>
-                    ${filtered.length !== archived.length ? `<span>·</span><span>当前显示 <strong class="mono">${filtered.length}</strong> 张</span>` : ''}
-                  </div>
+              </div>
+              <div class="wall-center-bar">
+                <div class="wall-stat-group" role="group" aria-label="小票墙统计筛选">
+                  <button type="button" class="wall-stat-pill ${allActive ? 'active' : ''}" data-action="wall-set-cat" data-cat="ALL" aria-pressed="${allActive ? 'true' : 'false'}" title="显示全部在墙小票并清空筛选">在墙 <strong class="mono">${onWallCount}</strong>张</button>
+                  <button type="button" class="wall-stat-pill is-today ${state.wallCategory === 'today' ? 'active' : ''}" data-action="wall-set-cat" data-cat="today" aria-pressed="${state.wallCategory === 'today' ? 'true' : 'false'}" title="筛选今日已撕小票">今日 <strong class="mono">+${todayCount}</strong></button>
+                  <button type="button" class="wall-stat-pill is-lesson ${state.wallCategory === 'lesson' ? 'active' : ''}" data-action="wall-set-cat" data-cat="lesson" aria-pressed="${state.wallCategory === 'lesson' ? 'true' : 'false'}" title="筛选吃一堑复盘小票">吃一堑 <strong class="mono">${errCount}</strong>张</button>
+                </div>
+                <span class="wall-center-sep" aria-hidden="true"></span>
+                <div class="wall-tool-group" role="group" aria-label="复盘与检索工具">
+                  <button type="button" class="ctrl-btn wall-lesson-md-btn" data-action="wall-open-lessons-md" title="打开右侧抽屉查看完整 Markdown 复盘账本">📄 查看复盘 MD</button>
+                  <button type="button" class="ctrl-btn wall-split-btn ${isSplit ? 'active' : ''}" data-action="wall-toggle-split" title="${isSplit ? '切换为散落混排' : '切换为集中复盘区'}">${isSplit ? '🧩 散落混排' : '📌 集中复盘区'}</button>
+                  <span class="wall-search-wrap">
+                    <button type="button" class="ctrl-btn wall-search-toggle ${searchExpanded ? 'active' : ''}" data-action="wall-toggle-search" title="${searchExpanded ? '收起并清空检索' : '检索小票'}" aria-label="检索小票" aria-expanded="${searchExpanded ? 'true' : 'false'}">🔎</button>
+                    ${searchExpanded ? `<input class="wall-search-input" id="wallSearchInput" type="search" placeholder="检索标题、项目或 Agent…" value="${escHtml(state.wallQuery)}" />` : ''}
+                  </span>
                 </div>
               </div>
-              <div class="wall-header-actions">
-                <button type="button" class="ctrl-btn wall-lesson-md-btn" data-action="wall-open-lessons-md" title="打开右侧抽屉查看完整 Markdown 复盘账本">📄 查看复盘 MD</button>
-                <button type="button" class="ctrl-btn wall-split-btn ${isSplit ? 'active' : ''}" data-action="wall-toggle-split" title="${isSplit ? '切换为散落混排' : '切换为集中复盘区'}">${isSplit ? '🧩 散落混排' : '📌 集中复盘区'}</button>
-                <input class="wall-search-input" id="wallSearchInput" type="search" placeholder="检索小票标题、项目或 Agent…" value="${escHtml(state.wallQuery)}" />
-                <button type="button" class="ctrl-btn" data-action="close-wall">← 返回画布 (Esc)</button>
-              </div>
+              ${onWallCount > 0 && wsTabs.length > 0 ? `<div class="wall-project-strip" role="group" aria-label="按项目筛选">${projectPillsHtml}</div>` : ''}
             </div>
-            ${archived.length > 0 ? `<div class="wall-filter-row">${filterPillsHtml}</div>` : ''}
           </div>
           <div class="wall-board">${boardInnerHtml}</div>
         `;
@@ -8104,7 +10165,9 @@
             drawer.classList.remove('open');
             return;
           }
-          const ag = AGENTS[normalizeAgent(r.chiefAgent)] || AGENTS.Antigravity;
+          const issuerDisplay = getRunIssuerDisplay(r);
+          const ag = isNonAgentIssuer(issuerDisplay) ? { id: issuerDisplay, label: issuerDisplay } : (AGENTS[normalizeAgent(issuerDisplay)] || AGENTS.Antigravity);
+          const leadPrefix = ag.id === 'Antigravity' ? '总师' : '发起';
           const nodes = Array.isArray(r.nodes) ? r.nodes : [];
           const fileSet = new Set();
           nodes.forEach((n) => (n.files || []).forEach((f) => fileSet.add(f)));
@@ -8120,8 +10183,8 @@
             <div class="drawer-body">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 ${renderAgentIcon(ag.id, { size: 'sm' })}
-                <span style="font-size:12px;font-weight:600;">总师：${escHtml(ag.label)}</span>
-                <span class="chip ok">✓ 已结案归档</span>
+                <span style="font-size:12px;font-weight:600;">${escHtml(leadPrefix)}：${escHtml(ag.label)}</span>
+                ${isWallErrorTicket(r) ? '<span class="chip err">吃一堑 · 复盘归档</span>' : r.accepted ? '<span class="chip ok">✓ 已验收</span>' : '<span class="chip warn">未验收 · 已归档</span>'}
                 <span class="chip neutral mono">${nodes.length} 节点</span>
               </div>
               ${r.summary ? `<div><div class="drawer-section-title">交付摘要</div><div class="code-box">${escHtml(r.summary)}</div></div>` : ''}
@@ -8140,7 +10203,9 @@
                 <div class="drawer-section-title">执行轨迹 (${nodes.length})</div>
                 <div style="display:flex;flex-direction:column;gap:8px;">
                   ${nodes.map((n) => {
-                    const nag = AGENTS[normalizeAgent(n.agent)] || AGENTS.Gemini;
+                    const nIsOriginOrMerge = n.stepType === 'origin' || n.stepType === 'merge';
+                    const nDisp = nIsOriginOrMerge ? normalizeIssuerDisplay(n.agent || issuerDisplay) : normalizeAgent(n.agent);
+                    const nag = isNonAgentIssuer(nDisp) ? { id: nDisp, label: nDisp } : (AGENTS[nDisp] || AGENTS.Gemini);
                     return `
                       <div class="archive-item">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;">
@@ -8292,18 +10357,27 @@
           btn.classList.toggle('active', btn.dataset.layoutMode === state.layoutMode);
         });
         const wallBtn = $('#btnArchiveBin');
-        wallBtn.textContent = `🗂 已撕票墙 (${getArchivedRuns().length})`;
+        wallBtn.textContent = `🗂 已撕票墙 (${getArchivedRuns().length + state.archivedHistory.length})`;
         wallBtn.classList.toggle('primary', Boolean(state.wallOpen));
+        wallBtn.setAttribute('aria-pressed', state.wallOpen ? 'true' : 'false');
+        wallBtn.title = state.wallOpen ? '返回原画布 (Esc)' : '打开已撕小票墙';
         $('#btnTheme').textContent = state.theme === 'light' ? '☾ 深色' : '☀ 浅色';
       }
 
       function renderAll() {
+        const focused = document.activeElement?.closest('[data-action="set-project-status"]');
         captureReceiptScrolls();
         renderTopbarSync();
         $('#stage').innerHTML = state.layoutMode === 'wide' ? renderWideLayout() : renderHudLayout();
         renderReceiptWall();
         renderDrawer();
         syncReceiptScrollAndRails();
+        if (focused && state.layoutMode === 'wide') {
+          const ws = CSS.escape(focused.dataset.project);
+          const row = $('.nav-project[data-project="' + ws + '"]');
+          const button = row?.querySelector('.nav-status-btn[data-tone="' + focused.dataset.tone + '"]');
+          (button || row?.querySelector('.nav-project-name'))?.focus({ preventScroll: true });
+        }
 
         if (state.layoutMode === 'wide' && state.viewLayer === 'wiki') {
           requestAnimationFrame(() => drawWikiStarMap());
@@ -8315,6 +10389,13 @@
           setTimeout(() => { state.springPopRunId = null; }, 460);
         }
       }
+
+      document.addEventListener('toggle', (e) => {
+        const details = e.target;
+        if (!details.matches?.('details[data-mainline-details]') || !details.isConnected) return;
+        if (details.open) state.expandedMainlineDetails.add(details.dataset.mainlineDetails);
+        else state.expandedMainlineDetails.delete(details.dataset.mainlineDetails);
+      }, true);
 
       // ===== Event Delegation =====
       document.addEventListener('click', (e) => {
@@ -8329,6 +10410,7 @@
           const wasNarrow = state.layoutMode === 'hud';
           state.layoutMode = 'wide';
           state.viewLayer = layerBtn.dataset.viewLayer;
+          state.projectStatusFilter = '';
           state.wallOpen = false;
           state.drawerMode = null;
           if (wasNarrow) syncNativeWindowMode('wide');
@@ -8405,8 +10487,20 @@
           openWikiPage(actEl.dataset.path, actEl.dataset.label);
           return;
         }
-        if (action === 'enter-project') {
-          state.activeProjectId = String(actEl.dataset.project || '02');
+        if (action === 'clear-project-status') {
+          state.projectStatusFilter = '';
+          renderAll();
+          $('.nav-project.active .nav-project-name')?.focus({ preventScroll: true });
+          return;
+        }
+        if (action === 'enter-project' || action === 'set-project-status') {
+          const project = String(actEl.dataset.project || '02');
+          const tone = actEl.dataset.tone;
+          const sameFilter = project === state.activeProjectId && state.viewLayer === 'project' &&
+            state.projectStatusFilter === tone;
+          state.projectStatusFilter = action === 'set-project-status' && !sameFilter &&
+            (tone === 'run' || tone === 'ok') ? tone : '';
+          state.activeProjectId = project;
           state.viewLayer = 'project';
           state.agentFilter = 'ALL';
           state.drawerMode = null;
@@ -8458,6 +10552,7 @@
           state.layoutMode = 'wide';
           state.viewLayer = 'project';
           state.activeProjectId = String(actEl.dataset.project || '02');
+          state.projectStatusFilter = '';
           syncNativeWindowMode('wide');
           renderAll();
           fetchProjectDag(state.activeProjectId);
@@ -8511,6 +10606,16 @@
           resolveApprovalNode(actEl.dataset.run, actEl.dataset.node, 'reject', e);
           return;
         }
+        if (action === 'open-wall') {
+          state.wallOpen = true;
+          state.wallWorkspace = String(state.activeProjectId || 'ALL');
+          state.wallCategory = 'ALL';
+          state.drawerMode = null;
+          renderTopbarSync();
+          renderReceiptWall();
+          renderDrawer();
+          return;
+        }
         if (action === 'close-wall') {
           state.wallOpen = false;
           state.drawerMode = null;
@@ -8518,21 +10623,40 @@
           return;
         }
         if (action === 'wall-set-ws') {
-          state.wallWorkspace = actEl.dataset.ws || 'ALL';
-          if (state.wallWorkspace === 'ALL') state.wallCategory = 'ALL';
+          const nextWs = actEl.dataset.ws || 'ALL';
+          state.wallWorkspace = state.wallWorkspace === nextWs ? 'ALL' : nextWs;
           renderReceiptWall();
           return;
         }
         if (action === 'wall-set-cat') {
           const nextCat = actEl.dataset.cat || 'ALL';
-          state.wallCategory = state.wallCategory === nextCat ? 'ALL' : nextCat;
+          if (nextCat === 'ALL') {
+            state.wallCategory = 'ALL';
+            state.wallWorkspace = 'ALL';
+          } else {
+            state.wallCategory = state.wallCategory === nextCat ? 'ALL' : nextCat;
+          }
           renderReceiptWall();
+          return;
+        }
+        if (action === 'wall-toggle-search') {
+          if (state.wallSearchOpen || state.wallQuery) {
+            state.wallSearchOpen = false;
+            state.wallQuery = '';
+            renderReceiptWall();
+          } else {
+            state.wallSearchOpen = true;
+            renderReceiptWall();
+            const nextInput = $('#wallSearchInput');
+            if (nextInput) nextInput.focus();
+          }
           return;
         }
         if (action === 'wall-reset-filter') {
           state.wallWorkspace = 'ALL';
           state.wallCategory = 'ALL';
           state.wallQuery = '';
+          state.wallSearchOpen = false;
           renderReceiptWall();
           return;
         }
@@ -8587,6 +10711,11 @@
           copyLessonsMd();
           return;
         }
+        if (action === 'copy-rf-version') {
+          e.stopPropagation();
+          copyTextWithFeedback(actEl.dataset.copyValue || '', '📋 已复制完整版本 SHA');
+          return;
+        }
         if (action === 'open-lessons-md-finder') {
           e.stopPropagation();
           openLessonsMdInFinder();
@@ -8636,15 +10765,29 @@
           }
           return;
         }
+        if (action === 'resolve-node') {
+          e.stopPropagation();
+          const runId = actEl.dataset.runId || '';
+          const nodeId = actEl.dataset.nodeId || '';
+          const resolution = actEl.dataset.resolution || '';
+          resolveErrorNode(runId, nodeId, resolution);
+          return;
+        }
         if (action === 'toggle-recovered') {
           const nodeKey = actEl.dataset.nodeKey;
           if (nodeKey) {
+            const restoreFocus = document.activeElement === actEl;
             if (state.expandedRecoveredNodes.has(nodeKey)) {
               state.expandedRecoveredNodes.delete(nodeKey);
             } else {
               state.expandedRecoveredNodes.add(nodeKey);
             }
             renderAll();
+            if (restoreFocus) {
+              const selector = '[data-action="toggle-recovered"][data-node-key="' + CSS.escape(nodeKey) + '"]';
+              Array.from(document.querySelectorAll(selector)).find((button) => button.getClientRects().length)
+                ?.focus({ preventScroll: true });
+            }
           }
           return;
         }
@@ -8715,9 +10858,7 @@
       });
       $('#btnArchiveBin').addEventListener('click', () => {
         state.wallOpen = !state.wallOpen;
-        if (state.wallOpen) {
-          state.drawerMode = null;
-        }
+        state.drawerMode = null;
         renderTopbarSync();
         renderReceiptWall();
         renderDrawer();
@@ -8865,8 +11006,10 @@
       }
 
       function closeDispatchModal() {
+        if ($('#dispatchOrdinaryWatchHelp')) $('#dispatchOrdinaryWatchHelp').open = false;
         const backdrop = $('#dispatchBackdrop');
         if (!backdrop) return;
+        if ($('#dispatchBanner').classList.contains('is-error')) dismissDispatchBanner();
         dispatchModalState.open = false;
         backdrop.classList.remove('open');
         backdrop.setAttribute('aria-hidden', 'true');
@@ -8880,20 +11023,20 @@
         const promptEl = $('#dispatchPrompt');
         const prompt = (promptEl && (promptEl.innerText || promptEl.textContent || '').trim()) || '';
         const openNative = Boolean($('#dispatchOpenNative') && $('#dispatchOpenNative').checked);
-
         if (dispatchModalState.wsMode === 'new' && !newFolderName) {
-          showToast('请输入新项目文件夹名');
+          showDispatchBanner('尚未提交', '请输入新项目文件夹名', true);
           if ($('#dispatchNewFolder')) $('#dispatchNewFolder').focus();
           return;
         }
         if (!title && !prompt) {
-          showToast('请填写任务标题或任务指令');
+          showDispatchBanner('尚未提交', '请填写任务标题或任务指令', true);
           if (promptEl) promptEl.focus();
           return;
         }
 
         const btn = $('#dispatchSubmitBtn');
         const tip = $('#dispatchStatusTip');
+        dismissDispatchBanner();
         dispatchModalState.submitting = true;
         if (btn) {
           btn.disabled = true;
@@ -8909,17 +11052,20 @@
               workspaceId: dispatchModalState.wsMode === 'existing' ? wsId : '',
               newFolderName: dispatchModalState.wsMode === 'new' ? newFolderName : '',
               agent: dispatchModalState.agent,
+              issuer: 'Ramon',
+              issuerSource: 'raya-app-manual',
               title,
               prompt,
               writeScope: dispatchModalState.writeScope,
               openNative
             })
           });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) {
-            const msg = data.error || `派发失败（HTTP ${res.status}）`;
+          const data = await res.json().catch(() => null);
+          if (!res.ok || data?.ok !== true) {
+            const unknown = res.ok && typeof data?.ok !== 'boolean';
+            const msg = data?.error || (unknown ? '回执不完整，请先核对小票' : '派发失败（HTTP ' + res.status + '）');
             if (tip) tip.textContent = msg;
-            showToast(`✕ ${msg}`);
+            showDispatchBanner(unknown ? '未确认提交' : '提交失败', msg, true);
             return;
           }
 
@@ -8927,13 +11073,15 @@
           if (promptEl) promptEl.textContent = '';
           if ($('#dispatchNewFolder')) $('#dispatchNewFolder').value = '';
           if ($('#dispatchOpenNative')) $('#dispatchOpenNative').checked = false;
+          submittedRunId = data.runId;
           closeDispatchModal();
+          const summary = [data.agent, title, openNative ? '已尝试唤起原生端' : ''];
+          showDispatchBanner('✓ 任务已提交', summary.filter(Boolean).join(' · '));
           await fetchControlTowerData({ isSseUpdate: false });
-          showToast(`🧾 已向 ${data.agent} 派发任务并吐出新小票${openNative ? ' · 已尝试唤起原生端' : ''}`);
         } catch (err) {
-          const msg = (err && err.message) || '网络异常';
-          if (tip) tip.textContent = `派发失败：${msg}`;
-          showToast(`✕ 派发失败：${msg}`);
+          const msg = ((err && err.message) || '网络异常') + '，请先核对小票再重试';
+          if (tip) tip.textContent = msg;
+          showDispatchBanner('未确认提交', msg, true);
         } finally {
           dispatchModalState.submitting = false;
           if (btn) {
@@ -9076,12 +11224,16 @@
         if (!run) return '';
         const nodes = Array.isArray(run.nodes) ? run.nodes : [];
         const lastExec =
-          [...nodes].reverse().find((n) => n && n.agent && n.stepType !== 'origin' && n.stepType !== 'merge') ||
-          [...nodes].reverse().find((n) => n && n.agent && n.stepType !== 'origin') ||
+          [...nodes].reverse().find((n) => n && n.agent && n.stepType !== 'origin' && n.stepType !== 'merge' && !isNonAgentIssuer(n.agent)) ||
+          [...nodes].reverse().find((n) => n && n.agent && n.stepType !== 'origin' && !isNonAgentIssuer(n.agent)) ||
           null;
-        return (lastExec && lastExec.agent) || run.chiefAgent || '';
+        if (lastExec && lastExec.agent) return lastExec.agent;
+        return !isNonAgentIssuer(run.chiefAgent) ? run.chiefAgent : 'Gemini';
       }
 
+      function ordinaryTechnicalFollowup(run) {
+        return false;
+      }
       function openFollowupModal(runId) {
         const run = findFollowupTargetRun(runId);
         if (!run) {
@@ -9093,13 +11245,16 @@
         followupModalState.open = true;
         followupModalState.submitting = false;
         followupModalState.runId = String(run.id);
-        setFollowupScope('workspace-write');
+        const controlled=ordinaryTechnicalFollowup(run);
+        setFollowupScope(controlled?'read-only':'workspace-write');
         setFollowupError('');
         renderFollowupContextBar(run);
+        const caption=$('#followupModalTitle > span');
+        if(caption)caption.textContent=controlled?'↳ 同票返工 · 先经正式技术退回':'↳ 原地续发指令 · 沿用原上下文';
         const openNativeEl = $('#followupOpenNative');
         if (openNativeEl) openNativeEl.checked = false;
         const tipEl = $('#followupStatusTip');
-        if (tipEl) tipEl.textContent = '不另开新票，直接追加到当前小票执行轨迹';
+        if (tipEl) tipEl.textContent = controlled?'只读返工追加到原票，必须绑定当前版本的正式退回':'不另开新票，直接追加到当前小票执行轨迹';
         const submitBtn = $('#followupSubmitBtn');
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -9145,13 +11300,7 @@
 
         try {
           const res = await fetch(`${API_BASE}/api/v6/control-tower/runs/${encodeURIComponent(followupModalState.runId)}/followup`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              prompt,
-              writeScope: followupModalState.writeScope,
-              openNative
-            })
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({prompt,writeScope:followupModalState.writeScope,openNative})
           });
           let data = null;
           try {
@@ -9171,7 +11320,7 @@
             state.wallDetailRunId = null;
             state.drawerMode = null;
           }
-          showToast(`↳ 已向 ${codeLabel} 原地续发指令`);
+          showToast(controlled?`↳ 已向 ${codeLabel} 提交同票返工，待原生接单`:`↳ 已向 ${codeLabel} 原地续发指令`);
           await fetchControlTowerData({ isSseUpdate: false });
         } catch (err) {
           setFollowupError(`网络异常：${err?.message || '请确认 8790 服务在线'}`);
