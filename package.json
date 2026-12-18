@@ -1,7 +1,7 @@
 {
   "name": "raya-control-tower",
-  "version": "4.0.0",
-  "description": "Raya — Local-First Multi-Agent Control Tower & Flight Recorder (Thermal Receipts, DAG Pipelines, 420px Narrow HUD, Tactile Receipt Wall & Local Wiki Graph)",
+  "version": "4.0.1",
+  "description": "Raya \u2014 Local-First Multi-Agent Control Tower & Flight Recorder (Thermal Receipts, DAG Pipelines, 420px Narrow HUD, Tactile Receipt Wall & Local Wiki Graph)",
   "type": "module",
   "license": "MIT",
   "engines": {

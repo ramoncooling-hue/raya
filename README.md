@@ -4,7 +4,7 @@
 
 **Raya 4.0** is a local-first multi-agent control tower and flight recorder for developers and small teams working across Codex, Gemini, DSH, and other native agents. Use it for agent orchestration, task dispatch, dependencies, handoffs, and tracking deliverables without moving your conversations or tools into another chat wrapper. Integration capabilities vary by agent and local setup.
 
-> The refreshed overview, task receipts, and receipt wall below use the current local UI with synthetic data. This documentation update does not change the public runtime; some review and layout details shown are not yet in the public build. See the [changelog](./CHANGELOG.md).
+> The public build now includes the refreshed receipt UI and unified archive wall. The offline demo uses synthetic records to show the review timeline; named reviewer signing and delegate permissions are not bundled. See the [changelog](./CHANGELOG.md).
 
 ---
 
