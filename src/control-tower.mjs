@@ -25,6 +25,19 @@ function safeJsonParse(raw, fallback = null) {
   }
 }
 
+// Strict historic standalone IDs only; the encoded time is the original task
+// identifier time, not a claim about when this receipt was torn.
+function standaloneArchiveIdentity(id) {
+  const m = /^ext-gemini-((\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-[a-z0-9_-]+)?)$/i.exec(id)
+  if (!m) return null
+  const parts = m.slice(2).map(Number)
+  const [y, mo, d, h, min, sec] = parts
+  const dt = new Date(y, mo - 1, d, h, min, sec)
+  const valid = [dt.getFullYear(), dt.getMonth() + 1, dt.getDate(),
+    dt.getHours(), dt.getMinutes(), dt.getSeconds()].every((v, i) => v === parts[i])
+  return { taskId: m[1], idTime: valid ? dt.toISOString() : '' }
+}
+
 function toIsoString(value, fallbackIso) {
   if (!value) return fallbackIso
   if (typeof value === 'number') {
@@ -2787,8 +2800,90 @@ export class ControlTower {
     return { allRuns, quietCronCount, workspaces }
   }
 
+  _listStandaloneArchiveHistory(allRuns, workspaces, workspaceId = null) {
+    // Never add these to the normal run projection, queues, DAG or archive
+    // actions. A legacy archived ID is evidence of archive membership only.
+    const existingIds = new Set(allRuns.map((run) => String(run.id)))
+    const weKnow = new Map()
+    for (const id of this.archivedIds) {
+      if (existingIds.has(id)) continue
+      const identity = standaloneArchiveIdentity(id)
+      if (identity) weKnow.set(identity.taskId, { id, ...identity })
+    }
+    if (weKnow.size === 0) return []
+    const sourceByTask = new Map()
+    if (this.geminiTasksDir) {
+      try {
+        const ambiguousSources = new Set()
+        for (const name of fs.readdirSync(this.geminiTasksDir)) {
+          if (!name.endsWith('.json')) continue
+          const stem = path.basename(name, '.json')
+          const withoutPid = stem.replace(/-\d+$/, '')
+          if (!weKnow.has(stem) && !weKnow.has(withoutPid)) continue
+          try {
+            const full = path.join(this.geminiTasksDir, name)
+            const stat = fs.lstatSync(full)
+            if (!stat.isFile() || stat.size > 2_000_000) continue
+            const raw = JSON.parse(fs.readFileSync(full, 'utf8'))
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue
+            const task = String(raw.task_id || raw.id || stem).trim()
+            if (!weKnow.has(task) || (task !== stem && task !== withoutPid) ||
+                ambiguousSources.has(task)) continue
+            if (sourceByTask.has(task)) {
+              sourceByTask.delete(task)
+              ambiguousSources.add(task)
+            } else {
+              sourceByTask.set(task, raw)
+            }
+          } catch { /* absent or unreadable evidence remains unresolved */ }
+        }
+      } catch { /* the archived index remains available without the spool */ }
+    }
+    const results = []
+    for (const known of weKnow.values()) {
+      const raw = sourceByTask.get(known.taskId)
+      const dir = String(raw?.dir || raw?.mount_dir || raw?.cwd || '')
+      const ws = dir && path.isAbsolute(dir) ? [...workspaces]
+        .filter((w) => w.path && (dir === w.path || dir.startsWith(String(w.path).replace(/\/+$/, '') + '/')))
+        .sort((a,b) => String(b.path).length - String(a.path).length)[0] : null
+      if (workspaceId && String(ws?.id ?? '') !== workspaceId) continue
+      const rawTime = raw && (raw.created_at || raw.started_at || raw.createdAt ||
+        raw.finished_at || raw.updated_at || raw.updatedAt)
+      const receiptTime = rawTime ? toIsoString(rawTime, '') : ''
+      const briefCopy = typeof raw?.brief_copy === 'string' && raw.brief_copy.includes('\n')
+        ? raw.brief_copy.slice(0, 4096) : ''
+      const title = extractTitleFromBrief(briefCopy) || cleanDisplayTitle(raw?.conv_title) ||
+        cleanDisplayTitle(raw?.title) || (raw ? '历史 Gemini 回执' : '历史票 · 原始回执暂不可用')
+      const resultPath = String(raw?.result_path || raw?.resultPath || '')
+      let attachmentStatus = raw ? 'not-recorded' : 'unknown'
+      if (resultPath) {
+        attachmentStatus = 'unavailable'
+        // Observe existence only. No artifact contents/absolute paths are
+        // exposed by this read-only compatibility projection.
+        try {
+          const root = ws?.path && fs.realpathSync(ws.path)
+          const actual = root && path.isAbsolute(resultPath) && fs.realpathSync(resultPath)
+          if (actual && actual.startsWith(root + path.sep) && fs.statSync(actual).isFile()) {
+            attachmentStatus = 'available'
+          }
+        } catch { /* a dangling reference does not imply the original file exists */ }
+      }
+      results.push({
+        id: known.id, code: makeShortCode(known.id),
+        workspaceId: ws ? String(ws.id) : null, workspaceName: ws?.name || '',
+        title, evidence: raw ? 'native-receipt' : 'index-only',
+        originalTime: receiptTime || known.idTime || null,
+        originalTimeSource: receiptTime ? 'native-receipt' : known.idTime ? 'task-identifier' : 'unknown',
+        nativeStatus: raw ? String(raw.status || '').trim().toLowerCase() : '',
+        attachmentStatus,
+      })
+    }
+    return results.sort((a,b) => toTimestamp(b.originalTime) - toTimestamp(a.originalTime) ||
+      b.id.localeCompare(a.id))
+  }
+
   listRuns({ workspaceId = null, includeArchived = false } = {}) {
-    const { allRuns, quietCronCount } = this._collectAllRuns()
+    const { allRuns, workspaces, quietCronCount } = this._collectAllRuns()
     const wsFilter = workspaceId != null && String(workspaceId).trim() !== ''
       ? String(workspaceId).trim()
       : null
@@ -2812,6 +2907,7 @@ export class ControlTower {
     return {
       runs: visible,
       queues,
+      ...(includeArchived ? { archivedHistory: this._listStandaloneArchiveHistory(allRuns, workspaces || [], wsFilter) } : {}),
       archivedCount,
       quietCronCount,
       dag,
