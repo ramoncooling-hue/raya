@@ -2,9 +2,9 @@
 
 [中文文档 (README.zh-CN.md)](./README.zh-CN.md) · [Architecture Guide](./docs/ARCHITECTURE.md) · [Interactive Offline Demo](./demo/index.html)
 
-> **You don't necessarily need another heavy all-in-one AI wrapper. First figure out what you actually need.**
->
-> **Raya** is a lightweight, local-first multi-agent **Control Tower & Flight Recorder**. Deep reasoning, chat history, and native harnesses stay inside your favorite native Agents (Antigravity, Claude, Codex, Gemini, WorkBuddy). Raya only tracks four things on your local machine: **commitments, dependencies, status receipts, and deliverables**.
+**Raya 4.0** is a local-first multi-agent control tower and flight recorder for developers and small teams working across Codex, Gemini, DSH, and other native agents. Use it for agent orchestration, task dispatch, dependencies, handoffs, and tracking deliverables without moving your conversations or tools into another chat wrapper. Integration capabilities vary by agent and local setup.
+
+> The refreshed overview, task receipts, and receipt wall below use the current local UI with synthetic data. This documentation update does not change the public runtime; some review and layout details shown are not yet in the public build. See the [changelog](./CHANGELOG.md).
 
 ---
 
@@ -36,7 +36,7 @@ Every Agent execution prints a tactile thermal receipt:
 
 Inside each receipt, an SVG Bezier timeline records parallel branches, auto-recovered transient errors (folded so they don't spam alerts), decisions, and output artifacts.
 
-![Thermal Receipts & DAG Pipeline](./docs/screenshots/02-receipts-dag.png)
+![Super Agent workspace: parallel receipts, technical review, and same-ticket rework (demo data)](./docs/screenshots/02-receipts-dag.png)
 
 ### 3. Tactile Receipt Wall & Mechanical Flip Counter
 Approve right on the receipt, then **tear it off** with a burst of paper particles and pin it onto your full-viewport corkboard/magnetic Receipt Wall — complete with washi tape, 3D pins, and a live 5-digit mechanical flip odometer (`NO. 000XX`).
@@ -55,7 +55,7 @@ Shrink Raya into a zero-overflow `420px` side dock while you write or code. Only
 ### 5. Local Knowledge Constellation Star-Map (Propose-Only)
 Visualize 1,000+ local Markdown notes and `[[wikilinks]]` at 60fps. Agents are strictly restricted to `propose-only` drafts in `proposals/` — human confirmation is required before anything enters your canonical knowledge base.
 
-![Local Wiki Constellation Star-Map](./docs/screenshots/06-wiki-starmap-real.png)
+
 
 ---
 
