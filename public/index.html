@@ -11173,16 +11173,6 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
 
               ${renderProjectHeatmapSection()}
 
-              <section class="overview-section">
-                <div class="overview-section-head">
-                  <span class="overview-section-title">✦ 活跃项目</span>
-                  <span class="overview-section-sub mono">${activeWorkspaces.length} 个项目推进中 · 点击进入小票画布</span>
-                </div>
-                <div class="active-proj-grid">${activeCardsHtml}</div>
-              </section>
-
-              ${idleGridHtml}
-
               <section class="overview-section overview-focus-wrap">
                 <div class="overview-section-head">
                   <span class="overview-section-title">📌 关注事项与交接摘要</span>
