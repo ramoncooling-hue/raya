@@ -1008,8 +1008,16 @@ export class ControlTower {
       return {ok:true,runId:id,archived:true,readConfirmed:true,idempotent:true}
     const f = item?.receiptFlow, owner=f?.ownerAcceptance
     const isLegacyAccepted = f?.headerPhase==='legacy_accepted' && f?.legacyReview?.state==='accepted' && Boolean(f.legacyReview?.actor) && !owner && item?.accepted===true && Array.isArray(f.nodes) && f.nodes.some(n=>n.phase==='delivered_pending_review'&&n.disposition==='legacy_accepted') && !f.nodes.some(n=>n.phase==='review_static_only'||n.phase==='review_returned')
-    const verdictIds=owner?[owner.eventId]:isLegacyAccepted?[`legacy-accepted:${id}:${f.legacyReview.actor}`]:f?.technicalCloseout?.sourceEventIds
-    const complete=owner || isLegacyAccepted || (f?.headerPhase==='technical_complete' && f.required?.total>0 &&
+    const failedNodes = Array.isArray(f?.nodes) ? f.nodes.filter(n => n?.phase === 'execution_failed') : []
+    const isDisposedFailureOnly = !owner && !isLegacyAccepted &&
+      f?.required?.total === 0 && f?.required?.open === 0 &&
+      f?.currentIncidentCount === 0 &&
+      (!Array.isArray(f?.activeApprovals) || f.activeApprovals.length === 0) &&
+      failedNodes.length > 0 &&
+      failedNodes.every(n => n.resolvedStatus === 'ignored' || n.resolvedStatus === 'healed') &&
+      !f.nodes.some(n => n?.stillDeveloping === true || n?.phase === 'delivered_pending_review' || n?.phase === 'review_static_only' || n?.phase === 'review_returned')
+    const verdictIds=owner?[owner.eventId]:isLegacyAccepted?[`legacy-accepted:${id}:${f.legacyReview.actor}`]:isDisposedFailureOnly?failedNodes.map(n=>'disposed-failure:'+n.eventId):f?.technicalCloseout?.sourceEventIds
+    const complete=owner || isLegacyAccepted || isDisposedFailureOnly || (f?.headerPhase==='technical_complete' && f.required?.total>0 &&
       f.required.open===0 && f.required.passed===f.required.total && verdictIds?.length===f.required.total)
     if (!item || item.archived || item.supersededByRunId || f?.entryMode !== 'local-receipt-v2' ||
         f?.bindingState !== 'local' || f.scope?.rootRunId !== id || f.scope.workspaceId !== item.workspaceId ||
@@ -1019,7 +1027,8 @@ export class ControlTower {
       return {ok:false,code:'LOCAL_RECEIPT_REVIEW_REQUIRED',error:'还没有当前版本的完整验收通过记录'}
     const read = {runId:id,workspaceId:item.workspaceId,at:new Date().toISOString(),
       source:'local_desktop_archive_action',reviewEventIds:[...verdictIds],
-      ...(owner?{acceptanceKind:'owner-business',acceptanceEventId:owner.eventId}:{})}
+      ...(owner?{acceptanceKind:'owner-business',acceptanceEventId:owner.eventId}:{}),
+      ...(isDisposedFailureOnly?{archiveKind:'disposed-failure-only'}:{})}
     const nextAudit = [...this.localReadArchives,read]
     const nextIds = new Set(this.archivedIds)
     nextIds.add(id)

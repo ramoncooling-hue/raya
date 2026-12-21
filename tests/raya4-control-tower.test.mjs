@@ -25,7 +25,7 @@ function makeMockRegistry(docsRoot) {
   fs.mkdirSync(ws02, { recursive: true })
   fs.mkdirSync(ws03, { recursive: true })
   const list = [
-    { id: '02', name: '02-raya-control-tower', desc: '超级Agent系统', path: ws02, mounted: true, openLoopCount: 1 },
+    { id: '02', name: '02-raya-control-tower', desc: 'workspace-demo', path: ws02, mounted: true, openLoopCount: 1 },
     { id: '03', name: '03-知识库系统', desc: '知识库系统', path: ws03, mounted: true, openLoopCount: 0 },
   ]
   return {

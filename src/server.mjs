@@ -33,6 +33,7 @@ import { PipelineRunner } from './pipeline-runner.mjs'
 import { OrchestrationEngine, OrchestrationError } from './orchestration-engine.mjs'
 import { OntoThinkBridge } from './ontothink-bridge.mjs'
 import { ControlTower } from './control-tower.mjs'
+import { buildIslandState } from './island-state.mjs'
 import { captureLedger, verifiedLedgerInsert } from './dispatch-ledger.mjs'
 import { makeRayaDshReviewLauncher } from './raya-dsh-review-launcher.mjs'
 import { LocalReceiptV2 } from './local-receipt-v2.mjs'
@@ -1805,6 +1806,14 @@ export function createRayaServer({
         return res.end(readFileSync(htmlPath, 'utf8'))
       }
 
+      // 顶部灵动岛生产 UI（/island，与桌面四栏及 /m 物理隔离）
+      if (req.method === 'GET' && (pathname === '/island' || pathname === '/island.html')) {
+        const htmlPath = path.join(ROOT, 'public', 'island.html')
+        if (!existsSync(htmlPath)) return json(res, 404, { error: 'public/island.html missing' }, req)
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(readFileSync(htmlPath, 'utf8'))
+      }
+
       // 静态资源路由（支持子目录如 /assets/icons/antigravity.png，严格防路径穿越）
       if (req.method === 'GET' && pathname.startsWith('/assets/')) {
         const relAsset = pathname.slice('/assets/'.length)
@@ -3200,6 +3209,26 @@ export function createRayaServer({
       if (req.method === 'GET' && pathname === '/api/v6/control-tower/overview') {
         return json(res, 200, { ok: true, ...controlTower.getOverview() }, req)
       }
+      if (req.method === 'GET' && pathname === '/api/v6/control-tower/island-state') {
+        if (!isLoopbackRemote(req)) {
+          return json(res, 403, { ok: false, code: 'LOCAL_ONLY', error: '顶部灵动岛状态仅限本机回环访问' }, req)
+        }
+        const runs = controlTower.listRuns({ includeArchived: false }).runs || []
+        const pendingApprovals = store.listPendingApprovals()
+        const workspaces = registry.listWorkspaces()
+        const overview = controlTower.getOverview()
+        const state = buildIslandState({
+          runs,
+          pendingApprovals,
+          workspaces,
+          overview,
+          readSnapshot: (wsId, mId) => {
+            try { return gateway.continuity.read(wsId, mId) } catch { return null }
+          },
+          now: new Date(),
+        })
+        return json(res, 200, { ok: true, ...state }, req)
+      }
       const dReadMatch=/^\/api\/v6\/control-tower\/runs\/(ctrun-flow-[a-f0-9]{36})\/delegated-read$/.exec(pathname)
       if (req.method==='POST' && dReadMatch) {
         if(!authed||!isLoopbackRemote(req)||originCheck===false||req.headers.origin!==url.origin)
@@ -4142,7 +4171,7 @@ export function createRayaServer({
                 if (hit) return { ok: true, existing: true, id: String(hit.id), name: hit.name, path: hit.path || targetPath }
                 const numMatch = /^(0[2-9]|[1-8]\d)-(.+)$/.exec(rawFolder)
                 const candId = numMatch ? numMatch[1] : rawFolder
-                if (rawFolder === '13-media-studio' || allWs.some((w) => String(w.id) === String(candId))) {
+                if (rawFolder === '13-content-studio' || allWs.some((w) => String(w.id) === String(candId))) {
                   return { ok: false, status: 409, code: 'WORKSPACE_ID_CONFLICT', error: `工作区名称或 ID 冲突：${rawFolder}` }
                 }
                 return { ok: true, existing: false, id: candId, name: rawFolder, path: targetPath }

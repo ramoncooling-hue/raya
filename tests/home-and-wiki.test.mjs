@@ -32,7 +32,7 @@ test('Home Steward & Wiki Graph & Static Assets: full UI integration contract', 
   writeFileSync(
     externalBridgeInbox,
     JSON.stringify([
-      { id: 'hr-1', owner: 'Owner', title: '确认行业客户A报价终稿', workspaceId: '05', dueText: '明天 18:00', goal: '完成签批' },
+      { id: 'hr-1', owner: 'Owner', title: '确认 Customer Alpha 报价终稿', workspaceId: '05', dueText: '明天 18:00', goal: '完成签批' },
       { id: 'hr-2', owner: 'OtherPerson', title: '他人事项应被过滤', dueText: '周五' },
     ]),
     'utf8',
@@ -99,7 +99,7 @@ test('Home Steward & Wiki Graph & Static Assets: full UI integration contract', 
       await fetch(`${base}/api/v6/home/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: '#05 @Codex 帮我核对行业客户A方案架构' }),
+        body: JSON.stringify({ text: '#05 @Codex 帮我核对 Customer Alpha 方案架构' }),
       })
     ).json()
     assert.equal(loopB.loop, 'project_draft')

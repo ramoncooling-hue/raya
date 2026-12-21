@@ -9204,7 +9204,22 @@
               detailHtml = '';
             }
           } else if (node.phase === 'delivered_pending_review') {
-            if (node.disposition === 'returned') {
+            if (String(node.actor || '').toUpperCase() === 'DSH') {
+              cardCls = 'rf-phase-blue';
+              if (node.disposition === 'returned' || /未通过|退回返工|[1-9]\d*\s*失败|fail\s*[1-9]/i.test(String(node.report || ''))) {
+                dotColor = 'var(--review-pending)';
+                badgeHtml = '<span class="rf-phase-badge is-pending">验收未通过 · 待返工</span>';
+                titleHtml = '验收未通过，待返工';
+              } else if (node.disposition === 'passed' || rf.headerPhase === 'technical_complete' || /通过|PASS/i.test(String(node.report || ''))) {
+                dotColor = 'var(--ok)';
+                badgeHtml = '<span class="rf-phase-badge is-blue">已交付 · 已验收 · 待查阅</span>';
+                titleHtml = '已交付，已验收，待查阅';
+              } else {
+                dotColor = 'var(--review-pending)';
+                badgeHtml = '<span class="rf-phase-badge is-blue">验收回报已回传</span>';
+                titleHtml = 'DSH 验收回报已回传，待总师收口';
+              }
+            } else if (node.disposition === 'returned') {
               cardCls = 'rf-phase-returned-history';
               dotColor = 'var(--fg-muted)';
               badgeHtml = '<span class="rf-phase-badge is-gray">已交付待验（历史）</span>';
@@ -9229,8 +9244,8 @@
             } else {
               cardCls = 'rf-phase-blue';
               dotColor = 'var(--review-pending)';
-              badgeHtml = '<span class="rf-phase-badge is-blue">已交付 · 待验收</span>';
-              titleHtml = '已交付，等待验收席开测';
+              badgeHtml = '<span class="rf-phase-badge is-blue">已交付 · 待 DSH 验收</span>';
+              titleHtml = '开发已交付，等待 DSH 内部验收';
             }
             const subParts = [
               node.actor==='DSH' && node.report ? esc(node.report) : '',
@@ -10179,9 +10194,9 @@ const phase=(label,done=false)=>({label,done,weight:0});
 const initialMatters=[
  {id:'raya',name:'Raya · 产品迭代',workspaceId:'02',patterns:['【02 Raya】','Raya 2.0','Raya 普通票','Raya 小票'],runIds:[],
  summary:'调度恢复与无人值守返工已实测。宽屏和窄轨都可按事项查看进展。',next:'用实际工作检验归类和阶段变化。',milestones:[phase('调度可靠性',true),phase('事项进度试用'),phase('工作流集成')]},
- {id:'media',name:'新媒体工作流',workspaceId:'02',patterns:['新媒体映射','新媒体工作流','视频出口'],runIds:['ctrun-mxv50z0c-1c756d'],
+ {id:'media',name:'内容工作流',workspaceId:'02',patterns:['内容映射','内容工作流','视频出口'],runIds:['ctrun-demo-content-1'],
  summary:'设计和独立分区已落地，视频与文稿可手工交接。',next:'在派单前预览制作流程和模型分工。',milestones:[phase('架构设计',true),phase('文件分区与执行规则',true),phase('工作流模板'),phase('自动接力'),phase('多模态出口'),phase('首条成片')]},
- {id:'academy',name:'学习体验中心 · 学习体验',workspaceId:'02',patterns:['SA-02','【02.03 学习体验中心'],runIds:[],
+ {id:'academy',name:'Project Alpha · 体验优化',workspaceId:'02',patterns:['SA-02','【02.03 Project Alpha'],runIds:[],
  summary:'已形成语音、纸面识别和课程辅导样本。',next:'核对样本覆盖范围，区分模拟与真机结果。',milestones:[phase('样本复核'),phase('真机验证')]}
 ];
 function savedFocus(key, fallback) {

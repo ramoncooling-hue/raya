@@ -824,3 +824,65 @@ test('6. DSH readonly_review 审批放行：匹配 heldSha 推进至 delivered_p
   assert.ok(gemBody.error.trim().length > 0)
   assert.equal(app.store.getApproval(gemAp.id).status, 'pending')
 })
+
+test('7. 零交付纯失败票未处置时 /tear 被拒，经 nodes/resolve 标记 ignored 后允许本机同源 /tear 归档', async (t) => {
+  const env = makeTempEnv()
+  const app = createRayaServer(makeServerConfig(env))
+  const { port } = await app.listen()
+  const origin = `http://127.0.0.1:${port}`
+  t.after(async () => {
+    await app.close()
+    fs.rmSync(env.base, { recursive: true, force: true })
+  })
+
+  const rootFailOnly = 'ctrun-fail-only-disposed'
+  const seeded = seedAttempt(app, {
+    rootRunId: rootFailOnly,
+    runId: rootFailOnly,
+    taskId: 'task-fail-only-1',
+    sessionId: 'sess-fail-only-1',
+    worker: 'Gemini',
+    status: 'failed',
+    failedReason: 'spawn ENOENT',
+  })
+
+  // 未处置前，本机同源 /tear 必须被拒（LOCAL_RECEIPT_REVIEW_REQUIRED）
+  const tearBeforeRes = await fetch(`${origin}/api/v6/control-tower/runs/${rootFailOnly}/tear`, {
+    method: 'POST',
+    headers: { Origin: origin },
+  })
+  assert.equal(tearBeforeRes.status, 400)
+  const tearBeforeBody = await tearBeforeRes.json()
+  assert.equal(tearBeforeBody.ok, false)
+  assert.equal(tearBeforeBody.code, 'LOCAL_RECEIPT_REVIEW_REQUIRED')
+
+  // 经 nodes/resolve 标记为 ignored
+  const resolveRes = await fetch(`${origin}/api/v6/control-tower/nodes/resolve`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Origin: origin },
+    body: JSON.stringify({
+      runId: rootFailOnly,
+      nodeId: `ctev:${seeded.failEventId}`,
+      resolution: 'ignored',
+      reason: '派发阶段 ENOENT 崩溃，已人工忽略',
+    }),
+  })
+  assert.equal(resolveRes.status, 200)
+  const resolveBody = await resolveRes.json()
+  assert.equal(resolveBody.ok, true)
+
+  // 处置后允许本机同源 /tear 归档
+  const tearAfterRes = await fetch(`${origin}/api/v6/control-tower/runs/${rootFailOnly}/tear`, {
+    method: 'POST',
+    headers: { Origin: origin },
+  })
+  assert.equal(tearAfterRes.status, 200)
+  const tearAfterBody = await tearAfterRes.json()
+  assert.equal(tearAfterBody.ok, true)
+  assert.equal(tearAfterBody.archived, true)
+  assert.equal(tearAfterBody.readConfirmed, true)
+
+  const runAfter = app.controlTower.listRuns({ includeArchived: true }).runs.find((r) => r.id === rootFailOnly)
+  assert.ok(runAfter)
+  assert.equal(runAfter.archived, true)
+})

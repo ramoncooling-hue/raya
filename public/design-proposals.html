@@ -777,7 +777,7 @@ svg.ic { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.65; fi
 
 <script>
 (() => {
-  const PORTRAIT = '../../dsh-steward/lib/assets/steward-portrait.webp';
+  const PORTRAIT = '/assets/raya-portrait.webp';
   const img = document.getElementById('heroPortrait');
   img.src = PORTRAIT;
   img.onerror = () => { img.src = '/assets/raya-portrait.webp'; };
@@ -798,21 +798,21 @@ svg.ic { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.65; fi
       ],
     },
     {
-      id: '03', name: '03-能源EnterpriseAI与香港AI平台', status: 'unread',
-      summary: 'WorkBuddy 已完成「明早香港 AI 平台终审 1 页执行摘要」，待你查阅。',
+      id: '03', name: '03-industry-platform', status: 'unread',
+      summary: 'WorkBuddy 已完成「行业平台终审 1 页执行摘要」，待你查阅。',
       convs: [
-        { agent: 'WorkBuddy', title: '香港 AI 平台终审 1 页执行摘要', step: '已完成待阅', body: '已提炼「企业级多智能体架构」与「一厂双中心」双轨部署核心要点，可直接用于明早终审会。' },
+        { agent: 'WorkBuddy', title: '行业平台终审 1 页执行摘要', step: '已完成待阅', body: '已提炼「分层参考架构」与「多区域部署」双轨要点，可直接用于明早评审会。' },
       ],
     },
     {
-      id: '04', name: '04-知识桥融资路演', status: 'unread',
-      summary: 'DSH 已整理完「路演彩排高频 Q&A 提纲」，待你过目。',
+      id: '04', name: '04-industry-research', status: 'unread',
+      summary: 'DSH 已整理完「评审彩排高频 Q&A 提纲」，待你过目。',
       convs: [
-        { agent: 'DSH', title: '知识桥路演彩排 Q&A 提纲', step: '已完成待阅', body: '整理了 8 个高频投资人追问与财务应答口径。' },
+        { agent: 'DSH', title: '行业研究彩排 Q&A 提纲', step: '已完成待阅', body: '整理了 8 个高频追问与应答口径。' },
       ],
     },
     {
-      id: '05', name: '05-个人学习与周易笔记', status: 'idle',
+      id: '05', name: '05-learning-notes', status: 'idle',
       summary: '空闲（首页自动隐藏）',
       convs: [
         { agent: 'DSH', title: '周三课堂笔记归档', step: '已完成', body: '本周课堂笔记已整理归档。' },
@@ -821,17 +821,17 @@ svg.ic { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.65; fi
   ];
 
   const EVENTS = [
-    { id: 'e1', time: '10:00 – 11:30', title: '能源 EnterpriseAI 架构评审', loc: '会议室 3B · 腾讯会议', next: false, detail: '会前补充了省公司私有化部署边界要求，已同步至 03 文件夹。' },
-    { id: 'e2', time: '15:30 – 17:00', title: '知识桥融资路演 BP 内部彩排', loc: '创客空间 · 线上同步', next: true, detail: 'FA 提示重点准备单客户毛利与算力成本拆解两个追问，建议 15:15 提前过一遍财务页。' },
+    { id: 'e1', time: '10:00 – 11:30', title: '行业平台架构评审', loc: '会议室 3B · 线上会议', next: false, detail: '会前补充了部署边界要求，已同步至 03 文件夹。' },
+    { id: 'e2', time: '15:30 – 17:00', title: '行业研究 BP 内部彩排', loc: '协作空间 · 线上同步', next: true, detail: '建议提前过一遍关键假设与测算页。' },
     { id: 'e3', time: '17:15 – 18:00', title: 'Raya.app 桌面版与 8790 切换确认', loc: '本机工作台', next: false, detail: '集中 10 分钟处理 Codex 审批单即可。' },
     { id: 'e4', time: '19:00 – 20:30', title: '个人阅读与运动留白', loc: '个人时间', next: false, detail: '已为你保护晚间空档，非紧急事项留待明早外部桥汇总。' },
   ];
 
   let todos = [
     { id: 'g1', gate: true, title: '批准将 Raya.app 默认入口切换至 8790', sub: '02-raya-control-tower · Codex 待审批', due: '阻塞中', done: false },
-    { id: 't1', gate: false, title: '拍板知识桥 BP 单客户毛利测算口径', sub: '供 FA 补入路演 Q&A 备忘页', due: '今天 18:00', urgent: true, done: false },
-    { id: 't2', gate: false, title: '锁定下周二（12/16）赴港交通', sub: '14:00 现场会，需预留通关时间', due: '明晚前', urgent: false, done: false },
-    { id: 't3', gate: false, title: '确认省公司 EnterpriseAI 私有化部署边界', sub: '明确 2 项信创适配口径回复售前', due: '周五 17:00', urgent: false, done: false },
+    { id: 't1', gate: false, title: '拍板行业研究 BP 单位成本测算口径', sub: '补入 Q&A 备忘页', due: '今天 18:00', urgent: true, done: false },
+    { id: 't2', gate: false, title: '锁定下周二（12/16）评审会日程', sub: '14:00 现场会，预留准备时间', due: '明晚前', urgent: false, done: false },
+    { id: 't3', gate: false, title: '确认行业平台私有化部署边界', sub: '明确 2 项适配口径回复售前', due: '周五 17:00', urgent: false, done: false },
   ];
 
   let activeFolderId = '02';

@@ -1632,7 +1632,7 @@ export class RayaStore {
     if (sess.externalSid || learnPattern) {
       let pattern = null
       if (learnPattern && sess.title) {
-        // 提取可复用的前缀模式（如 "Antigravity · " / "超级Agent系统任务执行" / "coreA·gemini_"）
+        // 提取可复用的前缀模式（如 "Antigravity · " / "workspace-demo 任务执行" / "coreA·gemini_"）
         const t = String(sess.title).trim()
         const prefixHit = t.match(/^([A-Za-z]+ · |Raya重活\d*-|[^·\s]{2,16}·gemini_)/)
         if (prefixHit) pattern = prefixHit[1]

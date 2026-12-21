@@ -71,7 +71,7 @@ export function matchWorkspaceId({ cwd = '', title = '', workspaces = [] }) {
         return ws.id
       }
     }
-    // 2. cwd 中包含两位编号目录名（兼容标准路径 /04-知识图谱桥 与 DSH 编码路径 -Documents-07-~6D6A...）
+    // 2. cwd 中包含两位编号目录名（兼容标准路径 /04-project-alpha 与 DSH 编码路径 -Documents-07-~6D6A...）
     const decodedCwd = normCwd.replace(/~([0-9A-Fa-f]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     const numHit =
       decodedCwd.match(/\/(0[2-9]|1[0-2])-[^/]+/) ||
@@ -93,17 +93,17 @@ export function matchWorkspaceId({ cwd = '', title = '', workspaces = [] }) {
       }
     }
     const ALIAS_RULES = [
-      { id: '02', re: /超级\s*Agent|超级智能体|\bRaya\b/i },
-      { id: '03', re: /企业云/ },
-      { id: '04', re: /企业智能/ },
-      { id: '05', re: /行业客户A|行业客户A/ },
-      { id: '06', re: /知识图谱桥|妙物|OntoThink/i },
-      { id: '07', re: /协作项目/ },
-      { id: '08', re: /MakeSenseTo/i },
-      { id: '09', re: /\bMBA\b/i },
-      { id: '10', re: /学习体验/ },
-      { id: '11', re: /市场报告/ },
-      { id: '12', re: /能源|电力/ },
+      { id: '02', re: /\bRaya\b|workspace-demo/i },
+      { id: '03', re: /行业云|industry-cloud/i },
+      { id: '04', re: /行业研究|industry-research/i },
+      { id: '05', re: /Customer Alpha|account-alpha/i },
+      { id: '06', re: /OntoThink|knowledge-garden/i },
+      { id: '07', re: /collab-project|Collaboration Project/i },
+      { id: '08', re: /Project Beta/i },
+      { id: '09', re: /learning-notes|课程资料/i },
+      { id: '10', re: /academy|体验优化/i },
+      { id: '11', re: /market-report|市场报告/i },
+      { id: '12', re: /energy|utility/i },
     ]
     for (const rule of ALIAS_RULES) {
       if (rule.re.test(normTitle) && workspaces.some((w) => w.id === rule.id)) {
@@ -599,7 +599,7 @@ function findCwdFromGeminiBackup(taskDir) {
 }
 
 const GEMINI_DISPATCH_TITLE_RE =
-  /(·#\d{4}|超级Agent系统任务执行|Raya重活\d*|gemini_[a-z0-9_]+)/i
+  /(·#\d{4}|workspace-demo 任务执行|Raya重活\d*|gemini_[a-z0-9_]+)/i
 
 function cleanGeminiSidebarTitle(raw) {
   return normalizeTextTitle(

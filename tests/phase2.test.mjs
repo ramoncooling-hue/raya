@@ -15,14 +15,14 @@ function makeTempDir(prefix = 'raya-p2-') {
 
 test('parseDispatchCommand parses #workspace, @agent alias, and /write mode', () => {
   const reg = new AgentRegistry()
-  const r = parseDispatchCommand('#04 @wb /write 调研企业智能工程竞品', {
+  const r = parseDispatchCommand('#04 @wb /write 调研 Project Alpha 竞品', {
     resolveAgent: (tok) => reg.resolveAgent(tok),
   })
   assert.equal(r.ok, true)
   assert.equal(r.workspaceId, '04')
   assert.equal(r.agent, 'WorkBuddy')
   assert.equal(r.accessMode, 'write')
-  assert.equal(r.prompt, '调研企业智能工程竞品')
+  assert.equal(r.prompt, '调研 Project Alpha 竞品')
 
   const r2 = parseDispatchCommand('顺便看下今天的 Open Loops', {
     defaultWorkspaceId: '02',

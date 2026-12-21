@@ -41,7 +41,7 @@ test('Step 1.2: SessionImporter scans Antigravity/WorkBuddy/Codex/DSH read-only,
   try {
     const docsRoot = path.join(dir, 'docs')
     const ws02 = path.join(docsRoot, '02-raya-control-tower')
-    const ws04 = path.join(docsRoot, '04-知识桥融资路演')
+    const ws04 = path.join(docsRoot, '04-industry-research')
     mkdirSync(ws02, { recursive: true })
     mkdirSync(ws04, { recursive: true })
     writeFileSync(path.join(ws02, 'BRIEF.md'), '# 02\n', 'utf8')
@@ -63,7 +63,7 @@ test('Step 1.2: SessionImporter scans Antigravity/WorkBuddy/Codex/DSH read-only,
     wbDb.exec('CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, cwd TEXT, updated_at TEXT)')
     wbDb
       .prepare('INSERT INTO sessions (id, title, cwd, updated_at) VALUES (?, ?, ?, ?)')
-      .run('wb-sid-001', '知识图谱桥 BP 财务模型核对', ws04, '2026-12-11T08:00:00.000Z')
+      .run('wb-sid-001', '行业研究 BP 财务模型核对', ws04, '2026-12-11T08:00:00.000Z')
     wbDb.close()
 
     // 3. Mock Codex index + sessions dir
@@ -85,11 +85,11 @@ test('Step 1.2: SessionImporter scans Antigravity/WorkBuddy/Codex/DSH read-only,
     )
 
     // 4. Mock DSH sessions
-    const dshDir = path.join(dir, 'dsh-sessions', '04-知识桥融资路演', 'dsh-s1')
+    const dshDir = path.join(dir, 'dsh-sessions', '04-industry-research', 'dsh-s1')
     mkdirSync(dshDir, { recursive: true })
     writeFileSync(
       path.join(dshDir, 'meta.json'),
-      JSON.stringify({ id: 'dsh-ext-01', title: '路演 Q&A 巡检', cwd: ws04 }),
+      JSON.stringify({ id: 'dsh-ext-01', title: '行业研究 Q&A 巡检', cwd: ws04 }),
       'utf8',
     )
 
@@ -147,7 +147,7 @@ test('Step 1.3: scanGeminiAppSessions excludes dispatched pool slots, maps pinne
     const ws03 = path.join(docsRoot, '03-indie-saas')
     const ws06 = path.join(docsRoot, '06-knowledge-garden')
     const ws07 = path.join(docsRoot, '07-collab-project')
-    const ws12 = path.join(docsRoot, '12-能源行业工作')
+    const ws12 = path.join(docsRoot, '12-energy-project')
     for (const p of [ws02, ws03, ws06, ws07, ws12]) mkdirSync(p, { recursive: true })
 
     // 1. Mock conv_pool.json (dispatched by Antigravity via gemini-app-run)
@@ -175,10 +175,10 @@ test('Step 1.3: scanGeminiAppSessions excludes dispatched pool slots, maps pinne
 
     // 3. Mock gemini-ax-helper sidebar dump (pinned native + dispatched slot + normal native)
     const sidebarDumpText = [
-      '- AXButton | id=sidebar.conversation.c_direct02 | desc=协作项目 2.0 AI 工作助理设计，已固定 | acts=AXShowMenu,AXPress',
-      '- AXButton | id=sidebar.conversation.c_pin03 | desc=企业云人工能力中心业务梳理，已固定 | acts=AXShowMenu,AXPress',
-      '- AXButton | id=sidebar.conversation.c_pin06 | desc=妙物UIUE，已固定 | acts=AXShowMenu,AXPress',
-      '- AXButton | id=sidebar.conversation.c_pin12 | desc=电力节能项目业务梳理，已固定 | acts=AXShowMenu,AXPress',
+      '- AXButton | id=sidebar.conversation.c_direct02 | desc=collab project 2.0 AI 工作助理设计，已固定 | acts=AXShowMenu,AXPress',
+      '- AXButton | id=sidebar.conversation.c_pin03 | desc=行业云方案业务梳理，已固定 | acts=AXShowMenu,AXPress',
+      '- AXButton | id=sidebar.conversation.c_pin06 | desc=OntoThink UI 设计，已固定 | acts=AXShowMenu,AXPress',
+      '- AXButton | id=sidebar.conversation.c_pin12 | desc=energy project 业务梳理，已固定 | acts=AXShowMenu,AXPress',
       '- AXButton | id=sidebar.conversation.c_pool01 | desc=“coreA·gemini_coreA_bac·#3638”，准备就绪 | acts=AXShowMenu,AXPress',
       '- AXButton | id=sidebar.conversation.c_manual03 | desc=随手问的一个问题 | acts=AXShowMenu,AXPress',
     ].join('\n')

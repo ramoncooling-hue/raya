@@ -16,9 +16,9 @@ test('AgentRegistry: loads bundled agents.json, merges user override, parses env
   const dir = makeTempDir()
   try {
     const envFile = path.join(dir, 'custom.env')
-    writeFileSync(envFile, '# comment\nexport CUSTOM_API_KEY="sk-test-123"\nMODEL_NAME=demo\n', { mode: 0o600 })
+    writeFileSync(envFile, '# comment\nexport CUSTOM_API_KEY="demo-placeholder"\nMODEL_NAME=demo\n', { mode: 0o600 })
     const parsed = parseEnvFile(envFile)
-    assert.equal(parsed.env.CUSTOM_API_KEY, 'sk-test-123')
+    assert.equal(parsed.env.CUSTOM_API_KEY, 'demo-placeholder')
     assert.equal(parsed.env.MODEL_NAME, 'demo')
 
     const userCfg = path.join(dir, 'agents.json')

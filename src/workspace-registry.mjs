@@ -1,4 +1,4 @@
-// FS-Native 工作区真相索引器（唯一真相源：01-总控规范/MATTERS.md + 已登记的主工作区）
+// FS-Native 工作区真相索引器（唯一真相源：01-workspace/MATTERS.md + 已登记的主工作区）
 // 替代旧版 lib/workspace-resolver.mjs 的模糊关键词猜测逻辑
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync, renameSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -8,18 +8,18 @@ const STANDARD_DIRS = ['01-inputs', '02-work', '03-deliverables', '99-archive']
 
 // 默认事项目录清单（当受沙箱限制只挂载了单个工作区时，自动优雅降级显示其余事项为外部引用）
 const DEFAULT_MATTERS = [
-  { id: '02', name: '02-raya-control-tower', desc: 'Raya 主工作区。默认主线为 Raya 控制塔、调度、督办、验收、通道和底座。产品板块包括协作项目、MakeSenseTo、学习体验中心' },
-  { id: '04', name: '04-industry-research', desc: '企业 AI 工程主线。业务板块包括企业云业务、行业客户A、能源行业、市场报告' },
+  { id: '02', name: '02-raya-control-tower', desc: 'Raya 主工作区。默认主线为 Raya 控制塔、调度、督办、验收、通道和底座。' },
+  { id: '04', name: '04-industry-research', desc: '行业研究主线。业务板块包括行业研究、市场报告' },
   { id: '06', name: '06-knowledge-garden', desc: '知识图谱桥 OntoThink 产品研发、商业计划书与品牌资产' },
-  { id: '09', name: '09-learning-notes', desc: 'MBA 课程资料、作业与学习笔记' },
+  { id: '09', name: '09-learning-notes', desc: '课程资料、作业与学习笔记' },
 ]
 
 const LEGACY_06 = DEFAULT_MATTERS.find((d) => d.id === '06')
 
 const EXPLICIT_NEW_MEDIA = {
   id: '13',
-  name: '13-media-studio',
-  desc: '新媒体工作区（来自 01-总控规范/MATTERS.md 显式登记）',
+  name: '13-content-studio',
+  desc: '内容工作区（来自 01-workspace/MATTERS.md 显式登记）',
 }
 
 export class WorkspaceRegistry {
@@ -41,11 +41,11 @@ export class WorkspaceRegistry {
 
   #hasExplicitNewMediaRegistration(raw) {
     if (!raw) return false
-    return /^\s*\|\s*06\s*\|\s*新媒体\s*\|\s*`13`\s*\|/m.test(raw)
+    return /^\s*\|\s*06\s*\|\s*内容\s*\|\s*`13`\s*\|/m.test(raw)
   }
 
   #readMattersRaw() {
-    const mattersFile = path.join(this.docsRoot, '01-总控规范', 'MATTERS.md')
+    const mattersFile = path.join(this.docsRoot, '01-workspace', 'MATTERS.md')
     return this.#safeRead(mattersFile)
   }
 
@@ -61,7 +61,7 @@ export class WorkspaceRegistry {
       } catch { /* 目录可能尚未创建 */ }
     }
 
-    // 禁止 13-media-studio 落到非 13 的 ID，禁止旧 06 被覆盖为其他目录
+    // 禁止 13-content-studio 落到非 13 的 ID，禁止旧 06 被覆盖为其他目录
     if (wsName === EXPLICIT_NEW_MEDIA.name && wsId !== EXPLICIT_NEW_MEDIA.id) return null
     if (wsId === LEGACY_06.id && wsName !== LEGACY_06.name) return null
 
@@ -178,7 +178,7 @@ export class WorkspaceRegistry {
     return direct
   }
 
-  // 解析 01-总控规范/MATTERS.md；不可读时扫描目录并合并默认注册表
+  // 解析 01-workspace/MATTERS.md；不可读时扫描目录并合并默认注册表
   listWorkspaces() {
     const raw = this.#readMattersRaw()
     const discovered = new Map()
@@ -189,11 +189,11 @@ export class WorkspaceRegistry {
       while ((m = re.exec(raw))) {
         const id = m[1]
         const fullName = `${m[1]}-${m[2]}`
-        // 13-media-studio 走显式 ID 13 映射，绝不参与旧 06 抢占
+        // 13-content-studio 走显式 ID 13 映射，绝不参与旧 06 抢占
         if (fullName === EXPLICIT_NEW_MEDIA.name) continue
         if (id === LEGACY_06.id && fullName !== LEGACY_06.name) continue
         if (!discovered.has(id)) {
-          discovered.set(id, { id, name: fullName, desc: '来自 01-总控规范/MATTERS.md' })
+          discovered.set(id, { id, name: fullName, desc: '来自 01-workspace/MATTERS.md' })
         }
       }
     }
@@ -219,7 +219,7 @@ export class WorkspaceRegistry {
     if (raw.includes('<!-- Raya 旧版路径兼容') ||
         DEFAULT_MATTERS.slice(1).every(d => existsSync(path.join(this.docsRoot, d.name)))) {
       for (const [id, entry] of discovered) {
-        if (['03-indie-saas', '05-knowledge-garden', '04-企业智能工程', '06-knowledge-garden', '09-learning-notes'].includes(entry.name) ||
+        if (['03-indie-saas', '05-knowledge-garden', '04-industry-research', '06-knowledge-garden', '09-learning-notes'].includes(entry.name) ||
             DEFAULT_MATTERS.some(d => d.name === entry.name)) discovered.delete(id)
       }
     }
@@ -230,7 +230,7 @@ export class WorkspaceRegistry {
       if (!discovered.has(d.id)) discovered.set(d.id, d)
     }
 
-    // 显式映射 13-media-studio -> ID 13：仅在真实目录且非软链、MATTERS.md 显式登记且 13 未被抢占时加入
+    // 显式映射 13-content-studio -> ID 13：仅在真实目录且非软链、MATTERS.md 显式登记且 13 未被抢占时加入
     const newMediaDir = path.join(this.docsRoot, EXPLICIT_NEW_MEDIA.name)
     const hasNewMediaReg = this.#hasExplicitNewMediaRegistration(raw)
     const hasRealNewMediaDir = this.#isRealDirectory(newMediaDir)

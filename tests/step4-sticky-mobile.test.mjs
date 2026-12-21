@@ -20,7 +20,7 @@ test('Step 4: Sticky mobile thread resolution prevents blind new sessions, confi
   const dir = makeTempDir()
   try {
     const docsRoot = path.join(dir, 'docs')
-    const ws04 = path.join(docsRoot, '04-知识桥融资路演')
+    const ws04 = path.join(docsRoot, '04-industry-research')
     mkdirSync(ws04, { recursive: true })
     writeFileSync(path.join(ws04, 'BRIEF.md'), '# 04\n', 'utf8')
 
@@ -33,7 +33,7 @@ test('Step 4: Sticky mobile thread resolution prevents blind new sessions, confi
       id: 'sess-04-wb-existing',
       workspaceId: '04',
       agent: 'WorkBuddy',
-      title: '知识桥融资路演 BP 财务页优化',
+      title: '行业研究 BP 财务页优化',
       state: createInitialSessionState(),
     })
 
@@ -90,10 +90,10 @@ test('Step 4: Sticky mobile thread resolution prevents blind new sessions, confi
     assert.equal(createdNew.length, 0)
     assert.equal(sentToExisting.length, 1)
 
-    // 2. 口语化高置信度指令（L1 粘性续接）-> 自动归位到 #04 知识桥融资路演原会话
+    // 2. 口语化高置信度指令（L1 粘性续接）-> 自动归位到 #04 行业研究原会话
     const r2 = await gateway.handleIncomingMessage({
       eventId: 'ev-s4-2',
-      text: '知识桥融资路演 BP 财务页加一页竞品估值对比',
+      text: '行业研究 BP 财务页加一页竞品估值对比',
     })
     assert.equal(r2.ok, true)
     assert.equal(r2.action, 'resume')
@@ -140,7 +140,7 @@ test('Step 4: Sticky mobile thread resolution prevents blind new sessions, confi
       workspaceId: '04',
       agent: 'Antigravity',
       sessionId: 'sess-04-agy',
-      summary: '已完成路演 BP 叙事架构规划',
+      summary: '已完成行业研究 BP 叙事架构规划',
       touchedFiles: ['03-deliverables/bp_plan.md'],
       durationMs: 1200,
     })

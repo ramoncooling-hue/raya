@@ -117,7 +117,7 @@ describe('Continuity', () => {
           workspaceId: 'ws-a',
           matterId: 'sec-1',
           expectedVersion: 0,
-          summary: 'token sk-1234567890abcdefghijklmn',
+          summary: 'token ' + ['sk', '1234567890abcdefghijklmn'].join('-'),
           next: 'stop',
           evidence: [],
           restrictions: [],

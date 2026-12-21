@@ -67,7 +67,7 @@ test('跨事项迟到响应不串页，错误归属的响应不可保存',async(
   click('snap-save','media')
   assert.equal(requests.length,2)
   assert.doesNotMatch(view(),/测试证据|续聊提要/)
-  assert.match(view(),/新媒体工作流/)
+  assert.match(view(),/内容工作流/)
 })
 test('权重决定进度，决策卡只查阅有明确审批内容的原票',()=>{
   const {ctx}=fixture()
