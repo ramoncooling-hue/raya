@@ -11,6 +11,8 @@
 ## What's New — 2026-12-21
 
 - **Native macOS Notch Dynamic Island (`RayaCompanion.app` v4.0.0 + `/island` + `/api/v6/control-tower/island-state`)**: A borderless physical-notch island rendered in pure black with a symmetric three-column Grid locked to the built-in notch, a 5-second vertical ticker carousel, minimal light-surface **Agent Pulse** cards, a short card that auto-dismisses after 6 seconds, one-click approve / tear-and-archive actions synced with the control tower, and direct jump back to the command center.
+
+![Native macOS Notch Dynamic Island (demo data)](./docs/screenshots/08-notch-dynamic-island.png)
 - **Matter Progress & Versioned Local Snapshots**: Aggregate milestone progress per matter (weighted percentages or completion counts), with versioned local snapshots and a read-only continuation brief.
 - **Dispatch Preflight & Cooldown Guard**: Recheck desktop windows and cooldown before dispatch so missing-window empty receipts and silent mis-dispatches are prevented.
 - **Multi-Branch QA Closeout & Disposed-Failure Folding**: Evidence-bound technical closeout for multi-branch work, graceful folding of disposed historical failures while preserving audit facts, plus fixes for unmatched auto-review deadlocks and legacy-accepted archive unlocking.
