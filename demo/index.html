@@ -5579,7 +5579,7 @@
       function normalizeIssuerDisplay(raw) {
         const s = String(raw || '').trim().toLowerCase();
         if (!s || s === '未记录' || s === 'unknown' || s === 'unrecorded' || s === 'none') return UNKNOWN_ISSUER_LABEL;
-        if (s === 'ramon' || s === 'human' || s === 'user' || s === 'raya-app-manual') return 'Ramon';
+        if (s === 'owner' || s === 'human' || s === 'user' || s === 'raya-app-manual') return 'Owner';
         if (s.includes('antigravity') || s === 'ag' || s === 'chief') return 'Antigravity';
         if (s.includes('gemini')) return 'Gemini';
         if (s.includes('dsh') || s.includes('claude')) return 'DSH';
@@ -5592,7 +5592,7 @@
 
       function isNonAgentIssuer(raw) {
         const norm = normalizeIssuerDisplay(raw);
-        return norm === 'Ramon' || norm === UNKNOWN_ISSUER_LABEL;
+        return norm === 'Owner' || norm === UNKNOWN_ISSUER_LABEL;
       }
 
       function getRunIssuerDisplay(run) {
@@ -6269,8 +6269,8 @@
         const sizeCls = opts.size || 'md';
         const extraCls = opts.extraCls || '';
         const issuerNorm = normalizeIssuerDisplay(agentRaw);
-        if (issuerNorm === 'Ramon' || issuerNorm === UNKNOWN_ISSUER_LABEL) {
-          const svg = issuerNorm === 'Ramon'
+        if (issuerNorm === 'Owner' || issuerNorm === UNKNOWN_ISSUER_LABEL) {
+          const svg = issuerNorm === 'Owner'
             ? '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" rx="8" fill="var(--bg-subtle)"/><circle cx="16" cy="11.5" r="4.5" fill="var(--fg-secondary)"/><path d="M8.5 25c0-4.2 3.4-7.2 7.5-7.2s7.5 3 7.5 7.2" fill="none" stroke="var(--fg-secondary)" stroke-width="2.4" stroke-linecap="round"/></svg>'
             : '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" rx="8" fill="var(--bg-subtle)"/><circle cx="16" cy="16" r="8" fill="none" stroke="var(--fg-muted)" stroke-width="2"/><path d="M13.5 13.5a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.1-2.5 3.7" fill="none" stroke="var(--fg-muted)" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="21.5" r="1.2" fill="var(--fg-muted)"/></svg>';
           return `<span class="agent-icon ${sizeCls} ${extraCls}" title="${esc(opts.title || issuerNorm)}">
@@ -11016,7 +11016,7 @@
               workspaceId: dispatchModalState.wsMode === 'existing' ? wsId : '',
               newFolderName: dispatchModalState.wsMode === 'new' ? newFolderName : '',
               agent: dispatchModalState.agent,
-              issuer: 'Ramon',
+              issuer: 'Owner',
               issuerSource: 'raya-app-manual',
               title,
               prompt,

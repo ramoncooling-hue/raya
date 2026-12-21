@@ -1,4 +1,4 @@
-// 知识图谱桥（KnowledgeBridge）知识衔接层与上下文包自动构建单测
+// 知识图谱桥（OntoThink）知识衔接层与上下文包自动构建单测
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -26,7 +26,7 @@ function makeFixture() {
     [
       '# 02-raya-control-tower Brief',
       '',
-      'Raya 3.0 作为统一的多 Agent 编排底座，负责把 DSH、Codex、WorkBuddy 与知识图谱桥（KnowledgeBridge）知识衔接层打通。',
+      'Raya 3.0 作为统一的多 Agent 编排底座，负责把 DSH、Codex、WorkBuddy 与知识图谱桥（OntoThink）知识衔接层打通。',
       '核心目标：append-only 知识事件落盘、断点续传确认、以及跨 Agent 上下文包自动构建。',
     ].join('\n'),
     'utf8',
@@ -55,7 +55,7 @@ function makeFixture() {
   // 4 篇 mock Wiki 文档（测试最多只取 3 篇且单篇截断 <= 400 字）
   writeFileSync(
     path.join(wikiRoot, 'concepts', 'ontothink-architecture.md'),
-    `# OntoThink 知识衔接架构\n\n知识图谱桥（KnowledgeBridge）采用 append-only JSONL 记录高价值协同事件。${'知识上下文细节。'.repeat(80)}`,
+    `# OntoThink 知识衔接架构\n\n知识图谱桥（OntoThink）采用 append-only JSONL 记录高价值协同事件。${'知识上下文细节。'.repeat(80)}`,
     'utf8',
   )
   writeFileSync(
@@ -142,7 +142,7 @@ test('OntoThinkBridge: 事件落盘、去重与 sinceSeq / workspaceId / unacked
       workspaceId: '06',
       approvalId: 'ap-9',
       agent: 'DSH',
-      title: '知识桥知识提案审批',
+      title: '知识图谱桥知识提案审批',
       decision: 'approve',
       reason: '通过入库',
     })
@@ -357,7 +357,7 @@ test('HTTP E2E: /api/v6/orch/done 自动入库 + /api/v6/ontothink/events、ack�
         workspaceId: '02',
         fromSessionId: 'sess-main-ot',
         toAgent: 'Codex',
-        title: '知识桥衔接层开发',
+        title: '知识图谱桥衔接层开发',
         spec: '实现 OntoThinkBridge 与 HTTP 接口',
         writeScope: 'read-only',
       }),
@@ -371,7 +371,7 @@ test('HTTP E2E: /api/v6/orch/done 自动入库 + /api/v6/ontothink/events、ack�
       body: JSON.stringify({
         taskId: dispatched.task.id,
         dispatchId: dispatched.dispatch.id,
-        summary: '已完成知识桥知识衔接层开发',
+        summary: '已完成知识图谱桥知识衔接层开发',
         files: ['src/ontothink-bridge.mjs', 'src/server.mjs'],
       }),
     })
@@ -389,7 +389,7 @@ test('HTTP E2E: /api/v6/orch/done 自动入库 + /api/v6/ontothink/events、ack�
     assert.equal(ev.taskId, dispatched.task.id)
     assert.equal(ev.dispatchId, dispatched.dispatch.id)
     assert.equal(ev.agent, 'Codex')
-    assert.equal(ev.summary, '已完成知识桥知识衔接层开发')
+    assert.equal(ev.summary, '已完成知识图谱桥知识衔接层开发')
     assert.deepEqual(ev.files, ['src/ontothink-bridge.mjs', 'src/server.mjs'])
     assert.equal(ev.acked, false)
 
@@ -437,7 +437,7 @@ test('HTTP E2E: /api/v6/orch/done 自动入库 + /api/v6/ontothink/events、ack�
     assert.equal(pack.ok, true)
     assert.equal(pack.workspaceId, '02')
     assert.ok(pack.charCount <= 1800)
-    assert.match(pack.markdown, /已完成知识桥知识衔接层开发/)
+    assert.match(pack.markdown, /已完成知识图谱桥知识衔接层开发/)
     assert.match(pack.markdown, /02-raya-control-tower Brief/)
     assert.ok(pack.sources.some((s) => s.kind === 'wiki'))
     assert.ok(pack.sources.some((s) => s.kind === 'ontothink_events'))
@@ -497,7 +497,7 @@ test('HTTP E2E: /api/v6/orch/gate/:id/resolve 自动触发 orch.gate_resolved �
         body: JSON.stringify({
           taskId: dispatched.task.id,
           dispatchId: dispatched.dispatch.id,
-          question: '是否允许同步门禁决议到知识桥？',
+          question: '是否允许同步门禁决议到知识图谱桥？',
         }),
       })
     ).json()
@@ -505,7 +505,7 @@ test('HTTP E2E: /api/v6/orch/gate/:id/resolve 自动触发 orch.gate_resolved �
     const resolvedRes = await fetch(`${base}/api/v6/orch/gate/${gate.approval.id}/resolve`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ decision: 'approved', reason: '允许同步至知识桥事件流' }),
+      body: JSON.stringify({ decision: 'approved', reason: '允许同步至知识图谱桥事件流' }),
     })
     assert.equal(resolvedRes.status, 200)
 
@@ -513,7 +513,7 @@ test('HTTP E2E: /api/v6/orch/gate/:id/resolve 自动触发 orch.gate_resolved �
     assert.equal(ev1.events.length, 1)
     assert.equal(ev1.events[0].type, 'orch.gate_resolved')
     assert.equal(ev1.events[0].seq, 1)
-    assert.match(ev1.events[0].summary, /允许同步至知识桥事件流/)
+    assert.match(ev1.events[0].summary, /允许同步至知识图谱桥事件流/)
 
     // 接着完工，测试 sinceSeq=1 增量拉取只返回第 2 条
     await fetch(`${base}/api/v6/orch/done`, {

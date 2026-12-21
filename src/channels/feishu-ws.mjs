@@ -287,6 +287,7 @@ export class FeishuWsChannel {
     }
     const eventId = data?.event_id || data?.message?.message_id || ''
     const messageId = data?.message?.message_id || ''
+    const chatId = data?.message?.chat_id || ''
     const replyToMessageId = data?.message?.parent_id || data?.message?.root_id || null
     let text = ''
     try {
@@ -305,16 +306,45 @@ export class FeishuWsChannel {
           messageId,
           replyToMessageId,
           userId: senderOpenId,
+          chatId,
           text,
         })
-        if (res && res.ok && !res.duplicate && (res.action === 'dispatched' || res.action === 'resume' || res.action === 'steer') && res.session) {
-          await this.notify('receipt', {
+        if (
+          res &&
+          res.ok &&
+          !res.duplicate &&
+          (res.action === 'dispatched' || res.action === 'resume' || res.action === 'steer' || res.action === 'handoff') &&
+          res.session
+        ) {
+          const receiptRes = await this.notify('receipt', {
             workspaceId: res.session.workspaceId,
             agent: res.session.agent,
             accessMode: res.session.accessMode,
             sessionId: res.session.id,
+            matterId: res.session.matterId,
+            version: res.session.version,
             prompt: res.parsed?.prompt || text,
+            userId: this.config.allowedOpenId,
+            chatId,
           })
+          if (
+            receiptRes &&
+            receiptRes.ok === true &&
+            receiptRes.messageId &&
+            this.gateway &&
+            typeof this.gateway.bindMessageSession === 'function'
+          ) {
+            this.gateway.bindMessageSession({
+              channel: 'feishu',
+              userId: this.config.allowedOpenId,
+              chatId: receiptRes.chatId || chatId,
+              messageId: receiptRes.messageId,
+              sessionId: res.session.id,
+              workspaceId: res.session.workspaceId,
+              matterId: res.session.matterId,
+              version: res.session.version,
+            })
+          }
         }
       } catch { /* logged via gateway */ }
     })
@@ -364,10 +394,10 @@ export class FeishuWsChannel {
     }
   }
 
-  async notify(kind, payload) {
+  async notify(kind, payload = {}) {
     const card = buildFeishuCard(kind, payload)
     if (!this.client || !this.config.allowedOpenId) {
-      return { skipped: true, reason: 'client_not_connected', card }
+      return { ok: false, skipped: true, reason: 'client_not_connected', card }
     }
     const resp = await this.client.im.message.create({
       params: { receive_id_type: 'open_id' },
@@ -377,8 +407,15 @@ export class FeishuWsChannel {
         content: JSON.stringify(card),
       },
     })
+    if (resp && typeof resp.code === 'number' && resp.code !== 0) {
+      return { ok: false, code: resp.code, error: resp.msg || 'feishu_send_failed' }
+    }
     const messageId = resp?.data?.message_id || null
-    return { ok: true, messageId }
+    const chatId = resp?.data?.chat_id || payload.chatId || ''
+    if (!messageId) {
+      return { ok: false, error: 'missing_message_id', chatId }
+    }
+    return { ok: true, messageId, chatId, userId: this.config.allowedOpenId }
   }
 
   async start() {

@@ -353,7 +353,8 @@ test('ControlTower.listRuns(): Source B 与 Source C 同 conv_id 零重复，支
     const withArch = ct.listRuns({ includeArchived: true }).runs.find((r) => r.id === manualRun.id)
     assert.ok(withArch)
     assert.equal(withArch.archived, true)
-    assert.equal(withArch.statusLabel, '已验收')
+    assert.equal(withArch.statusLabel, '手动执行中')
+    assert.equal(withArch.accepted,false,'归档不能代签或改写仍在执行的原生会话')
 
     const restoreRes = ct.restoreRun(manualRun.id)
     assert.equal(restoreRes.ok, true)

@@ -63,7 +63,7 @@ test('Step 1.2: SessionImporter scans Antigravity/WorkBuddy/Codex/DSH read-only,
     wbDb.exec('CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, cwd TEXT, updated_at TEXT)')
     wbDb
       .prepare('INSERT INTO sessions (id, title, cwd, updated_at) VALUES (?, ?, ?, ?)')
-      .run('wb-sid-001', '知识桥 BP 财务模型核对', ws04, '2026-12-11T08:00:00.000Z')
+      .run('wb-sid-001', '知识图谱桥 BP 财务模型核对', ws04, '2026-12-11T08:00:00.000Z')
     wbDb.close()
 
     // 3. Mock Codex index + sessions dir
@@ -145,7 +145,7 @@ test('Step 1.3: scanGeminiAppSessions excludes dispatched pool slots, maps pinne
     const docsRoot = path.join(dir, 'Documents')
     const ws02 = path.join(docsRoot, '02-raya-control-tower')
     const ws03 = path.join(docsRoot, '03-indie-saas')
-    const ws06 = path.join(docsRoot, '06-design-system')
+    const ws06 = path.join(docsRoot, '06-knowledge-garden')
     const ws07 = path.join(docsRoot, '07-collab-project')
     const ws12 = path.join(docsRoot, '12-能源行业工作')
     for (const p of [ws02, ws03, ws06, ws07, ws12]) mkdirSync(p, { recursive: true })
@@ -254,7 +254,7 @@ test('Step 1.5: scanAntigravitySessions reads conversation_summaries.db (native 
       )
     `)
 
-    const cjkUri = 'file://$HOME/Documents/02-raya-%E6%8E%A7%E5%88%B6%E5%A1%94'
+    const cjkUri = 'file:///Users/tester/Documents/02-raya-control-tower'
     const insert = db.prepare(`
       INSERT INTO conversation_summaries
       (conversation_id, title, preview, last_modified_time, workspace_uris, source, app_data_dir, nesting_depth, killed)
@@ -293,7 +293,7 @@ test('Step 1.5: scanAntigravitySessions reads conversation_summaries.db (native 
     assert.ok(deskItem)
     assert.equal(deskItem.title, 'Raya 与 AGV 会话对齐方案')
     assert.equal(deskItem.nativeChannel, 'agv-desktop')
-    assert.equal(deskItem.cwd, '$HOME/Documents/02-raya-控制塔')
+    assert.equal(deskItem.cwd, '/Users/tester/Documents/02-raya-control-tower')
     assert.equal(cliItem.title, '检查部署脚本状态')
     assert.equal(cliItem.nativeChannel, 'agv-cli')
     assert.equal(cliItem.messages.length, 2)

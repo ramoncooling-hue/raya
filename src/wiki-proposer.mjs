@@ -1,4 +1,4 @@
-// local-wiki 知识回写通道（严格 propose-only：只写 proposals/ 提案目录，严禁直接覆盖 wiki/ 正式页）
+// 00-LLMWiki 知识回写通道（严格 propose-only：只写 proposals/ 提案目录，严禁直接覆盖 wiki/ 正式页）
 import { existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
 import path from 'node:path'
 
@@ -15,8 +15,8 @@ export function resolveProposalsDir({ docsRoot, proposalsDir } = {}) {
   if (proposalsDir) return proposalsDir
   if (process.env.RAYA_WIKI_PROPOSALS_DIR) return process.env.RAYA_WIKI_PROPOSALS_DIR
   const root = docsRoot || ''
-  const preferred = path.join(root, 'local-wiki', 'kb', 'proposals')
-  const alt = path.join(root, 'LLMWiki', 'wiki', 'proposals')
+  const preferred = path.join(root, '00-LLMWiki', 'LLM wiki', 'proposals')
+  const alt = path.join(root, 'LLMWiki', 'LLM wiki', 'proposals')
   if (existsSync(path.dirname(preferred))) return preferred
   if (existsSync(path.dirname(alt))) return alt
   return preferred

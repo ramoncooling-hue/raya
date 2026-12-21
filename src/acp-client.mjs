@@ -89,11 +89,19 @@ export function runAcpTurn({
   model = null,
   resumeSid = null,
   turnTimeoutMs = 10 * 60 * 1000,
+  setupOnlyTimeout = false,
   onSpawn,
   onStep,
   onPermissionRequest,
   killGroup,
+  strictReceiptReview = null, // internal owned review only
+  onNativeAccepted = null,
+  onNativeDelivery = null,
 }) {
+  if(strictReceiptReview && (typeof prompt!=='string'||!prompt.trim())) {
+    strictReceiptReview.onFailure?.({stage:'launcher',disposition:'not_sent'})
+    return Promise.reject(new Error('RECEIPT_REVIEW_PROMPT_REQUIRED'))
+  }
   return new Promise((resolve, reject) => {
     const startedAt = Date.now()
     const child = spawn(command, args, {
@@ -109,12 +117,14 @@ export function runAcpTurn({
     let rpcSeq = 0
     const pendingRpc = new Map() // id -> { resolve, reject, method }
     let stdoutBuf = ''
-    let stderrText = ''
+    let stderrText = '',reviewStderrTail='',reviewPolicyLines=[]
     let muteReplay = false
     let finished = false
     let sessionId = resumeSid || ''
     const answerParts = ['']
-    let lastChunkEmitAt = 0
+    let lastChunkEmitAt = 0,receiptPromptSent=false,receiptReviewStarted=false,receiptReply='',ownedNativeAck=false
+    let observedModel=null
+    let reviewStage="initialize", reviewMayHaveSent=false, reviewTerminal=false
 
     const cleanup = () => {
       if (timer) clearTimeout(timer)
@@ -125,6 +135,14 @@ export function runAcpTurn({
     const failAll = (err) => {
       if (finished) return
       finished = true
+      if(strictReceiptReview?.onFailure){
+        try{strictReceiptReview.onFailure({stage:reviewStage,
+          disposition:reviewTerminal?'provider_terminal':reviewMayHaveSent?'unknown':'not_sent',
+          code:/^RECEIPT_REVIEW_[A-Z_]+$/.test(err?.message||'')?err.message:
+            /ACP .*失败/.test(err?.message||'')?'ACP_PROVIDER_REJECTED':
+            /鉴权/.test(err?.message||'')?'ACP_AUTHENTICATION_ERROR':
+            /提前退出/.test(err?.message||'')?'ACP_PROCESS_EXITED':'ACP_CONNECTION_ERROR'})}catch{}
+      }
       cleanup()
       for (const { reject: r } of pendingRpc.values()) r(err)
       pendingRpc.clear()
@@ -134,7 +152,7 @@ export function runAcpTurn({
     const timer =
       turnTimeoutMs > 0
         ? setTimeout(() => {
-            failAll(new Error(`ACP 超时熔断（>${Math.round(turnTimeoutMs / 1000)}s），已清理进程组`))
+            failAll(new Error(setupOnlyTimeout ? 'ACP 握手/会话初始化已超过既有时限；尚未发送任务' : `ACP 超时熔断（>${Math.round(turnTimeoutMs / 1000)}s），已清理进程组`))
           }, turnTimeoutMs)
         : null
     if (timer && typeof timer.unref === 'function') timer.unref()
@@ -162,6 +180,30 @@ export function runAcpTurn({
       if (method === 'session/update' && !muteReplay) {
         const update = params.update || {}
         const kind = update.sessionUpdate
+        if(strictReceiptReview){
+          if(params.sessionId!==sessionId||!receiptPromptSent)return
+          if(kind==='tool_call'||kind==='tool_call_update')
+            return failAll(new Error('RECEIPT_REVIEW_TOOL_NOT_ALLOWED'))
+          if(['agent_message_chunk','agent_thought_chunk'].includes(kind)&&update.content?.type==='text'){
+            const text=String(update.content.text||'')
+            if(text.trim()&&!receiptReviewStarted){
+              if(strictReceiptReview.onStarted(sessionId)!==true)return failAll(new Error('RECEIPT_REVIEW_ASSIGNMENT_EXPIRED'))
+              receiptReviewStarted=true
+            }
+            // Native thought activity proves execution, but is never stored or displayed.
+            if(kind==='agent_thought_chunk')return
+            receiptReply+=text
+            if(Buffer.byteLength(receiptReply)>16*1024)return failAll(new Error('RECEIPT_REVIEW_REPLY_TOO_LONG'))
+          }
+          return
+        }
+        if(onNativeAccepted&&(!receiptPromptSent||!sessionId||params.sessionId!==sessionId))return
+        if(onNativeAccepted&&!ownedNativeAck&&(
+           (kind==='tool_call'&&update.toolCallId)||
+           (['agent_message_chunk','agent_thought_chunk'].includes(kind)&&update.content?.type==='text'&&
+             typeof update.content.text==='string'&&update.content.text.trim()))){
+          ownedNativeAck=true;onNativeAccepted({sid:sessionId})
+        }
         if (kind === 'agent_message_chunk' && update.content && update.content.type === 'text') {
           const chunk = String(update.content.text || '')
           answerParts[answerParts.length - 1] += chunk
@@ -196,6 +238,10 @@ export function runAcpTurn({
       }
 
       if (method === 'session/request_permission' && id !== undefined) {
+        if(strictReceiptReview){
+          sendRaw({id,result:{outcome:{outcome:'cancelled'}}})
+          return failAll(new Error('RECEIPT_REVIEW_PERMISSION_NOT_ALLOWED'))
+        }
         const toolCall = params.toolCall || {}
         const options = Array.isArray(params.options) ? params.options : []
         const allowOpt =
@@ -276,7 +322,13 @@ export function runAcpTurn({
     })
 
     child.stderr.on('data', (c) => {
-      stderrText += c.toString('utf8')
+      if(strictReceiptReview?.requiresPolicyLine){
+        reviewStderrTail+=c.toString('utf8')
+        if(reviewStderrTail.length>32000)reviewStderrTail=reviewStderrTail.slice(-16384)
+        const lines=reviewStderrTail.split('\n')
+        reviewStderrTail=lines.pop()||''
+        for(const line of lines)if(line.startsWith('RAYA_REVIEW_NO_TOOLS_V1 ')&&reviewPolicyLines.length<8)reviewPolicyLines.push(line.trimEnd())
+      }else stderrText += c.toString('utf8')
     })
 
     child.on('error', (err) => failAll(err))
@@ -299,6 +351,8 @@ export function runAcpTurn({
           clientInfo: { name: 'raya-core', version: '1.0.0-alpha.2' },
         })
 
+        if(strictReceiptReview&&resumeSid)throw new Error('RECEIPT_REVIEW_REQUIRES_OWN_SESSION')
+        reviewStage="session_setup"
         const where = { cwd, mcpServers: [] }
         let opened = null
         if (resumeSid) {
@@ -324,7 +378,8 @@ export function runAcpTurn({
 
         // 精细化模型锁定：解析 DSH/ACP configOptions（兼容 ["provider","model"] 元组与 provider/model 字符串）
         let activeModel = model || null
-        const modelPlan = resolveAcpModelOption(opened && opened.configOptions, model)
+        observedModel=(opened?.configOptions||[]).find(o=>o?.id==='model'||o?.category==='model')?.currentValue||null
+        const modelPlan = strictReceiptReview&&!model ? null : resolveAcpModelOption(opened && opened.configOptions, model)
         if (modelPlan && modelPlan.value) {
           activeModel = modelPlan.value
           if (modelPlan.changed) {
@@ -335,7 +390,7 @@ export function runAcpTurn({
                 value: modelPlan.value,
               })
               const afterPlan = resolveAcpModelOption(setRes && setRes.configOptions, modelPlan.value)
-              if (afterPlan && afterPlan.current) activeModel = afterPlan.current
+              if (afterPlan && afterPlan.current) {activeModel=afterPlan.current;observedModel=afterPlan.current}
             } catch {
               // 某些 ACP 服务端不支持动态切换模型时优雅降级
             }
@@ -349,13 +404,46 @@ export function runAcpTurn({
           })
         }
 
+        if (setupOnlyTimeout) {
+          if (!sessionId || child.stdin.destroyed) throw new Error('ACP 会话未就绪，未发送任务')
+          if (timer) clearTimeout(timer)
+        }
+        reviewStage="profile_check"
+        if(strictReceiptReview&&!sessionId)throw new Error('RECEIPT_REVIEW_SESSION_NOT_PROVIDED')
+        if(strictReceiptReview?.requiresPolicyLine){
+          // The prior stderr signal and new-session reply use different pipes.
+          // Allow only short arrival jitter; a missing or mismatched scope cannot prompt.
+          const validPolicy=()=>reviewPolicyLines.some(line=>strictReceiptReview.requiresPolicyLine(line,sessionId)===true)
+          for(let i=0;i<20&&!validPolicy();i++)await new Promise(r=>setTimeout(r,25))
+          if(!validPolicy()||finished)throw new Error('RECEIPT_REVIEW_NO_SCOPED_POLICY')
+        }
+        if(strictReceiptReview&&strictReceiptReview.expectedModel&&observedModel!==strictReceiptReview.expectedModel)
+          throw new Error('RECEIPT_REVIEW_MODEL_NOT_AVAILABLE')
+        receiptPromptSent=true
+        // Set uncertainty before invoking any write; lack of ACK is not proof of no send.
+        reviewStage="prompt";reviewMayHaveSent=true
         const result = await request('session/prompt', {
           sessionId,
           prompt: [{ type: 'text', text: prompt }],
         })
 
+        receiptPromptSent=false
+        reviewStage="terminal"
+        // Only the bound response to this prompt and an affirmative end_turn count.
+        reviewTerminal=result.stopReason==='end_turn'
+        if(strictReceiptReview){
+          if(result.stopReason!=='end_turn'||!receiptReviewStarted||!receiptReply.trim())
+            throw new Error('RECEIPT_REVIEW_INCOMPLETE')
+          if(strictReceiptReview.onResult({sid:sessionId,stopReason:result.stopReason,reply:receiptReply})!==true)
+            throw new Error('RECEIPT_REVIEW_UNBOUND_VERDICT')
+        }
+        if (setupOnlyTimeout && ['failed','cancelled','interrupted','error'].includes(String(result.stopReason || '').toLowerCase())) {
+          throw new Error('ACP 原生回合已终止：' + String(result.stopReason))
+        }
         const cleaned = answerParts.map((p) => p.trim()).filter(Boolean)
         const summary = cleaned[cleaned.length - 1] || 'ACP 回合已完成。'
+        if(onNativeDelivery && ownedNativeAck && result.stopReason==='end_turn' && cleaned.length &&
+           answerParts.at(-1).trim()===summary)onNativeDelivery({sid:sessionId,text:summary})
         finished = true
         cleanup()
         resolve({

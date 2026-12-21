@@ -8,6 +8,16 @@
 
 ---
 
+## What's New — 2026-12-21
+
+- **Matter Progress & Versioned Local Snapshots**: Aggregate milestone progress per matter (weighted percentages or completion counts), with versioned local snapshots and a read-only continuation brief.
+- **Dispatch Preflight & Cooldown Guard**: Recheck desktop windows and cooldown before dispatch so missing-window empty receipts and silent mis-dispatches are prevented.
+- **Multi-Branch QA Closeout & Disposed-Failure Folding**: Evidence-bound technical closeout for multi-branch work, graceful folding of disposed historical failures while preserving audit facts, plus fixes for unmatched auto-review deadlocks and legacy-accepted archive unlocking.
+- **DSH Read-Only Review Verification**: Native ACP delivery-fingerprint verification and clearer error feedback for DSH read-only review.
+- **Zero-Flicker Canvas & Scroll Anchoring**: Preserve scroll position precisely across horizontal receipt canvases and multi-view redraws, preventing tear-off jumps to the first card and SSE duplicate-redraw flicker.
+
+---
+
 ## Why Raya?
 
 Most people working with multiple AI Agents don't actually want another heavyweight chat wrapper that locks their workflows into a single app:

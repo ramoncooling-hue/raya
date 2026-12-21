@@ -13,8 +13,8 @@ function makeTempDir(prefix = 'raya-home-') {
 test('Home Steward & Wiki Graph & Static Assets: full UI integration contract', async () => {
   const dir = makeTempDir()
   const wsDir = path.join(dir, '02-测试事项')
-  const wikiDir = path.join(dir, 'local-wiki', 'kb', 'wiki')
-  const proposalsDir = path.join(dir, 'local-wiki', 'kb', 'proposals')
+  const wikiDir = path.join(dir, '00-LLMWiki', 'LLM wiki', 'wiki')
+  const proposalsDir = path.join(dir, '00-LLMWiki', 'LLM wiki', 'proposals')
   mkdirSync(wsDir, { recursive: true })
   mkdirSync(wikiDir, { recursive: true })
   mkdirSync(proposalsDir, { recursive: true })
@@ -52,7 +52,7 @@ test('Home Steward & Wiki Graph & Static Assets: full UI integration contract', 
     dataDir: path.join(dir, 'data'),
     docsRoot: dir,
     activeMatterRoot: wsDir,
-    wikiBaseDir: path.join(dir, 'local-wiki', 'kb'),
+    wikiBaseDir: path.join(dir, '00-LLMWiki', 'LLM wiki'),
     externalBridgeInboxPath: externalBridgeInbox,
     calendarCachePath: calCache,
     enableWatcher: false,

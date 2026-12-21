@@ -38,7 +38,7 @@ export class HomeSteward {
     this.yellowAlerts.delete(String(pipelineId))
   }
 
-  // 外部任务桥（ExternalBridge）私有邮箱定点产出拉取桥：仅吸收 Owner 亲办且有明确目标/截止时间的事项
+  // 外部任务桥（数字组织）私有邮箱定点产出拉取桥：仅吸收 Owner 亲办且有明确目标/截止时间的事项
   syncExternalBridgeBridge() {
     if (!this.externalBridgeInboxPath || !existsSync(this.externalBridgeInboxPath)) {
       return { ok: true, synced: 0, source: 'not_configured', path: this.externalBridgeInboxPath }

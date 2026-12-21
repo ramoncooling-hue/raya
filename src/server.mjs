@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {markOrdinaryWatch,activeOrdinaryWatch,describeOrdinaryWatch} from './ordinary-gemini-watch-view.mjs'
 // Raya Core 主服务（独立原生核心，监听 127.0.0.1:8790，状态外置 ~/.config/raya/data/）
 import http from 'node:http'
 import crypto from 'node:crypto'
@@ -15,7 +16,7 @@ import {
   ADMISSION,
 } from './state-machine.mjs'
 import { validateApprovalDecision, validateQueueItem, SECURITY_CONTRACT } from './trust-and-queue.mjs'
-import { RayaStore } from './store.mjs'
+import { RayaStore, a03RequestId, readA03Intent, commitA03Intent, a03IntentResult } from './store.mjs'
 import { WorkspaceRegistry } from './workspace-registry.mjs'
 import { AdapterRuntime, killProcessGroup } from './adapter-runtime.mjs'
 import { isRiskyToolCall } from './acp-client.mjs'
@@ -32,9 +33,25 @@ import { PipelineRunner } from './pipeline-runner.mjs'
 import { OrchestrationEngine, OrchestrationError } from './orchestration-engine.mjs'
 import { OntoThinkBridge } from './ontothink-bridge.mjs'
 import { ControlTower } from './control-tower.mjs'
+import { captureLedger, verifiedLedgerInsert } from './dispatch-ledger.mjs'
+import { makeRayaDshReviewLauncher } from './raya-dsh-review-launcher.mjs'
+import { LocalReceiptV2 } from './local-receipt-v2.mjs'
+import { VerifiedReceiptFlowJournal } from './receipt-flow-journal.mjs'
+import { ORDINARY_TECHNICAL_UI } from './receipt-flow.mjs'
+import { takeDirectorySnapshot, diffSnapshots } from './fs-guard.mjs'
+import { protectManagedGeminiOnRestart } from './receipt-native-lifecycle.mjs'
+import { loadLocalDotTechnicalPilot } from './dot-local-pilot-bootstrap.mjs'
+import { makeRegistrationGate } from './ordinary-watch-registration.mjs'
+import { loadOrdinaryTechnicalBootstrap } from './ordinary-technical-bootstrap.mjs'
+import { delegateReadAuthority } from './delegated-receipt-read.mjs'
+import { loadReceiptOwnerActions } from './receipt-owner-actions.mjs'
+import { getGeminiManifestRunId as receiptFlowRunForManifest, exactRayaGeminiBrief, readGeminiCaseEvidence, sealStoppedJson, exactProviderPidForRecordedDelivery, allowedBoundGeminiProtocolFiles } from './receipt-native-flow-evidence.mjs'
+
+import {freshIntent,claimFresh,checkFreshRequest,issuerDir} from './gemini-fresh-once.mjs'
 import { TaskGraph } from './task-graph.mjs'
 import { jumpToNativeAgent } from './native-jumper.mjs'
 import { GeminiManualWatcher } from './gemini-manual-watcher.mjs'
+import { runChannelPreflight } from './gemini-preflight.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
@@ -291,14 +308,15 @@ export function composeChildHandoffPrompt({ contextPack = null, recentParentMess
 }
 
 export function createRayaServer({
-  port = Number(process.env.RAYA_PORT || process.env.RAYA_PORT || 8790),
-  host = process.env.RAYA_HOST || process.env.RAYA_HOST || '127.0.0.1',
+  port = Number(process.env.RAYA_PORT || process.env.WOAGENT_PORT || 8790),
+  host = process.env.RAYA_HOST || process.env.WOAGENT_HOST || '127.0.0.1',
   dataDir = process.env.RAYA_DATA_DIR || path.join(os.homedir(), '.config', 'raya', 'data'),
   docsRoot,
   activeMatterRoot,
   apiToken: customApiToken,
   turnTimeoutMs,
   agentRegistry,
+  runtime: customRuntime = null,
   wbDesktopProbe,
   t3Bridge,
   feishuChannel: customFeishuChannel,
@@ -314,29 +332,114 @@ export function createRayaServer({
   disableWatchers = false,
   controlTowerGeminiTasksDir,
   controlTowerStateFilePath,
+  controlTowerAntigravityBrainDirs,
+  controlTowerPersistArchivedFn = null,
+  receiptFlowAuthority = null,
+  localReceiptEnabled = true,
+  localReceiptReviewer = 'DSH', // product routing only; old assignments retain their recorded reviewer
+  launchLocalReceiptReview = null, // first-party in-process adapter, never supplied by HTTP
+  receiptOwnerActionAuthorizer = null,
+  enableDispatchPreflight = false, // restrict desktop probes to the main service, not embedded test instances
+  makeOrdinaryWatchGate = null, // exact dispatch authorization only; never supplied by HTTP
+  delegatedRead = null, // scoped post-closeout acknowledgement only
+  geminiSupervisionConfigPath = undefined,
+  freshWindowConfigDir=issuerDir(),
   jumpExecFn = null,
   seedDemo = false,
   autoImportOnStart = false,
   disableOrchAutoWake = false,
 } = {}) {
   const store = new RayaStore(dataDir)
+  const owGate=typeof makeOrdinaryWatchGate==='function'?makeOrdinaryWatchGate(store.db):null
   const registry = new WorkspaceRegistry({ docsRoot, activeMatterRoot })
   const ontothinkBridge = new OntoThinkBridge({
     dataDir,
     registry,
     wikiRoot: wikiRoot || (wikiBaseDir ? path.join(wikiBaseDir, 'wiki') : undefined),
   })
-  const runtime = new AdapterRuntime({ registry, agentRegistry, turnTimeoutMs, wbDesktopProbe, t3Bridge })
+  const runtime = customRuntime || new AdapterRuntime({ registry, agentRegistry, turnTimeoutMs, wbDesktopProbe, t3Bridge, geminiSupervisionConfigPath })
   const apiToken = loadOrCreateApiToken(dataDir, customApiToken)
   const sseClients = new Set()
   const pendingPermissionWaiters = new Map() // approvalId -> { resolve, sessionId }
+  const ensureFreshTable=()=>store.db.exec(`CREATE TABLE IF NOT EXISTS native_fresh_trial_receipts(
+    runId TEXT NOT NULL, phase TEXT NOT NULL, body TEXT NOT NULL,
+    PRIMARY KEY(runId,phase))`)
+  const freshTrial=({runId,taskId,sessionId,nativeSid}={})=>{
+    if(!runId&&!taskId&&!sessionId&&!nativeSid)return null
+    if(runId&&!/^ctrun-fresh-[a-f0-9]{36}$/.test(runId))return null
+    if(!store.db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='native_fresh_trial_receipts'").get())return null
+    if(nativeSid)return store.db.prepare("SELECT runId FROM native_fresh_trial_receipts WHERE phase='native_acknowledged' AND json_extract(body,'$.nativeSid')=?").get(nativeSid)||null
+    const col=runId?'r.id':taskId?'r.task_id':'r.session_ref'
+    return store.db.prepare("SELECT r.id AS runId,r.session_ref AS sessionId FROM native_fresh_trial_receipts p JOIN ct_runs r ON r.id=p.runId WHERE p.phase='registered' AND "+col+"=?").get(runId||taskId||sessionId)||null
+  }
+  const recordFresh=(c,e)=>{
+    if(c.runId!==e.runId||c.taskId!==e.taskId||!['native_acknowledged','native_delivered'].includes(e.phase))throw Error('wrong fresh receipt')
+    if(e.phase==='native_delivered'){const a=store.db.prepare("SELECT body FROM native_fresh_trial_receipts WHERE runId=? AND phase='native_acknowledged'").get(c.runId);
+      if(!a)throw Error('no native ack');const v=JSON.parse(a.body);if(v.nativeSid!==e.nativeSid||v.nativeReceiptId!==e.nativeReceiptId)throw Error('wrong native ack')}
+    store.db.prepare('INSERT INTO native_fresh_trial_receipts(runId,phase,body) VALUES(?,?,?)').run(c.runId,e.phase,JSON.stringify(e))
+    broadcast('controlTower.updated',{reason:e.phase,workspaceId:'02',sessionId:c.sessionId,runId:c.runId,taskId:c.taskId,agent:'Gemini',at:e.at})
+  }
   const controlTowerTurnBindings = new Map() // sessionId -> { runId, taskId, workspaceId, agent, settled }
   let gateway = null
   let pipelineRunner = null
   let homeSteward = null
   let taskGraph = null
 
-  const settleControlTowerTurn = (sessionId, { type = 'delivered', summary = '', artifacts = [] } = {}) => {
+  // Only explicitly pre-authorized one-shot correction text may execute.
+  // No reviewer text, titles or model output become commands.
+  let closing=false
+  store.db.exec(`CREATE TABLE IF NOT EXISTS ct_plan_rework_once(
+    run TEXT PRIMARY KEY, prompt TEXT NOT NULL, expires INTEGER NOT NULL, outcome TEXT)`)
+  store.db.exec(`CREATE TABLE IF NOT EXISTS ct_unsent_wait(
+    run TEXT NOT NULL, dispatch TEXT NOT NULL, ordinal INTEGER NOT NULL, due INTEGER NOT NULL,
+    delay INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(run,ordinal))`)
+  const planInFlight=new Set()
+  async function runPlanCorrection(run){
+    if(closing||!server.listening||planInFlight.has(run)||!localReceipts||!launchLocalReceiptReview)return
+    const policy=store.db.prepare('SELECT * FROM ct_plan_rework_once WHERE run=? AND outcome IS NULL AND expires>?').get(run,Date.now())
+    if(!policy)return
+    const a=localReceipts.attempt(run)
+    if(!a||a.root!==run||a.worker!=='Gemini'||a.workspace!=='02'||a.auto_review!==1||
+       controlTower.archivedIds.has(run)||!localReceipts.current(a))return
+    const facts=localReceipts.facts(run), verdict=facts.at(-1)
+    if(verdict?.phase!=='review_returned'||verdict.actor!=='DSH'||
+       !localReceipts.returnFor(run,verdict.eventId)?.nativeSid)return
+    const delivery=facts.find(f=>f.phase==='delivered_pending_review')
+    if(!delivery||!localReceipts.deliveryCurrent(a,delivery)||delivery.outputVersion!==verdict.outputVersion||
+       localReceiptGeminiEvidence(a,{stateDir:effectiveGeminiTasksDir,activePid:delivery.verifiedProviderPid,
+         mode:'delivery',maxObservationAgeMs:Infinity})?.outputVersion!==verdict.outputVersion)return
+    const addr=server.address()
+    if(!addr||!['127.0.0.1','::1'].includes(addr.address))return
+    const origin='http://'+(addr.address==='::1'?'[::1]':'127.0.0.1')+':'+addr.port
+    const plan=store.db.prepare('SELECT title FROM ct_tasks WHERE id=? AND current_run_id=? AND status=?').get(a.task,run,'delivered')
+    if(!plan)return
+    planInFlight.add(run)
+    try{
+      const response=await fetch(origin+'/api/v6/control-tower/dispatch',{method:'POST',redirect:'error',
+        signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json',Origin:origin,Authorization:'Bearer '+apiToken},
+        body:JSON.stringify({agent:'Gemini',workspaceId:a.workspace,title:('返工 · '+plan.title).slice(0,80),
+          prompt:policy.prompt,writeScope:'read-only',openNative:false,requestId:'rework-'+verdict.eventId,
+          parentRunId:run,reworkOfEventId:verdict.eventId})})
+      const reply=await response.json()
+      if(!closing)store.db.prepare('UPDATE ct_plan_rework_once SET outcome=? WHERE run=?').run(response.ok&&reply.runId?'sent':'refused',run)
+    }finally{planInFlight.delete(run)}
+  }
+  const schedulePlanCorrection=run=>runPlanCorrection(run).catch(()=>{/* durable idempotency key, recheck on next start */})
+  const startReceiptReview=(a,fact,witness,retryAssignmentId=null,replaceUnknown=false)=>{
+    const launch=launchLocalReceiptReview
+    if(typeof launch!=='function'||!fact||!witness?.artifact||witness.artifact.length>128*1024||a.auto_review!==1)return null
+    const review=localReceipts.assign(a,{reviewer:localReceiptReviewer,delivery:fact,retryAssignmentId,replaceUnknown})
+    if(!review)return null
+    Promise.resolve().then(()=>launch({binding:review.binding,artifact:witness.artifact,criteria:a.criteria,
+      onStarted:review.started,onFailure:review.failure,
+      onResult:data=>review.conclude({...data,currentArtifactSha256:localReceiptGeminiEvidence(a,
+        {stateDir:effectiveGeminiTasksDir,activePid:fact.verifiedProviderPid??witness.verifiedProviderPid,
+          mode:'delivery',maxObservationAgeMs:Infinity})?.artifactSha256}),
+    })).then(()=>{review.abort();schedulePlanCorrection(a.run)},()=>{review.failure({stage:'unknown',disposition:'unknown'});review.abort()})
+    return review.binding.assignmentId
+  }
+
+  const settleControlTowerTurn = (sessionId, { type = 'delivered', summary = '', artifacts = [], activePid = null, endMarker = '', readOnlyBreach = false, guardId = null } = {}) => {
     const binding = controlTowerTurnBindings.get(sessionId)
     if (!binding || binding.settled || !taskGraph) return null
     binding.settled = true
@@ -348,9 +451,37 @@ export function createRayaServer({
         taskId: binding.taskId,
         type: evType,
         summary: String(summary || '').slice(0, 260),
+        ...(evType === 'cancelled' && endMarker === 'raya-service-close' ? {decision:endMarker} : {}),
         artifacts: Array.isArray(artifacts) ? artifacts.map(String).filter(Boolean) : [],
         source: 'control-tower-lifecycle',
       })
+      // This hook observes the original provider terminal callback. The managed
+      // flow still demands a bound native receipt and DONE artifact (not exit 0).
+      if (res.ok && !res.staleRunIgnored && !res.deduplicated && binding.agent === 'Gemini' &&
+          receiptFlowJournal.tracks(binding.runId,binding.taskId)) {
+        receiptFlowJournal.observeLocalGemini({
+          type:evType==='delivered'?'done':evType==='cancelled'?'interrupted':'failed', runId:binding.runId,activePid,
+          eventId:res.eventId, workspacePath:registry.getWorkspaceContext(binding.workspaceId)?.path,
+          stateDir:effectiveGeminiTasksDir, reason:summary,
+        })
+      }
+      if(res.ok&&!res.staleRunIgnored&&!res.deduplicated&&localReceipts?.attempt(binding.runId)){
+        try {
+          const a=localReceipts.attempt(binding.runId)
+          if(evType==='delivered'){
+            const observed=a.worker==='DSH'?localReceipts.acpWitness(a,binding.acpTerminal,summary):
+              localReceiptGeminiEvidence(a,{stateDir:effectiveGeminiTasksDir,activePid,mode:'delivery'})
+            const witness=readOnlyBreach?null:observed
+            const {artifact,...proof}=witness||{}
+            const verifiedProviderPid=Number(activePid)
+            const fact=localReceipts.delivery(a,res.eventId,witness?{...proof,verifiedProviderPid}:null,
+              readOnlyBreach?'本轮触发了只读边界复核，暂不送验收。':summary,
+              {guardId,heldSha:guardId?observed?.artifactSha256:null})
+            if(fact&&artifact)startReceiptReview(a,fact,{artifact,verifiedProviderPid})
+          }else localReceipts.interruption(a,res.eventId,evType,summary)
+        }catch{/* evidence unavailable is never positive acceptance */}
+      }
+      if(res.ok&&binding.agent==='Gemini')store.db.prepare('DELETE FROM ct_readonly_pending WHERE run=?').run(binding.runId)
       broadcast('controlTower.updated', {
         reason: `turn_${evType}`,
         workspaceId: binding.workspaceId,
@@ -376,9 +507,20 @@ export function createRayaServer({
   }
 
   // Startup Reconcile：重启/崩溃自恢复，清理残留孤儿进程组并收敛卡死的 running/starting 会话
-  const recoveredSessions = store.reconcileInterruptedSessions(({ pgid, pid }) => {
-    killProcessGroup(pgid || pid, 'SIGTERM')
-  })
+  // A restarted daemon no longer owns the old process. Never signal a
+  // remembered PID or start another agent to find out whether it delivered.
+  store.db.exec(`CREATE TABLE IF NOT EXISTS ct_readonly_pending(
+    run TEXT PRIMARY KEY, session TEXT NOT NULL, dispatch TEXT NOT NULL, message TEXT NOT NULL,
+    snapshot TEXT NOT NULL, provider INTEGER, detached INTEGER DEFAULT 0, started INTEGER NOT NULL)`)
+  const detachReadTurn=id=>{
+    const session=store.getSession(id)
+    if(session?.agent!=='Gemini'||session.accessMode!=='read'||!session.state.dispatchId)return false
+    return store.db.prepare('UPDATE ct_readonly_pending SET detached=1 WHERE session=? AND dispatch=?')
+      .run(id,session.state.dispatchId).changes===1
+  }
+  const recoveredSessions = store.reconcileInterruptedSessions(({ id,pgid,pid }) => {
+    if(!protectManagedGeminiOnRestart(store.db,id))killProcessGroup(pgid || pid, 'SIGTERM')
+  },id=>Boolean(activeOrdinaryWatch(store.db,id)||freshTrial({sessionId:id})||detachReadTurn(id)))
   const recoveredOrchDispatches = store.reconcileInterruptedOrchDispatches(recoveredSessions)
 
   const orchNotices = []
@@ -504,7 +646,7 @@ export function createRayaServer({
   if (seedDemo) seedIfEmpty()
 
   // 核心驱动：启动回合 + 实时推送 TraceStep + 回合结束自动事件驱动排空队列（告别 5 秒轮询）
-  function startTurn(sessionId, prompt, { mode = 'direct', engine = null, runtimeMode = null, model = null } = {}) {
+  function startTurn(sessionId, prompt, { mode = 'direct', engine = null, runtimeMode = null, model = null, resumeWait = null } = {}) {
     const sess = store.getSession(sessionId)
     if (!sess) return
     const ws = registry.getWorkspaceContext(sess.workspaceId)
@@ -514,7 +656,7 @@ export function createRayaServer({
     store.updateSessionState(sessionId, sStarting, { liveStep: `启动中 · 正在唤醒 ${sess.agent}...` })
     broadcast('session.stateChanged', { sessionId, state: sStarting, capabilities: capabilitiesFor(sStarting) })
 
-    const msgId = store.addMessage({
+    const msgId = resumeWait?.message||store.addMessage({
       sessionId,
       role: 'agent',
       who: sess.agent,
@@ -525,6 +667,72 @@ export function createRayaServer({
     broadcast('session.messageAdded', { sessionId, msgId })
 
     let lastPersistAt = 0
+    const ctBinding = controlTowerTurnBindings.get(sessionId) || null
+    // A recycled session may still receive exit, progress and permission callbacks
+    // from its previous provider. Check ownership before *any* side effects.
+    const ownsTurn = () => {
+      const state = store.getSession(sessionId)?.state
+      return state?.dispatchId === dispatchId && ['starting','running','waiting_approval'].includes(state.phase) &&
+        (controlTowerTurnBindings.get(sessionId) || null) === ctBinding && !ctBinding?.settled
+    }
+    const turnBinding =
+      ctBinding && !ctBinding.settled
+        ? {
+            runId: ctBinding.runId,
+            taskId: ctBinding.taskId,
+            workspaceId: ctBinding.workspaceId,
+            agent: ctBinding.agent,
+            ...(ctBinding.agent==='Gemini'&&localReceipts?.attempt(ctBinding.runId)?{
+              saveReadBoundary:snap=>{
+                const a=localReceipts.attempt(ctBinding.runId)
+                if(!ownsTurn()||a?.auto_review!==1||!localReceipts.current(a)||!['git','walk'].includes(snap.mode))return
+                const snapshot=JSON.stringify({mode:snap.mode,entries:[...snap.entries]})
+                if(Buffer.byteLength(snapshot)>2*1024*1024)return
+                store.db.prepare('INSERT INTO ct_readonly_pending(run,session,dispatch,message,snapshot,started) VALUES(?,?,?,?,?,?)')
+                  .run(a.run,sessionId,dispatchId,msgId,snapshot,Date.now())
+              },
+              resumeWaitCount:resumeWait?.ordinal||0,isClosing:()=>closing,
+              rememberUnsent:(ordinal,delay)=>{
+                if(!ownsTurn()||closing||delay!==[5000,15000,30000][ordinal-1])return false
+                store.db.prepare('INSERT INTO ct_unsent_wait(run,dispatch,ordinal,due,delay) VALUES(?,?,?,?,?)')
+                  .run(ctBinding.runId,dispatchId,ordinal,Date.now()+delay,delay)
+                broadcast('controlTower.updated',{reason:'original_seat_wait',workspaceId:ctBinding.workspaceId,runId:ctBinding.runId})
+                return true
+              },
+              claimUnsent:ordinal=>!closing&&ownsTurn()&&store.db.prepare(
+                'UPDATE ct_unsent_wait SET claimed=1 WHERE run=? AND dispatch=? AND ordinal=? AND claimed=0')
+                .run(ctBinding.runId,dispatchId,ordinal).changes===1,
+              mayWaitForGemini: sid=>{
+                if(closing||!ownsTurn())return false
+                const a=localReceipts.attempt(ctBinding.runId)
+                return !!a&&a.rework_sid===sid&&!controlTower.archivedIds.has(a.root)&&localReceipts.current(a)&&
+                  localReceipts.facts(a.run).at(-1)?.phase==='dispatch_requested'
+              },
+              observeLedger: () => captureLedger(ws.path),
+              isDispatchLedger: before => ownsTurn() && verifiedLedgerInsert(before,captureLedger(ws.path),
+                localReceipts.dispatchMarks(ctBinding.runId)),
+              allowOwnGeminiProtocolWrites:()=>{
+              const live=controlTowerTurnBindings.get(sessionId),a=localReceipts.attempt(ctBinding.runId)
+              if(live!==ctBinding||live.settled||a?.session!==sessionId)return new Set()
+              const witness=localReceiptGeminiEvidence(a,{stateDir:effectiveGeminiTasksDir,
+                activePid:store.getSession(sessionId)?.activePid,mode:'delivery'})
+              const start=localReceipts.source(a.start_event,a,'started','control-tower')||
+                localReceipts.source(a.start_event,a,'started','control-tower-followup')
+              return allowedBoundGeminiProtocolFiles({workspacePath:ws?.path,witness,briefText:prompt,
+                requestStartedAt:Date.parse(start?.created_at||'')})
+            }}:{}),
+            ...(ctBinding.agent==='DSH'&&localReceipts?.attempt(ctBinding.runId)?{onLocalAcpAccepted:({sid})=>{
+              const cur=controlTowerTurnBindings.get(sessionId),a=localReceipts.attempt(ctBinding.runId)
+              if(ownsTurn()&&cur===ctBinding&&a?.session===sessionId)localReceipts.nativeAcp(a,sid)
+            },onLocalAcpDelivery:terminal=>{
+              if(ownsTurn())ctBinding.acpTerminal=terminal
+            }}:{}),
+            ...(ctBinding.ordinaryWatchOnce?{ordinaryWatchOnce:ctBinding.ordinaryWatchOnce}:{}),
+            ...(ctBinding.fresh?{nativeFresh:ctBinding.fresh,nativeFreshStateDir:effectiveGeminiTasksDir,
+              onNativeFreshPhase:e=>recordFresh(ctBinding.fresh,e)}:{}),
+            ...(ctBinding.supervisionMode?{supervisionMode:ctBinding.supervisionMode,supervisionDigest:ctBinding.supervisionDigest}:{}),
+          }
+        : null
     runtime.runTurn({
       session: store.getSession(sessionId),
       workspace: ws,
@@ -533,13 +741,19 @@ export function createRayaServer({
       engine,
       runtimeMode,
       model,
+      turnBinding,
       onT3Meta: ({ engine: eng, t3ThreadId, lastEventSeq }) => {
+        if (!ownsTurn()) return
         store.updateSessionT3Meta(sessionId, { engine: eng, t3ThreadId, lastEventSeq })
       },
       onSpawn: ({ pid, pgid }) => {
+        if (!ownsTurn()) return
         store.setActiveProcess(sessionId, { pid, pgid })
+        if(ctBinding?.agent==='Gemini')store.db.prepare(
+          'UPDATE ct_readonly_pending SET provider=? WHERE run=? AND dispatch=?').run(pid||null,ctBinding.runId,dispatchId)
       },
       onStep: (step, allSteps) => {
+        if (!ownsTurn()) return
         const cur = store.getSession(sessionId)
         if (!cur) return
         const { state: sRun } = reduceSessionEvent(cur.state, { type: 'TRACE_STEP', substantive: true })
@@ -552,7 +766,31 @@ export function createRayaServer({
         }
         broadcast('session.traceStep', { sessionId, msgId, step, liveStep, state: sRun })
       },
+      onOrdinaryIntent: keys => Boolean(ctBinding&&!ctBinding.settled&&keys.runId===ctBinding.runId&&keys.taskId===ctBinding.taskId&&
+        keys.sessionId===sessionId&&ctBinding.ordinaryWatchOnce&&owGate?.claim(ctBinding.ordinaryWatchOnce,keys)),
+      onOrdinaryDetached: ack => {
+        const cur=store.getSession(sessionId),b=controlTowerTurnBindings.get(sessionId)
+        if(!cur||cur.activePid!==ack.pid||!b||b!==ctBinding||b.settled||b.runId!==ack.runId||b.taskId!==ack.taskId)return
+        store.clearActiveProcess(sessionId)
+        const note='监看连接已断开，尚未核实原会话结论；未取消或重派。'
+        store.updateSessionState(sessionId,cur.state,{liveStep:note})
+        store.addMessage({sessionId,role:'system',who:'System',content:note})
+        broadcast('session.stateChanged',{sessionId,state:cur.state})
+      },
+      onOrdinaryStop: ack => {
+        const b=controlTowerTurnBindings.get(sessionId),cur=store.getSession(sessionId)
+        if(!b||b!==ctBinding||b.settled||b.runId!==ack.runId||b.taskId!==ack.taskId||cur?.activePid!==ack.pid||
+          !['starting','running','waiting_approval'].includes(cur?.state?.phase))return false
+        const {state:sIdle,ignored}=reduceSessionEvent(cur.state,{type:'TURN_CANCELLED'})
+        if(ignored)return false
+        const ev=settleControlTowerTurn(sessionId,{type:'cancelled',summary:'已按你的指令停止原会话；GeminiDock 已确认。',activePid:ack.pid})
+        if(!ev||ev.ok!==true||ev.staleRunIgnored)return false
+        rejectSessionPermissionWaiters(sessionId,'cancelled_by_user')
+        store.clearActiveProcess(sessionId);store.updateSessionState(sessionId,sIdle,{liveStep:'已确认原会话停止'})
+        broadcast('session.stateChanged',{sessionId,state:sIdle});return true
+      },
       onPermissionRequest: async ({ toolCall, t3Request = null }) => {
+        if (!ownsTurn()) return { approved:false, reason:'stale_turn' }
         const cur = store.getSession(sessionId)
         if (!cur) return { approved: false, reason: 'session_missing' }
         if (!t3Request && !isRiskyToolCall(toolCall, cur.accessMode)) {
@@ -585,11 +823,13 @@ export function createRayaServer({
           }).catch(() => {})
         }
         return new Promise((resolve) => {
-          pendingPermissionWaiters.set(ap.id, { resolve, sessionId })
+          pendingPermissionWaiters.set(ap.id, { resolve, sessionId, dispatchId,runId:ctBinding?.runId,taskId:ctBinding?.taskId })
         })
       },
       onDone: ({ summary, externalSid, cliExternalSid, nativeChannel, steps, touchedFiles = [], readonlyViolation = [], durationMs }) => {
+        if (!ownsTurn()) return
         rejectSessionPermissionWaiters(sessionId, 'turn_completed')
+        const closingPid = store.getSession(sessionId)?.activePid || null
         store.clearActiveProcess(sessionId)
         const cur = store.getSession(sessionId)
         if (!cur) return
@@ -629,22 +869,24 @@ export function createRayaServer({
         try {
           orchEngine.settleChildSessionExit(sessionId, { failed: false, reason: 'exited_without_receipt' })
         } catch { /* ignore */ }
-        settleControlTowerTurn(sessionId, {
-          type: 'delivered',
-          summary: summary || `${cur.agent} 执行完成`,
-          artifacts: touchedFiles,
-        })
+        let guardId=null
         if (readonlyViolation.length > 0) {
           const ap = store.createApproval({
             sessionId,
             workspaceId: cur.workspaceId,
             agent: cur.agent,
-            kind: 'approval',
+            kind: 'readonly_review',
             title: `只读越界修改复核（${readonlyViolation.length} 个文件）`,
-            detail: `只读会话检测到文件变更：${readonlyViolation.join(', ')}。请确认是否采纳或回滚。`,
+            detail: `只读会话检测到文件变更：${readonlyViolation.join(', ')}。请复核变更。此操作不会回滚文件或授权工具。`,
           })
+          guardId=ap.id
           broadcast('approval.created', { sessionId, approval: ap })
         }
+        settleControlTowerTurn(sessionId, {
+          type: 'delivered',
+          summary: summary || `${cur.agent} 执行完成`,
+          artifacts: touchedFiles, activePid: closingPid,guardId,readOnlyBreach:readonlyViolation.length>0,
+        })
         const turnDonePayload = {
           sessionId,
           dispatchId,
@@ -687,6 +929,15 @@ export function createRayaServer({
         }
       },
       onError: (reason) => {
+        if (!ownsTurn()) return
+        if(ctBinding?.closingFresh)return
+        if(ctBinding?.fresh){
+          // A disconnected bridge does not prove the native conversation stopped.
+          const cur=store.getSession(sessionId);const {state}=reduceSessionEvent(cur.state,{type:'REQUIRE_ACTION',kind:'question'})
+          store.clearActiveProcess(sessionId);store.updateSessionState(sessionId,state,{liveStep:'原生回执未确认；不重派'})
+          store.updateMessage(msgId,{content:String(reason),traceMeta:'单票原生状态未确认，不重派'})
+          broadcast('session.stateChanged',{sessionId,state});return
+        }
         rejectSessionPermissionWaiters(sessionId, 'turn_failed')
         store.clearActiveProcess(sessionId)
         const cur = store.getSession(sessionId)
@@ -775,6 +1026,8 @@ export function createRayaServer({
   const sendToSessionInternal = async (sessionId, { text, mode = 'queue' }) => {
     const sess = store.getSession(sessionId)
     if (!sess) return { ok: false, status: 404, error: '会话不存在' }
+    if (receiptFlowJournal.ordinaryTechnicalSession(sessionId)) return {ok:false,status:409,
+      code:'ORDINARY_TECH_REVIEW_SCOPED_REWORK_ONLY',error:'受控技术验收续做须绑定当前退回；未发送。'}
     const v = validateQueueItem(text, store.listQueued(sessionId))
     if (!v.ok) return { ...v, status: v.code === 'queueFull' || v.code === 'queueTooLarge' ? 409 : 400 }
 
@@ -824,11 +1077,64 @@ export function createRayaServer({
     return { ok: true, status: 200, receipt }
   }
 
+  function decidePostflight(apId,check){
+    const ap=store.getApproval(apId)
+    // Postflight review has no live tool waiter. Never reset a reused session.
+    if(ap?.status!=='pending')return {ok:false,status:409,code:'REVIEW_ALREADY_DECIDED',error:'该审批单已处理，无需重复操作'}
+    const row=localReceipts&&store.db.prepare("SELECT run FROM ct_local_receipt_v2_facts WHERE phase='delivery_unverified' AND json_extract(body,'$.guardId')=?").get(apId)
+    const a=row&&localReceipts.attempt(row.run)
+    let witness, held
+    if(a && check.decision==='approve'){
+      const facts=localReceipts.facts(a.run)
+      held=facts.at(-1)
+      const ack=facts.find(x=>x.phase==='native_acknowledged')
+      if(a.session!==ap.session_id||a.workspace!==ap.workspace_id||a.worker!==ap.agent||
+         held?.guardId!==apId||!localReceipts.deliveryCurrent(a,held))return {ok:false,status:409,code:'STALE_READONLY_REVIEW',error:'该只读复核已过期或对应轮次已变化'}
+      if(held.heldSha && ack){
+        if(a.worker==='Gemini'){
+          const activePid=exactProviderPidForRecordedDelivery(effectiveGeminiTasksDir,ack)
+          witness=localReceiptGeminiEvidence(a,{stateDir:effectiveGeminiTasksDir,activePid,mode:'delivery',maxObservationAgeMs:Infinity})
+          if(!witness || witness.artifactSha256!==held.heldSha || witness.nativeSid!==ack.nativeSid ||
+            witness.nativeReceiptId!==ack.nativeReceiptId)return {ok:false,status:409,code:'REVIEW_ARTIFACT_CHANGED',error:'原交付文本与复核指纹不一致或缺少原始回执，未批准放行'}
+          witness.verifiedProviderPid=activePid
+        }else if(a.worker==='DSH'){
+          const msg=store.db.prepare("SELECT content FROM messages WHERE session_id=? AND role='agent' ORDER BY rowid DESC LIMIT 1").get(a.session)
+          const rawText=typeof msg?.content==='string'?msg.content:''
+          witness=rawText?localReceipts.acpWitness(a,{sid:ack.nativeSid,text:rawText},rawText):null
+          if((!witness || witness.artifactSha256!==held.heldSha) && rawText.includes('\n\n> ⚠️ **只读越界修改告警**')){
+            const baseText=rawText.split('\n\n> ⚠️ **只读越界修改告警**')[0]
+            witness=baseText?localReceipts.acpWitness(a,{sid:ack.nativeSid,text:baseText},baseText):null
+          }
+          if(!witness || witness.artifactSha256!==held.heldSha || witness.nativeSid!==ack.nativeSid ||
+            witness.nativeReceiptId!==ack.nativeReceiptId)return {ok:false,status:409,code:'REVIEW_ARTIFACT_CHANGED',error:'DSH 原交付文本与复核指纹不一致或缺少原始回执，未批准放行'}
+        }else{
+          return {ok:false,status:409,code:'REVIEW_ARTIFACT_CHANGED',error:'原交付文本与复核指纹不一致或缺少原始回执，未批准放行'}
+        }
+      }
+    }
+    let delivery
+    const decided=taskGraph._inTransaction(()=>{
+      if(witness){
+        delivery=localReceipts.delivery(a,held.sourceEventId,witness,'',{reconciles:held.eventId,guardId:apId})
+        if(!delivery)throw Error('STALE_READONLY_REVIEW')
+      }
+      return store.decideApproval(apId,{decision:check.decision,reason:check.reason})
+    })
+    if(delivery)startReceiptReview(a,delivery,witness)
+    broadcast('controlTower.updated',{reason:'readonly_review',sessionId:ap.session_id,workspaceId:ap.workspace_id})
+    return {ok:true,status:200,approval:decided,resumedLiveTurn:false,deliveryVerified:!!delivery}
+  }
+
   const decideApprovalInternal = async (apId, { decision, reason }) => {
     const ap = store.getApproval(apId)
     if (!ap) return { ok: false, status: 404, error: '审批单不存在' }
     const check = validateApprovalDecision({ decision, reason })
     if (!check.ok) return { ...check, status: 400 }
+    if(ap.kind==='readonly_review')return decidePostflight(apId,check)
+    if(ap.kind==='approval'&&localReceipts?.ownsSession(ap.session_id)&&
+       !localReceipts.liveApproval(ap,pendingPermissionWaiters.get(apId)))
+      return {ok:false,status:409,code:'LOCAL_RECEIPT_APPROVAL_NOT_LIVE',error:'这一轮已不在等待该审批，没有更改或重派。'}
+
 
     // Step 1: decision_gate 统一交给协同引擎（含首次决议锁定与任务联动）
     if (ap.kind === 'decision_gate') {
@@ -936,7 +1242,8 @@ export function createRayaServer({
   })
 
   function drainParentOrchInbox(sessionId) {
-    if (disableOrchAutoWake || !sessionId) return null
+    // A turn may have scheduled this callback immediately before shutdown.
+    if (closing || disableOrchAutoWake || !sessionId) return null
     const sess = store.getSession(sessionId)
     if (!sess || !sess.state || sess.state.phase !== 'idle') return null
     const unread = store
@@ -1194,6 +1501,7 @@ export function createRayaServer({
   taskGraph = new TaskGraph({ db: store.db, broadcast })
 
   // Startup Reconcile：收敛上次崩溃/重启时仍停留在 running 的控制塔直派 run，防止僵尸进行中小票
+  const reconciledReceiptLifecycles=[]
   if (Array.isArray(recoveredSessions) && recoveredSessions.length > 0 && store.db) {
     try {
       const recoveredSet = new Set(recoveredSessions)
@@ -1202,13 +1510,21 @@ export function createRayaServer({
         .all()
       for (const row of staleCtRuns) {
         if (row.session_ref && recoveredSet.has(row.session_ref)) {
-          taskGraph.recordEvent({
+          if(freshTrial({runId:row.id})){
+            const cur=store.getSession(row.session_ref), {state}=reduceSessionEvent(cur.state,{type:'REQUIRE_ACTION',kind:'question'})
+            store.updateSessionState(row.session_ref,state,{liveStep:'桥接已断开，原生状态待查，不重派'});continue
+          }
+          const scoped=protectManagedGeminiOnRestart(store.db,row.session_ref)
+          const e=taskGraph.recordEvent({
             runId: row.id,
             taskId: row.task_id,
             type: 'failed',
-            summary: '进程重启中断，已自动收敛',
+            summary: scoped?'Raya 执行桥因重启中断；原生任务状态需重新核验':'进程重启中断，已自动收敛',
+            ...(scoped?{decision:'raya-restart-detached'}:{}),
             source: 'startup-reconcile',
           })
+          if(scoped&&e?.ok&&!e.deduplicated&&!e.staleRunIgnored&&e.eventId)
+            reconciledReceiptLifecycles.push({runId:row.id,eventId:e.eventId})
         }
       }
     } catch {
@@ -1266,7 +1582,79 @@ export function createRayaServer({
     geminiManualWatcher,
     ...(controlTowerGeminiTasksDir !== undefined ? { geminiTasksDir: controlTowerGeminiTasksDir } : {}),
     ...(controlTowerStateFilePath !== undefined ? { stateFilePath: controlTowerStateFilePath } : {}),
+    ...(controlTowerAntigravityBrainDirs !== undefined ? { antigravityBrainDirs: controlTowerAntigravityBrainDirs } : {}),
+    ...(controlTowerPersistArchivedFn !== null && controlTowerPersistArchivedFn !== undefined ? { persistArchivedFn: controlTowerPersistArchivedFn } : {}),
   })
+
+  // The original App startup supplies no authority by default. Existing
+  // enrolled workflows keep their guard across a restart without the adapter.
+  const receiptFlowJournal = new VerifiedReceiptFlowJournal({
+    db: store.db, graph: taskGraph, authority: receiptFlowAuthority,
+    hasNativeArchive: (id) => controlTower.archivedIds.has(id), authorizeOwnerAction:receiptOwnerActionAuthorizer, delegateRead:delegatedRead, emit: broadcast,
+  })
+  controlTower.receiptFlowJournal = receiptFlowJournal
+  const localReceipts=localReceiptEnabled?new LocalReceiptV2({db:store.db,graph:taskGraph,emit:broadcast,
+    liveApprovalsFor:a=>[...pendingPermissionWaiters].flatMap(([id,waiter])=>{
+      if(waiter.runId!==a.run||waiter.taskId!==a.task||waiter.sessionId!==a.session)return []
+      const ap=store.getApproval(id)
+      return localReceipts.liveApproval(ap,waiter)?[{id:'local-approval:'+id,approvalId:id,kind:ap.kind,
+        status:'pending_approval',agent:ap.agent,title:String(ap.title||'').slice(0,140),
+        summary:String(ap.detail||'').slice(0,300),runId:a.run,taskId:a.task,time:ap.created_at}]:[]
+    }).concat((()=>{
+      const held=localReceipts.facts(a.run).at(-1)
+      if(held?.phase!=='delivery_unverified'||!held.guardId||!localReceipts.deliveryCurrent(a,held))return []
+      const ap=store.getApproval(held.guardId)
+      if(ap?.kind!=='readonly_review'||ap.status!=='pending'||ap.session_id!==a.session||
+         ap.workspace_id!==a.workspace||ap.agent!==a.worker)return []
+      return [{id:'local-approval:'+ap.id,approvalId:ap.id,kind:ap.kind,status:'pending_approval',
+        agent:ap.agent,title:ap.title,summary:ap.detail,runId:a.run,taskId:a.task,time:ap.created_at}]
+    })())}):null
+  controlTower.localReceiptV2=localReceipts
+  function localReceiptGeminiEvidence(a,{stateDir,filename,activePid,mode,maxObservationAgeMs}){
+    if(a?.worker!=='Gemini'||!localReceipts.current(a))return null
+    const s=store.db.prepare('SELECT id,workspace_id,agent,active_pid,source_cwd,origin,external_sid FROM sessions WHERE id=?').get(a.session)
+    const started=Date.parse((localReceipts.source(a.start_event,a,'started','control-tower')||
+      localReceipts.source(a.start_event,a,'started','control-tower-followup'))?.created_at||'')
+    if(s?.workspace_id!==a.workspace||s.agent!=='Gemini'||s.origin!=='raya'||!Number.isFinite(started))return null
+    const rows=store.db.prepare("SELECT role,who,created_at,steps_json FROM messages WHERE session_id=? AND role='agent' ORDER BY created_at DESC LIMIT 16").all(a.session)
+    const binding={
+      runId:a.run,pid:activePid??s.active_pid,workspacePath:registry.getWorkspaceContext(a.workspace)?.path,
+      sessionCwd:s.source_cwd,externalSid:s.external_sid,nativeContinuationSid:a.rework_sid,
+      requestStartedAt:started,briefPath:exactRayaGeminiBrief(rows,a.run,started)}
+    if(mode==='seal'){
+      const turn=controlTowerTurnBindings.get(a.session)
+      const detached=!turn&&activePid&&store.db.prepare(
+        'SELECT 1 FROM ct_readonly_pending WHERE run=? AND provider=? AND detached=1').get(a.run,activePid)
+      if(a.auto_review!==1||(!detached&&(turn?.runId!==a.run||turn.settled||turn.taskId!==a.task)))return null
+      const ack=localReceipts.facts(a.run).at(-1)
+      if(ack?.phase!=='native_acknowledged')return null
+      const seal=sealStoppedJson({stateDir,filename,binding,ack,criteria:a.criteria})
+      if(seal)console.info('Raya JSON transport seal',a.run,seal.nativeReceiptId,seal.payloadSha256)
+      return seal
+    }
+    return readGeminiCaseEvidence({stateDir,filename,mode,includeArtifact:mode==='delivery',maxObservationAgeMs,binding})
+  }
+  if (receiptFlowAuthority||localReceipts) controlTower.onReceiptFlowManifest = (filename) => {
+    const name=String(filename||'')
+    const flowRunId=receiptFlowRunForManifest(effectiveGeminiTasksDir,name)
+    if(!flowRunId)return
+    const a=localReceipts?.attempt(flowRunId)
+    if(a){
+      const proof=localReceiptGeminiEvidence(a,{stateDir:effectiveGeminiTasksDir,filename:name,mode:'intake'})
+      if(proof)localReceipts.native(a,{nativeSid:proof.nativeSid,nativeReceiptId:proof.nativeReceiptId})
+      else localReceiptGeminiEvidence(a,{stateDir:effectiveGeminiTasksDir,filename:name,mode:'seal'})
+    }
+    if (!receiptFlowAuthority||!receiptFlowJournal.tracks(flowRunId)) return
+    const run = store.db.prepare('SELECT t.workspace_id FROM ct_runs r JOIN ct_tasks t ON t.id=r.task_id WHERE r.id=?').get(flowRunId)
+    if (!run) return
+    const workspacePath = registry.getWorkspaceContext(run.workspace_id)?.path
+    if (workspacePath) receiptFlowJournal.observeLocalGemini({
+      type:'native', stateDir:effectiveGeminiTasksDir,filename:String(filename),workspacePath,
+    })
+  }
+  taskGraph.receiptFlowJournal = receiptFlowJournal
+  for(const x of reconciledReceiptLifecycles)
+    receiptFlowJournal.observeLocalGemini({...x,type:'interrupted'})
 
   const scheduler = new RayaScheduler({
     dispatchJob: dispatchNewSessionInternal,
@@ -1274,12 +1662,12 @@ export function createRayaServer({
   })
   scheduler.addJob({
     id: 'wiki-ingest-precheck',
-    name: 'local-wiki 待入库巡检（--precheck）',
-    intervalMs: 60 * 60 * 1000,
+    name: '00-LLMWiki 待入库巡检（--precheck）',
+    intervalMs: 7 * 24 * 60 * 60 * 1000,
     workspaceId: '02',
     agent: 'DSH',
     accessMode: 'read',
-    prompt: '扫描 local-wiki/kb/raw/提炼md/ 中待处理文档，生成 propose-only 知识提案摘要。',
+    prompt: '扫描 00-LLMWiki/LLM wiki/raw/提炼md/ 中待处理文档，生成 propose-only 知识提案摘要。',
     precheck: () => {
       const q = registry.precheckWikiQueue()
       return {
@@ -1374,6 +1762,28 @@ export function createRayaServer({
         return json(res, 401, { ok: false, code: 'auth_required', error: '远程访问必须先通过 /api/v6/auth/session 解锁或携带 Bearer Token' }, req)
       }
 
+      const detachedOrdinary=(id,byRun=false)=>{
+        if(!id)return false
+        const m=activeOrdinaryWatch(store.db,id,byRun)
+        return !!m&&runtime.isOrdinaryPassive?.(m.sessionId)!==true
+      }
+      const unknownResponse=()=>json(res,409,{ok:false,code:'ORDINARY_NATIVE_CONNECTION_UNKNOWN',
+        error:'连接中断 · 原生状态未知；未取消、未续发，请先核对原生回执。'},req)
+      const freshClosed=()=>json(res,409,{ok:false,code:'FRESH_ISOLATED_RUN_ONLY',
+        error:'这是一次性 Gemini 新会话实测票，不通过普通票接口续发、取消、验收或归档。'},req)
+      if(req.method==='POST'){
+        const isolatedSession=/^\/api\/v6\/sessions\/([^/]+)(?:\/|$)/.exec(pathname)
+        const isolatedRun=/^\/api\/v6\/control-tower\/runs\/([^/]+)(?:\/|$)/.exec(pathname)
+        const isolatedTask=/^\/api\/v6\/control-tower\/tasks\/([^/]+)(?:\/|$)/.exec(pathname)
+        if(isolatedSession&&freshTrial({sessionId:decodeURIComponent(isolatedSession[1])})||
+           isolatedRun&&freshTrial({runId:decodeURIComponent(isolatedRun[1])})||
+           isolatedTask&&freshTrial({taskId:decodeURIComponent(isolatedTask[1])}))return freshClosed()
+      }
+      // A lost local observer does not establish a native failure or new-task authority.
+      if(req.method==='POST'){
+        const sm=/^\/api\/v6\/sessions\/([^/]+)(?:\/|$)/.exec(pathname)
+        if(sm&&detachedOrdinary(decodeURIComponent(sm[1])))return unknownResponse()
+      }
       if (req.method === 'OPTIONS') {
         const headers = {
           'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
@@ -1727,6 +2137,8 @@ export function createRayaServer({
         const sessionId = decodeURIComponent(sendMatch[1])
         const sess = store.getSession(sessionId)
         if (!sess) return json(res, 404, { ok: false, error: '会话不存在' }, req)
+        if (receiptFlowJournal.ordinaryTechnicalSession(sessionId)) return json(res,409,{ok:false,
+          code:'ORDINARY_TECH_REVIEW_SCOPED_REWORK_ONLY',error:'受控技术验收续做须绑定当前退回；未发送。'},req)
         const body = await readJsonBody(req)
         const mode = body.mode === 'steer' ? 'steer' : 'queue'
         const v = validateQueueItem(body.text, store.listQueued(sessionId))
@@ -1795,10 +2207,22 @@ export function createRayaServer({
         const sessionId = decodeURIComponent(cancelMatch[1])
         const sess = store.getSession(sessionId)
         if (!sess) return json(res, 404, { ok: false, error: '会话不存在' }, req)
+        const ordinaryCancel=runtime.ordinaryNativeStop?.(sessionId)
+        if(ordinaryCancel!=null){
+          const ok=await ordinaryCancel
+          return ok?json(res,200,{ok:true,state:store.getSession(sessionId)?.state}):
+            json(res,409,{ok:false,code:'ORDINARY_NATIVE_STOP_UNCONFIRMED',error:'原会话尚未确认停止，未标为已取消。'})
+        }
         rejectSessionPermissionWaiters(sessionId, 'cancelled_by_user')
-        await runtime.abort(sessionId)
+        const scopedNative = runtime.ownsScopedLocalNativeProcess?.(sessionId) === true
+        const stopped = await runtime.abort(sessionId)
+        const afterStop = scopedNative ? store.getSession(sessionId) : sess
+        if (scopedNative && (stopped !== true || !afterStop || !['starting','running'].includes(afterStop.state.phase))) {
+          return json(res,409,{ok:false,code:'NATIVE_STOP_UNCONFIRMED_OR_ALREADY_SETTLED',
+            error:'尚未核实原生停止或原回合已结束；不覆盖真实终态。'},req)
+        }
         store.clearActiveProcess(sessionId)
-        const { state: sIdle, ignored } = reduceSessionEvent(sess.state, { type: 'TURN_CANCELLED' })
+        const { state: sIdle, ignored } = reduceSessionEvent(afterStop.state, { type: 'TURN_CANCELLED' })
         if (ignored) return json(res, 409, { ok: false, error: '当前会话未在运行中，无需取消' }, req)
         store.updateSessionState(sessionId, sIdle, { liveStep: '已被人工取消（空闲）' })
         settleControlTowerTurn(sessionId, { type: 'cancelled', summary: '已被人工取消' })
@@ -1843,6 +2267,8 @@ export function createRayaServer({
         const srcId = decodeURIComponent(handoffMatch[1])
         const src = store.getSession(srcId)
         if (!src) return json(res, 404, { ok: false, error: '源会话不存在' }, req)
+        if (receiptFlowJournal.ordinaryTechnicalSession(srcId)) return json(res,409,{ok:false,
+          code:'ORDINARY_TECH_REVIEW_SCOPED_REWORK_ONLY',error:'不能用普通交接替代本票受控返工；未发送。'},req)
         const body = await readJsonBody(req)
         const targetAgent = String(body.targetAgent || '').trim()
         if (!targetAgent) return json(res, 400, { ok: false, error: '必须明确指定目标 targetAgent' }, req)
@@ -1928,6 +2354,15 @@ export function createRayaServer({
         const body = await readJsonBody(req)
         const check = validateApprovalDecision(body)
         if (!check.ok) return json(res, 400, check)
+        if(ap.kind==='readonly_review'){
+          const result=decidePostflight(apId,check)
+          return json(res,result.status,result,req)
+        }
+        if(ap.kind==='approval'&&localReceipts?.ownsSession(ap.session_id)&&
+           !localReceipts.liveApproval(ap,pendingPermissionWaiters.get(apId)))
+          return json(res,409,{ok:false,code:'LOCAL_RECEIPT_APPROVAL_NOT_LIVE',
+            error:'这一轮已不在等待该审批。没有改动审批记录，也没有恢复或重派任务。'},req)
+
 
         // Step 1: decision_gate 走协同引擎（首次决议锁定 + 任务恢复/失败联动唤醒）
         if (ap.kind === 'decision_gate') {
@@ -1993,12 +2428,12 @@ export function createRayaServer({
         return json(res, 200, { ok: true, approval: decided, resumedLiveTurn: Boolean(waiter) }, req)
       }
 
-      // 8. Orca --precheck 思路：先检查 local-wiki 待入库队列
+      // 8. Orca --precheck 思路：先检查 00-LLMWiki 待入库队列
       if (req.method === 'GET' && pathname === '/api/v6/wiki/precheck') {
         return json(res, 200, { ok: true, ...registry.precheckWikiQueue() }, req)
       }
 
-      // 9. local-wiki 知识图谱（实时扫描 wiki/ 与 proposals/ 及 [[双链]]）、只读全文与 propose-only 提案写回
+      // 9. 00-LLMWiki 知识图谱（实时扫描 wiki/ 与 proposals/ 及 [[双链]]）、只读全文与 propose-only 提案写回
       if (req.method === 'GET' && pathname === '/api/v6/wiki/graph') {
         return json(res, 200, buildWikiGraph({ docsRoot: registry.docsRoot, wikiBaseDir }), req)
       }
@@ -2007,7 +2442,7 @@ export function createRayaServer({
         if (!rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) {
           return json(res, 403, { ok: false, code: 'path_escape', error: '路径不可逃逸 Wiki 目录' }, req)
         }
-        const effectiveWikiRoot = ontothinkBridge.wikiRoot || path.join(os.homedir(), 'Documents', 'local-wiki', 'kb', 'wiki')
+        const effectiveWikiRoot = ontothinkBridge.wikiRoot || path.join(os.homedir(), 'Documents', '00-LLMWiki', 'LLM wiki', 'wiki')
         const target = resolveWithin(effectiveWikiRoot, rel)
         if (!target) {
           return json(res, 403, { ok: false, code: 'path_escape', error: '路径不可逃逸 Wiki 目录' }, req)
@@ -2079,7 +2514,7 @@ export function createRayaServer({
         return json(res, result.ok ? 200 : 404, result, req)
       }
 
-      // 11. 个人首页总管层（/api/v6/home/*：高信噪比总览、双闭环对话、日历原地重排、外部桥待办桥、已阅持久化）
+      // 11. 个人首页总管层（/api/v6/home/*：高信噪比总览、双闭环对话、日历原地重排、外部任务桥、已阅持久化）
       if (req.method === 'GET' && pathname === '/api/v6/home/overview') {
         return json(res, 200, await homeSteward.getOverview(), req)
       }
@@ -2596,7 +3031,7 @@ export function createRayaServer({
         return json(res, 200, { ok: true, notices, count: notices.length }, req)
       }
 
-      // 16. 知识图谱桥（KnowledgeBridge）知识衔接层与跨 Agent 上下文包接口
+      // 16. 知识图谱桥（OntoThink）知识衔接层与跨 Agent 上下文包接口
       if (req.method === 'GET' && pathname === '/api/v6/ontothink/events') {
         const workspaceId = url.searchParams.get('workspaceId') || ''
         const sinceSeq = Number(url.searchParams.get('sinceSeq') || 0)
@@ -2626,24 +3061,109 @@ export function createRayaServer({
       }
 
       // 17. Raya 4.0 / 4.1: 控制塔飞行记录仪 + 确定性任务图 DAG API + 原生 Agent 直达跳转
+      const resolveDispatchIssuer = (body = {}) => {
+        const rawIssuer = String(body.issuer || '').trim()
+        const rawSource = String(body.issuerSource || body.issuer_source || '').trim()
+        const lowerIss = rawIssuer.toLowerCase()
+        const lowerSrc = rawSource.toLowerCase()
+        if (lowerIss === 'owner' || lowerIss === 'human' || lowerSrc === 'raya-app-manual' || lowerSrc === 'human') {
+          return { issuer: 'Owner', issuerSource: rawSource || 'raya-app-manual' }
+        }
+        if (lowerIss === 'codex' || lowerIss === 'dot' || lowerIss.includes('codex') || lowerSrc === 'dot' || lowerSrc.includes('codex')) {
+          return { issuer: 'Codex', issuerSource: rawSource || (lowerIss === 'dot' || lowerSrc === 'dot' ? 'dot' : 'codex') }
+        }
+        if (lowerIss === 'antigravity' || lowerIss === 'ag' || lowerIss.includes('antigravity') || lowerSrc.includes('antigravity')) {
+          return { issuer: 'Antigravity', issuerSource: rawSource || 'antigravity' }
+        }
+        if (lowerIss === 'dsh' || lowerIss === 'gemini' || lowerIss === 'workbuddy') {
+          const canon = lowerIss === 'dsh' ? 'DSH' : lowerIss === 'gemini' ? 'Gemini' : 'WorkBuddy'
+          return { issuer: canon, issuerSource: rawSource || lowerIss }
+        }
+        return { issuer: '', issuerSource: rawSource || '' }
+      }
+
       if (req.method === 'POST' && pathname === '/api/v6/control-tower/plans') {
         const body = await readJsonBody(req)
         try {
           const result = taskGraph.submitPlan(body)
+          const { issuer, issuerSource } = resolveDispatchIssuer(body)
+          const planConvId = String(body.conversationId || body.convId || body.parentConversationId || '').trim()
+          const planParentRunId = String(body.parentRunId || '').trim()
+          const planParentTaskId = String(body.parentTaskId || '').trim()
+          if ((issuer || planConvId || planParentRunId || planParentTaskId) && Array.isArray(result.taskIds)) {
+            for (const tid of result.taskIds) {
+              controlTower.registerDispatchGroup({
+                taskId: tid,
+                workspaceId: result.workspaceId,
+                parentRunId: planParentRunId,
+                parentTaskId: planParentTaskId,
+                conversationId: planConvId,
+                issuer,
+                issuerSource,
+              })
+            }
+          }
           broadcast('controlTower.updated', { reason: 'plan_submitted', workspaceId: result.workspaceId, at: new Date().toISOString() })
-          return json(res, 200, result, req)
+          return json(res, 200, { ...result, ...(issuer ? { issuer, issuerSource } : {}) }, req)
         } catch (err) {
           const msg = String((err && err.message) || err)
           const status = msg === 'CYCLE_DETECTED' || msg.startsWith('MISSING_') || msg.startsWith('INVALID_') ? 400 : 500
           return json(res, status, { ok: false, code: msg, error: msg }, req)
         }
       }
+      let ordinaryDagNewAssignment=null
       const ctTaskRunMatch = /^\/api\/v6\/control-tower\/tasks\/([^/]+)\/runs$/.exec(pathname)
       if (req.method === 'POST' && ctTaskRunMatch) {
         const taskId = decodeURIComponent(ctTaskRunMatch[1])
         const body = await readJsonBody(req)
+        if (receiptFlowJournal.tracks(body.runId || '',taskId)) {
+          return json(res, 409, {ok:false,code:'FLOW_DISPATCH_AUTHORITY_REQUIRED'},req)
+        }
+        const requestedDagV2=body.receiptContract==='raya-local-v2'
+        let dagRequestId=null
+        if(requestedDagV2){
+          try{dagRequestId=a03RequestId(body.requestId)}
+          catch(err){return json(res,400,{ok:false,code:err.code,error:'任务请求号无效，未派发。'},req)}
+        }
+        const assignedDagReceipt=localReceipts?.assignedTask(taskId)
+        if(assignedDagReceipt&&!dagRequestId)
+          return json(res,409,{ok:false,code:'DAG_V2_ALREADY_DISPATCHED',error:'这项计划已绑定新版票；请从原票续发或退回后返工，未重复启动。'},req)
+        const taskRow=requestedDagV2
+          ?store.db.prepare('SELECT id,workspace_id,title,goal,assignee,acceptance_criteria,current_run_id,status FROM ct_tasks WHERE id=?').get(taskId)
+          :null
+        if(body.receiptContract==='raya-local-v2'&&!taskRow)
+          return json(res,404,{ok:false,code:'TASK_NOT_FOUND',error:'找不到计划任务；未派发。'},req)
+        if(taskRow&&(!taskRow.current_run_id||(assignedDagReceipt&&dagRequestId))){
+          if(!localReceipts)return json(res,409,{ok:false,code:'DAG_V2_ENTRY_UNAVAILABLE',error:'新版任务入口尚未接通；未派发。'},req)
+          if(!Object.keys(body).every(k=>['agent','receiptContract','requestId','autoReworkPrompt'].includes(k)))
+            return json(res,400,{ok:false,code:'DAG_V2_INVALID_INTENT',error:'派发信息不正确；未派发。'},req)
+          if(!taskRow.current_run_id&&taskRow.status!=='ready')return json(res,409,{ok:false,code:'DAG_V2_GRAPH_NOT_READY',
+            error:'该计划任务的前置条件尚未满足，未派发，也未生成旧票。'},req)
+          const planGroup=store.db.prepare('SELECT issuer,issuer_source FROM ct_receipt_groups WHERE task_id=? AND workspace_id=?').get(taskId,taskRow.workspace_id)
+          ordinaryDagNewAssignment={taskId,body:{workspaceId:taskRow.workspace_id,agent:body.agent||taskRow.assignee,
+            title:taskRow.title,prompt:taskRow.goal||taskRow.title,acceptanceCriteria:taskRow.acceptance_criteria,
+            openNative:false,writeScope:'read-only',issuer:planGroup?.issuer||'Owner',issuerSource:planGroup?.issuer_source||'raya-app-manual',
+            ...(Object.hasOwn(body,'autoReworkPrompt')?{autoReworkPrompt:body.autoReworkPrompt}:{}),
+            ...(dagRequestId?{requestId:dagRequestId}:{})}}
+        }else {
         try {
           const result = taskGraph.startOrDispatchRun({ taskId, ...body })
+          const { issuer, issuerSource } = resolveDispatchIssuer(body)
+          const runConvId = String(body.conversationId || body.convId || body.parentConversationId || '').trim()
+          const runParentRunId = String(body.parentRunId || '').trim()
+          const runParentTaskId = String(body.parentTaskId || '').trim()
+          if (result.task?.workspaceId) {
+            controlTower.registerDispatchGroup({
+              taskId,
+              runId: result.run?.id || '',
+              workspaceId: result.task.workspaceId,
+              parentRunId: runParentRunId,
+              parentTaskId: runParentTaskId,
+              conversationId: runConvId,
+              issuer,
+              issuerSource,
+            })
+          }
           broadcast('controlTower.updated', { reason: 'task_run_started', taskId, runId: result.run?.id, at: new Date().toISOString() })
           return json(res, 200, result, req)
         } catch (err) {
@@ -2651,9 +3171,14 @@ export function createRayaServer({
           const status = msg === 'TASK_NOT_FOUND' ? 404 : 400
           return json(res, status, { ok: false, code: msg, error: msg }, req)
         }
+        }
       }
       if (req.method === 'POST' && pathname === '/api/v6/control-tower/events') {
         const body = await readJsonBody(req)
+        if(freshTrial({runId:body?.runId})||freshTrial({taskId:body?.taskId}))return freshClosed()
+        if (receiptFlowJournal.tracks(body.runId||'',body.taskId||'')) {
+          return json(res, 409, {ok:false,code:'FLOW_EVENT_AUTHORITY_REQUIRED'},req)
+        }
         try {
           const result = taskGraph.recordEvent(body)
           if (!result.ok) {
@@ -2675,12 +3200,37 @@ export function createRayaServer({
       if (req.method === 'GET' && pathname === '/api/v6/control-tower/overview') {
         return json(res, 200, { ok: true, ...controlTower.getOverview() }, req)
       }
+      const dReadMatch=/^\/api\/v6\/control-tower\/runs\/(ctrun-flow-[a-f0-9]{36})\/delegated-read$/.exec(pathname)
+      if (req.method==='POST' && dReadMatch) {
+        if(!authed||!isLoopbackRemote(req)||originCheck===false||req.headers.origin!==url.origin)
+          return json(res,403,{ok:false,code:'DELEGATE_READ_DENIED'},req)
+        if(!delegatedRead||!delegatedRead.scopeAllowed(dReadMatch[1]))return json(res,403,{ok:false,code:'DELEGATE_READ_DENIED'},req)
+        const chunks=[];let size=0,body
+        for await(const part of req){size+=part.length;if(size>4096)return json(res,413,{ok:false,code:'DELEGATE_READ_LIMIT'},req);chunks.push(part)}
+        try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{return json(res,400,{ok:false,code:'DELEGATE_READ_DENIED'},req)}
+        try{
+          const id=dReadMatch[1]
+          const result=receiptFlowJournal.recordDelegateRead(id,body)
+          return json(res,200,result,req)
+        }catch(e){return json(res,409,{ok:false,code:e?.code==='DELEGATE_READ_NOT_AVAILABLE'?e.code:'DELEGATE_READ_DENIED'},req)}
+      }
       if (req.method === 'GET' && pathname === '/api/v6/control-tower/runs') {
         const workspaceId = url.searchParams.get('workspaceId') || null
         const includeArchived = ['1', 'true', 'yes'].includes(
           String(url.searchParams.get('includeArchived') || '').toLowerCase(),
         )
-        return json(res, 200, { ok: true, ...controlTower.listRuns({ workspaceId, includeArchived }) }, req)
+        const listing=controlTower.listRuns({workspaceId,includeArchived})
+        listing.runs=describeOrdinaryWatch(store.db,listing.runs,runtime)
+        for(const r of listing.runs||[]){
+          const id=r.runId||r.run_id||r.id
+          if(!freshTrial({runId:id}))continue
+          const rows=store.db.prepare('SELECT body FROM native_fresh_trial_receipts WHERE runId=? ORDER BY rowid').all(id).map(x=>JSON.parse(x.body))
+          r.nativeFreshProof=rows
+          const freshSession=freshTrial({runId:id})?.sessionId
+          if(!rows.some(x=>x.phase==='native_delivered')&&!runtime.activeChildren?.has?.(freshSession)&&!r.archived)
+            r.statusLabel='连接中断 · 原生状态未知'
+        }
+        return json(res,200,{ok:true,...listing},req)
       }
       const wallLessonsPath = path.join(store.dataDir || dataDir, 'wall-lessons.json')
       const wallLessonsMdPath = path.join(store.dataDir || dataDir, 'wall-lessons.md')
@@ -2910,6 +3460,29 @@ export function createRayaServer({
         writeWallLessons(lessons)
         return json(res, 200, { ok: true, lessons }, req)
       }
+      if (req.method === 'POST' && pathname === '/api/v6/control-tower/nodes/resolve') {
+        const body = await readJsonBody(req)
+        const runId = String(body?.runId || '').trim()
+        const nodeId = String(body?.nodeId || '').trim()
+        const resolution = String(body?.resolution || '').trim()
+        const reason = String(body?.reason || '').trim()
+        if (!nodeId) {
+          return json(res, 400, { ok: false, code: 'MISSING_NODE_ID', error: '缺少 nodeId' }, req)
+        }
+        const result = controlTower.resolveNode({ runId, nodeId, resolution, reason })
+        if (!result.ok) {
+          return json(res, 400, result, req)
+        }
+        broadcast('controlTower.updated', {
+          reason: 'node_resolved',
+          runId,
+          nodeId,
+          resolution,
+          at: new Date().toISOString(),
+        })
+        return json(res, 200, result, req)
+      }
+
       if (req.method === 'POST' && pathname === '/api/v6/control-tower/sweep-stale-errors') {
         const body = await readJsonBody(req)
         const wsFilter =
@@ -2996,14 +3569,122 @@ export function createRayaServer({
 
         return json(res, 200, { ok: true, sweptCount: sweptIds.length, sweptIds }, req)
       }
+      // A continuation has an explicit role. Review continuation reuses the original
+      // delivery/criteria and NEVER enters the developer task/session creation path.
+      const receiptFollowupMatch=/^\/api\/v6\/control-tower\/runs\/([^/]+)\/followup$/.exec(pathname)
+      let receiptFollowupBody=null
+      if(req.method==='POST'&&receiptFollowupMatch){
+        receiptFollowupBody=await readJsonBody(req)
+        const b=receiptFollowupBody
+        if(b.role!==undefined&&!['review','execution'].includes(b.role))
+          return json(res,400,{ok:false,code:'FOLLOWUP_ROLE_INVALID',error:'请选择执行续发或验收续发；未派发。'},req)
+        if(b.role==='review'&&(typeof b.reviewAssignmentId!=='string'||!b.reviewAssignmentId||
+           typeof b.replaceUnknown!=='boolean'||Object.keys(b).some(k=>!['role','reviewAssignmentId','replaceUnknown'].includes(k))))
+          return json(res,400,{ok:false,code:'REVIEW_FOLLOWUP_INVALID',error:'验收续发只使用原交付与原验收标准；未派发。'},req)
+      }
+      const reviewRetryMatch=/^\/api\/v6\/control-tower\/runs\/([^/]+)\/(retry-review|new-review-assignment)\/([^/]+)$/.exec(pathname)||
+        (receiptFollowupBody?.role==='review'?[null,receiptFollowupMatch[1],
+          receiptFollowupBody.replaceUnknown?'new-review-assignment':'retry-review',receiptFollowupBody.reviewAssignmentId]:null)
+      if(req.method==='POST'&&reviewRetryMatch){
+        const runId=decodeURIComponent(reviewRetryMatch[1]), assignmentId=decodeURIComponent(reviewRetryMatch[3])
+        const replaceUnknown=reviewRetryMatch[2]==='new-review-assignment'
+        const sameDesktopOrigin=url.origin===`http://127.0.0.1:${server.address()?.port}`||
+          url.origin===`http://localhost:${server.address()?.port}`
+        if(!isLoopbackRemote(req)||!sameDesktopOrigin||originCheck===false||req.headers.origin!==url.origin||
+           Object.keys(req.headers).some(k=>k==='forwarded'||k.startsWith('x-forwarded-')))
+          return json(res,403,{ok:false,code:'LOCAL_REVIEW_RETRY_SCOPE',error:'请从本机原票重试验收。'},req)
+        const target=localReceipts?.retryTarget(runId,assignmentId,{replaceUnknown})
+        const a=target?.attempt, fact=target?.delivery
+        if(!a||!fact||localReceiptReviewer!=='DSH'||typeof launchLocalReceiptReview!=='function'||
+           controlTower.archivedIds.has(a.root)||!localReceipts.root(a.root)||
+           receiptFlowJournal.tracks(a.run,a.task)||receiptFlowJournal.tracks(a.root))
+          return json(res,409,{ok:false,code:'LOCAL_REVIEW_RETRY_NOT_CONFIRMED',error:'没有可确认安全重试的本轮验收记录；未重试。'},req)
+        const verifiedProviderPid=fact.verifiedProviderPid??
+          (replaceUnknown?exactProviderPidForRecordedDelivery(effectiveGeminiTasksDir,{...fact,runId:a.run}):null)
+        const witness=localReceiptGeminiEvidence(a,{stateDir:effectiveGeminiTasksDir,
+          activePid:verifiedProviderPid,mode:'delivery',maxObservationAgeMs:Infinity})
+        if(!witness?.artifact||['nativeSid','nativeReceiptId','deliveryId','outputVersion','artifactSha256'].some(k=>witness[k]!==fact[k]))
+          return json(res,409,{ok:false,code:'LOCAL_REVIEW_RETRY_DELIVERY_CHANGED',error:'未能核实原交付仍为同一版本；未重试。'},req)
+        const next=startReceiptReview(a,fact,{...witness,verifiedProviderPid},assignmentId,replaceUnknown)
+        if(!next)return json(res,409,{ok:false,code:'LOCAL_REVIEW_RETRY_NOT_CONFIRMED',error:'本轮验收状态已经变化；未重试。'},req)
+        broadcast('controlTower.updated',{reason:'local_receipt_review_retry_assigned',workspaceId:a.workspace,runId:a.root})
+        return json(res,202,{ok:true,runId:a.run,rootRunId:a.root,assignmentId:next,state:'assigned_waiting_for_review_start'},req)
+      }
       const ctTearMatch = /^\/api\/v6\/control-tower\/runs\/([^/]+)\/tear$/.exec(pathname)
       if (req.method === 'POST' && ctTearMatch) {
         const runId = decodeURIComponent(ctTearMatch[1])
-        const result = controlTower.tearRun(runId)
+        const ordinaryLocal=localReceipts?.root(runId)
+        const originHost=url.hostname==='127.0.0.1'||url.hostname==='localhost'||url.hostname==='[::1]'
+        // Local same-origin desktop clients already have authority to tear ordinary receipts.
+        // Record only that desk action, not cryptographic ownership or business acceptance.
+        const localDesktopArchive=Boolean(originHost && isLoopbackRemote(req) && originCheck!==false &&
+          req.headers.origin===url.origin && !Object.keys(req.headers).some(k=>k==='forwarded'||k.startsWith('x-forwarded-')))
+        const result = ordinaryLocal ? controlTower.readAndArchiveLocalReceipt(runId,{localDesktopArchive}) : controlTower.tearRun(runId)
         if (result.ok) {
           broadcast('controlTower.updated', { reason: 'run_torn', runId, at: new Date().toISOString() })
         }
-        return json(res, result.ok ? 200 : 400, result, req)
+        const status = result.ok ? 200 : result.code === 'archive_persist_failed' ? 500 :
+          result.code === 'LOCAL_RECEIPT_DESKTOP_REQUIRED' ? 403 : 400
+        return json(res, status, result, req)
+      }
+      const ctCloseoutMatch = /^\/api\/v6\/control-tower\/runs\/([^/]+)\/technical-closeout$/.exec(pathname)
+      if (req.method === 'POST' && ctCloseoutMatch) {
+        const runId = decodeURIComponent(ctCloseoutMatch[1])
+        if (receiptFlowJournal.tracks(runId)) {
+          return json(res, 409, { ok: false, code: 'FLOW_CLOSEOUT_AUTHORITY_REQUIRED', error: '受保护流程票须经专用授权收口。' }, req)
+        }
+        if (!localReceipts) {
+          return json(res, 409, { ok: false, code: 'LOCAL_CLOSEOUT_UNAVAILABLE', error: '本地收口入口不可用。' }, req)
+        }
+        const hasProxyHeader = Object.keys(req.headers).some((k) => k === 'forwarded' || k.startsWith('x-forwarded-'))
+        if (!isLoopbackRemote(req) || hasProxyHeader) {
+          return json(res, 403, { ok: false, code: 'LOCAL_CLOSEOUT_FORBIDDEN', error: '技术收口仅限本机回环访问。' }, req)
+        }
+        let body = {}
+        try {
+          body = await readJsonBody(req)
+        } catch {
+          return json(res, 400, { ok: false, code: 'INVALID_JSON', error: '请求体不是有效 JSON。' }, req)
+        }
+        const source = String(body?.source || 'qa_branch').trim()
+        const sameOrigin = originCheck !== false && req.headers.origin === url.origin
+        if (source === 'local_desktop_owner') {
+          if (!sameOrigin) {
+            return json(res, 403, { ok: false, code: 'LOCAL_CLOSEOUT_FORBIDDEN', error: '本机桌面确认验收需同源 Origin。' }, req)
+          }
+        } else if (source === 'qa_branch') {
+          if (!authed && !sameOrigin) {
+            return json(res, 403, { ok: false, code: 'LOCAL_CLOSEOUT_FORBIDDEN', error: 'QA 分支收口需鉴权或同源 Origin。' }, req)
+          }
+        } else {
+          return json(res, 403, { ok: false, code: 'LOCAL_CLOSEOUT_FORBIDDEN', error: '不支持的收口来源。' }, req)
+        }
+        const allRuns = controlTower.listRuns({ includeArchived: true }).runs || []
+        const targetRun = allRuns.find((r) => String(r.id) === runId) || null
+        const resolvedRunIds = (Array.isArray(targetRun?.nodes) ? targetRun.nodes : [])
+          .filter((n) => n && n.runId && n.status === 'failed' && n.eventType === 'failed' && (n.resolvedStatus === 'ignored' || n.resolvedStatus === 'healed'))
+          .map((n) => n.runId)
+        const result = localReceipts.recordMultiBranchCloseout({
+          rootRunId: runId,
+          qaRunId: body?.qaRunId || null,
+          source,
+          commander: body?.commander || '',
+          summary: body?.summary || '',
+          resolvedRunIds,
+        })
+        if (result.ok) {
+          broadcast('controlTower.updated', { reason: 'local_receipt_closeout', runId, passedCount: result.passedCount, at: new Date().toISOString() })
+          return json(res, 200, {
+            ok: true,
+            runId,
+            passedCount: result.passedCount,
+            qaRunId: result.qaRunId,
+            commander: result.commander,
+            headerPhase: 'technical_complete',
+          }, req)
+        }
+        const status = result.code === 'LOCAL_RECEIPT_NOT_FOUND' ? 404 : 409
+        return json(res, status, result, req)
       }
       const ctRestoreMatch = /^\/api\/v6\/control-tower\/runs\/([^/]+)\/restore$/.exec(pathname)
       if (req.method === 'POST' && ctRestoreMatch) {
@@ -3012,12 +3693,34 @@ export function createRayaServer({
         if (result.ok) {
           broadcast('controlTower.updated', { reason: 'run_restored', runId, at: new Date().toISOString() })
         }
-        return json(res, result.ok ? 200 : 400, result, req)
+        const status = result.ok ? 200 : result.code === 'archive_persist_failed' ? 500 : 400
+        return json(res, status, result, req)
       }
       const ctFollowupMatch = /^\/api\/v6\/control-tower\/runs\/([^/]+)\/followup$/.exec(pathname)
       if (req.method === 'POST' && ctFollowupMatch) {
         const runId = decodeURIComponent(ctFollowupMatch[1])
-        const body = await readJsonBody(req)
+        if(detachedOrdinary(runId,true))return unknownResponse()
+        const body = receiptFollowupBody || await readJsonBody(req)
+        // Do not upgrade an existing legacy receipt or silently fall back.
+        if (Object.hasOwn(body,'technicalReviewRequired')&&typeof body.technicalReviewRequired!=='boolean') {
+          return json(res,400,{ok:false,code:'ORDINARY_TECH_REVIEW_BAD_OPTION',error:'技术验收选择不正确；未派发。'},req)
+        }
+        if (body.technicalReviewRequired===true) {
+          return json(res,409,{ok:false,code:'ORDINARY_TECH_REVIEW_NEW_DISPATCH_ONLY',
+            error:'不能把已有普通票补成正式技术验收；受控返工须绑定已落账退回。未派发。'},req)
+        }
+        if (receiptFlowJournal.tracks(runId)) {
+          return json(res, 409, {ok:false,code:'FLOW_DISPATCH_AUTHORITY_REQUIRED'},req)
+        }
+        const localFollowup=localReceipts?.root(runId)
+        const localView=localFollowup?localReceipts.project({id:runId,nodes:[]}).receiptFlow:null
+        if(localView&&body.role!=='execution'&&
+           localView.nodes.some(n=>n.phase==='review_assigned'&&n.currentForAssignment)&&
+           ['delivered_pending_review','testing'].includes(localView.headerPhase))
+          return json(res,409,{ok:false,code:'REVIEW_FOLLOWUP_ROLE_REQUIRED',
+            error:'本票当前在验收环节，请使用验收续发；不会创建开发分支。'},req)
+        if(localFollowup&&localReceipts.project({id:runId,nodes:[]}).receiptFlow?.headerPhase==='returned')
+          return json(res,409,{ok:false,code:'RECEIPT_V2_RETURN_REQUIRED',error:'退回后请绑定当前退回发起返工；未派发。'},req)
         const cleanPrompt = String(body.prompt || '').trim()
         if (!cleanPrompt) {
           return json(res, 400, { ok: false, error: 'MISSING_PROMPT' }, req)
@@ -3029,11 +3732,16 @@ export function createRayaServer({
           return json(res, 404, { ok: false, error: 'RUN_NOT_FOUND' }, req)
         }
         if (existingRun.archived) {
-          controlTower.restoreRun(runId)
+          const restoreRes = controlTower.restoreRun(runId)
+          if (!restoreRes.ok) {
+            const status = restoreRes.code === 'archive_persist_failed' ? 500 : 400
+            return json(res, status, restoreRes, req)
+          }
         }
 
         const normalizeFollowupAgent = (raw) => {
           const s = String(raw || 'DSH').trim().toLowerCase()
+          if (!s || s === 'owner' || s === 'human' || s === '未记录' || s === 'unknown') return 'DSH'
           if (s.includes('antigravity') || s === 'ag' || s === 'chief') return 'Antigravity'
           if (s.includes('gemini')) return 'Gemini'
           if (s.includes('codex') || s.includes('openai')) return 'Codex'
@@ -3042,15 +3750,19 @@ export function createRayaServer({
         }
 
         const nodes = Array.isArray(existingRun.nodes) ? existingRun.nodes : []
+        const isValidExecAgent = (val) => {
+          const s = String(val || '').trim().toLowerCase()
+          return Boolean(s && s !== 'owner' && s !== 'human' && s !== '未记录' && s !== 'unknown')
+        }
         const lastExecNode =
-          [...nodes].reverse().find((n) => n && n.stepType !== 'origin' && n.stepType !== 'merge' && n.agent) ||
-          [...nodes].reverse().find((n) => n && n.stepType !== 'origin' && n.agent) ||
+          [...nodes].reverse().find((n) => n && n.stepType !== 'origin' && n.stepType !== 'merge' && isValidExecAgent(n.agent)) ||
+          [...nodes].reverse().find((n) => n && n.stepType !== 'origin' && isValidExecAgent(n.agent)) ||
           null
 
         const rawAgentInput =
-          body.agent && String(body.agent).trim()
+          body.agent && isValidExecAgent(body.agent)
             ? body.agent
-            : lastExecNode?.agent || existingRun.chiefAgent || 'DSH'
+            : lastExecNode?.agent || (isValidExecAgent(existingRun.chiefAgent) ? existingRun.chiefAgent : 'DSH')
         const targetAgent = normalizeFollowupAgent(rawAgentInput)
 
         const workspaceId = String(existingRun.workspaceId || '').trim() || '02'
@@ -3192,6 +3904,21 @@ export function createRayaServer({
               ? 'hy4flash-free'
               : null
 
+        const groupTarget = controlTower.findActiveGroupTarget({
+          workspaceId,
+          parentRunId: existingRun.parentRunId || runId,
+          parentTaskId: existingRun.taskId || '',
+          conversationId: existingRun.conversationId || '',
+        })
+        const effectiveParentRunId = groupTarget.parentRunId || existingRun.parentRunId || runId
+        const effectiveParentTaskId = groupTarget.parentTaskId || existingRun.taskId || ''
+        const effectiveConversationId = groupTarget.conversationId || existingRun.conversationId || ''
+        const newReceiptParent=localReceipts?.root(effectiveParentRunId)
+
+        if(newReceiptParent&&existingSessionId&&controlTowerTurnBindings.get(existingSessionId)&&
+           !controlTowerTurnBindings.get(existingSessionId).settled)
+          return json(res,409,{ok:false,code:'RECEIPT_V2_ORIGINAL_STILL_ACTIVE',error:'原生会话仍在执行，未重复续发。'},req)
+        const recordFollowup=()=>{
         let sessionId = existingSessionId
         if (existingSession) {
           if (store.db && existingSession.accessMode !== accessMode) {
@@ -3219,16 +3946,6 @@ export function createRayaServer({
         }
         store.addMessage({ sessionId, role: 'user', who: 'Owner（小票续发）', content: cleanPrompt })
 
-        const groupTarget = controlTower.findActiveGroupTarget({
-          workspaceId,
-          parentRunId: existingRun.parentRunId || runId,
-          parentTaskId: existingRun.taskId || '',
-          conversationId: existingRun.conversationId || '',
-        })
-        const effectiveParentRunId = groupTarget.parentRunId || existingRun.parentRunId || runId
-        const effectiveParentTaskId = groupTarget.parentTaskId || existingRun.taskId || ''
-        const effectiveConversationId = groupTarget.conversationId || existingRun.conversationId || ''
-
         const followupTaskId = `ct-fu-${workspaceId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
         taskGraph.submitPlan({
           workspaceId,
@@ -3244,9 +3961,11 @@ export function createRayaServer({
         const dispatched = taskGraph.startOrDispatchRun({
           taskId: followupTaskId,
           agent: targetAgent,
-          sessionRef: externalSid || sessionId,
+          sessionRef: newReceiptParent ? sessionId : externalSid || sessionId,
         })
         const followupRunId = dispatched.run.id
+        const effectiveIssuer = groupTarget.issuer || existingRun.issuer || ''
+        const effectiveIssuerSource = groupTarget.issuerSource || existingRun.issuerSource || ''
         controlTower.registerDispatchGroup({
           taskId: followupTaskId,
           runId: followupRunId,
@@ -3254,14 +3973,24 @@ export function createRayaServer({
           parentRunId: effectiveParentRunId,
           parentTaskId: effectiveParentTaskId,
           conversationId: effectiveConversationId,
+          issuer: effectiveIssuer,
+          issuerSource: effectiveIssuerSource,
         })
-        taskGraph.recordEvent({
+        const start=taskGraph.recordEvent({
           runId: followupRunId,
           taskId: followupTaskId,
           type: 'started',
           summary: cleanPrompt.slice(0, 140),
           source: 'control-tower-followup',
         })
+        if(newReceiptParent)localReceipts.register({root:newReceiptParent.root,run:followupRunId,task:followupTaskId,
+          session:sessionId,workspace:workspaceId,worker:targetAgent,criteria:cleanPrompt,autoReview:false,
+          startEvent:start.eventId,startSource:'control-tower-followup',reworkSid:targetAgent==='Gemini'?(externalSid||null):null})
+        return {sessionId,followupRunId,followupTaskId,effectiveIssuer,effectiveIssuerSource}
+        }
+        const {sessionId,followupRunId,followupTaskId,effectiveIssuer,effectiveIssuerSource}=
+         newReceiptParent?taskGraph._inTransaction(recordFollowup):recordFollowup()
+
 
         controlTowerTurnBindings.set(sessionId, {
           runId: followupRunId,
@@ -3306,6 +4035,8 @@ export function createRayaServer({
             workspaceId,
             workspacePath,
             agent: targetAgent,
+            issuer: effectiveIssuer,
+            issuerSource: effectiveIssuerSource,
             sessionId,
             externalSid: externalSid || null,
             writeScope: effectiveWriteScope,
@@ -3314,33 +4045,128 @@ export function createRayaServer({
           req,
         )
       }
-      if (req.method === 'POST' && pathname === '/api/v6/control-tower/dispatch') {
-        const body = await readJsonBody(req)
+      const watchDispatchPath=pathname==='/api/v6/control-tower/ordinary-watch-dispatch'
+      const freshDispatchPath=pathname==='/api/v6/control-tower/gemini/fresh-window-v1'
+      if(req.method==='POST'&&(pathname==='/api/v6/control-tower/dispatch'||watchDispatchPath||freshDispatchPath||ordinaryDagNewAssignment)){
+        const body = ordinaryDagNewAssignment?.body||await readJsonBody(req)
+        if(!body||typeof body!=='object'||Array.isArray(body))return json(res,400,{ok:false,code:'INVALID_DISPATCH_BODY'},req)
+        const asksOrdinary=watchDispatchPath
+        if(!asksOrdinary&&Object.hasOwn(body,'ordinaryWatchIntent'))return json(res,409,{ok:false,code:'ORDINARY_WATCH_ONESHOT_DENIED'},req)
+        if(asksOrdinary&&(!owGate||!authed||originCheck===false||!isLoopbackRemote(req)||
+           !Object.keys(body).every(k=>['ordinaryWatchIntent','workspaceId','agent','writeScope','openNative','title','prompt'].includes(k))||
+           body.workspaceId!=='02'||body.agent!=='Gemini'||body.writeScope!=='read-only'||body.openNative!==false))
+          return json(res,409,{ok:false,code:'ORDINARY_WATCH_ONESHOT_DENIED',error:'本次巡检试点没有派发。请核对单次授权是否仍有效、项目、任务书或桥版本是否一致。'},req)
+        const wantsFresh=freshDispatchPath
+        if(!wantsFresh&&(Object.hasOwn(body,'freshSessionIntent')||req.headers['x-raya-fresh-signature']!==undefined))
+          return json(res,409,{ok:false,code:'FRESH_DEDICATED_ROUTE_REQUIRED'},req)
+        if(wantsFresh){
+          if(!authed||!isLoopbackRemote(req)||url.origin!=='http://127.0.0.1:8790'||req.headers.origin!==url.origin||originCheck===false||Object.keys(req.headers).some(x=>x==='forwarded'||x.startsWith('x-forwarded-')))
+            return json(res,403,{ok:false,code:'FRESH_LOCAL_AUTH_REQUIRED'},req)
+          try{checkFreshRequest(body)}catch{return json(res,409,{ok:false,code:'FRESH_INVALID_REQUEST'},req)}
+        }
+        const ordinaryTech=body.technicalReviewRequired===true
+        if (Object.hasOwn(body,'technicalReviewRequired')&&typeof body.technicalReviewRequired!=='boolean') {
+          return json(res,400,{ok:false,code:'ORDINARY_TECH_REVIEW_BAD_OPTION',error:'技术验收选择不正确；未派发。'},req)
+        }
         const rawFolder = String(body.newFolderName || '').trim()
+        if (ordinaryTech) {
+          if (!authed||!isLoopbackRemote(req)||originCheck===false||
+              (req.headers.origin&&req.headers.origin!==url.origin)) {
+            return json(res,403,{ok:false,code:'ORDINARY_TECH_REVIEW_LOCAL_AUTH_REQUIRED',
+              error:'正式技术验收须走已授权的本机 Raya；未派发。'},req)
+          }
+          if (String(body.workspaceId || '').trim()!=='02'||String(body.agent||'').trim().toLowerCase()!=='gemini'||
+              String(body.writeScope||'read-only').trim().toLowerCase()!=='read-only'||rawFolder||
+              (body.openNative!==false&&body.openNative!==undefined)||body.receiptFlowIntent!=null||body.parentTaskId||
+              body.conversationId||body.convId||body.parentConversationId) {
+            return json(res,409,{ok:false,code:'ORDINARY_TECH_REVIEW_POLICY_SCOPE',
+              error:'正式技术验收目前仅支持 02 Gemini 只读，不跳转应用；未派发。'},req)
+          }
+          const parent=String(body.parentRunId||'').trim()
+          const cause=String(body.reworkOfEventId||'').trim()
+          if (Boolean(parent)!==Boolean(cause)) return json(res,409,{ok:false,code:'ORDINARY_TECH_REVIEW_RETURN_REQUIRED',
+            error:'同票返工须先有正式退回；未派发。'},req)
+          if (!receiptFlowJournal.hasOrdinaryTechnicalAuthority()) {
+            return json(res,409,{ok:false,code:'ORDINARY_TECH_REVIEW_NOT_CONFIGURED',
+              error:'原生交付或具名 Max 技验入口尚未授权；已暂停，未走普通派单。'},req)
+          }
+        }
+        const wantsVerifiedFlow = ordinaryTech || !!body.receiptFlowIntent ||
+          receiptFlowJournal.tracks(body.parentRunId||'',body.parentTaskId||'')
+        if (wantsVerifiedFlow && !ordinaryTech && !body.receiptFlowIntent) {
+          return json(res,409,{ok:false,code:'FLOW_DISPATCH_AUTHORITY_REQUIRED'},req)
+        }
+        if (wantsVerifiedFlow && rawFolder) {
+          return json(res,409,{ok:false,code:'FLOW_REGISTERED_WORKSPACE_REQUIRED'},req)
+        }
+        // Request IDs are only a receipt deduplication feature; permissions are
+        // the existing route checks above and below, not possession of a key.
+        let ordinaryRequestId=null
+        if(!asksOrdinary&&!wantsFresh&&!wantsVerifiedFlow){
+          if(Object.hasOwn(body,'reworkOfEventId')&&
+             (typeof body.reworkOfEventId!=='string'||!body.reworkOfEventId.trim()||!body.parentRunId||rawFolder))
+            return json(res,409,{ok:false,code:'RECEIPT_V2_RETURN_REQUIRED',error:'缺少原票或退回记录，未派发。'},req)
+          try{ordinaryRequestId=a03RequestId(body.requestId)}
+          catch(err){return json(res,400,{ok:false,code:err.code,error:'任务请求号无效，未派发。'},req)}
+        }
+        const preflightWsId = String(body.workspaceId || '').trim()
+        const preflightEligible = enableDispatchPreflight &&
+          pathname === '/api/v6/control-tower/dispatch' &&
+          !asksOrdinary &&
+          !wantsFresh &&
+          !wantsVerifiedFlow &&
+          !ordinaryTech &&
+          !ordinaryDagNewAssignment &&
+          !rawFolder &&
+          !Object.hasOwn(body, 'reworkOfEventId') &&
+          Boolean(preflightWsId && registry.listWorkspaces().some((w) => String(w.id) === preflightWsId)) &&
+          Boolean(String(body.title || '').trim() || String(body.prompt || '').trim())
+        const preflightResult = preflightEligible
+          ? await runChannelPreflight({ runtime, agent: body.agent })
+          : null
         let resolvedWsId = String(body.workspaceId || '').trim()
         let workspacePath = ''
+        let prepareNewWorkspace=null
 
         if (rawFolder) {
           if (rawFolder.includes('..') || rawFolder.includes('/') || rawFolder.includes('\\') || rawFolder.includes('\0')) {
             return json(res, 400, { ok: false, code: 'INVALID_FOLDER_NAME', error: '新项目文件夹名不可包含路径分隔符或 ..' }, req)
           }
           const baseDocsRoot = registry.docsRoot || path.join(os.homedir(), 'Documents')
-          workspacePath = path.join(baseDocsRoot, rawFolder)
-          mkdirSync(workspacePath, { recursive: true })
-          for (const sub of ['01-inputs', '02-work', '03-deliverables', '99-archive']) {
-            mkdirSync(path.join(workspacePath, sub), { recursive: true })
+          const resolvedFolder = typeof registry.resolveWorkspaceFolder === 'function'
+            ? registry.resolveWorkspaceFolder(rawFolder)
+            : (() => {
+                const targetPath = path.resolve(baseDocsRoot, rawFolder)
+                const allWs = registry.listWorkspaces()
+                const hit = allWs.find((w) => (w.path && path.resolve(w.path) === targetPath) || w.name === rawFolder)
+                if (hit) return { ok: true, existing: true, id: String(hit.id), name: hit.name, path: hit.path || targetPath }
+                const numMatch = /^(0[2-9]|[1-8]\d)-(.+)$/.exec(rawFolder)
+                const candId = numMatch ? numMatch[1] : rawFolder
+                if (rawFolder === '13-media-studio' || allWs.some((w) => String(w.id) === String(candId))) {
+                  return { ok: false, status: 409, code: 'WORKSPACE_ID_CONFLICT', error: `工作区名称或 ID 冲突：${rawFolder}` }
+                }
+                return { ok: true, existing: false, id: candId, name: rawFolder, path: targetPath }
+              })()
+          if (!resolvedFolder.ok) {
+            return json(res, resolvedFolder.status || 409, { ok: false, code: resolvedFolder.code || 'WORKSPACE_ID_CONFLICT', error: resolvedFolder.error || '工作区路径或 ID 冲突' }, req)
           }
-          const numMatch = /^(0[2-9]|[1-8]\d)-(.+)$/.exec(rawFolder)
-          resolvedWsId = numMatch ? numMatch[1] : rawFolder
-          if (typeof registry.registerWorkspace === 'function') {
-            registry.registerWorkspace({
-              id: resolvedWsId,
-              name: rawFolder,
-              path: workspacePath,
-              desc: 'Raya 控制塔新建项目工作区',
-            })
+          resolvedWsId = String(resolvedFolder.id)
+          workspacePath = resolvedFolder.path
+          if (!resolvedFolder.existing) {
+            prepareNewWorkspace=()=>{
+              mkdirSync(workspacePath,{recursive:true})
+              for(const sub of ['01-inputs','02-work','03-deliverables','99-archive'])
+                mkdirSync(path.join(workspacePath,sub),{recursive:true})
+              if(typeof registry.registerWorkspace==='function') {
+                const reg = registry.registerWorkspace({
+                  id:resolvedWsId,name:rawFolder,path:workspacePath,desc:'Raya 控制塔新建项目工作区',
+                })
+                if (!reg) throw new Error('WORKSPACE_ID_CONFLICT')
+              }
+              registry.listWorkspaces()
+            }
+            if(!ordinaryRequestId){prepareNewWorkspace();prepareNewWorkspace=null}
           }
-          registry.listWorkspaces()
         } else {
           if (!resolvedWsId) {
             return json(res, 400, { ok: false, code: 'MISSING_WORKSPACE_ID', error: '请选择项目工作区或输入新项目文件夹名' }, req)
@@ -3375,21 +4201,14 @@ export function createRayaServer({
         const rawScope = String(body.writeScope || 'read-only').trim().toLowerCase()
         const isWrite = rawScope === 'write' || rawScope === 'workspace-write' || rawScope.startsWith('path:')
         const accessMode = isWrite ? 'write' : 'read'
-        if (isWrite) {
-          const holder = findManualWriteConflict(resolvedWsId)
-          if (holder) {
-            return json(
-              res,
-              409,
-              {
-                ok: false,
-                code: 'workspace_write_locked',
-                holderSessionId: holder.id,
-                error: `工作区 ${resolvedWsId} 已有写会话 ${holder.id}（${holder.agent}）运行中；请改用只读或等待释放`,
-              },
-              req,
-            )
-          }
+        const writeLockReply=()=>{
+          const holder=isWrite?findManualWriteConflict(resolvedWsId):null
+          return holder?{ok:false,code:'workspace_write_locked',holderSessionId:holder.id,
+            error:`工作区 ${resolvedWsId} 已有写会话 ${holder.id}（${holder.agent}）运行中；请改用只读或等待释放`}:null
+        }
+        if(!ordinaryRequestId){
+          const lock=writeLockReply()
+          if(lock)return json(res,409,lock,req)
         }
 
         const effectiveModel = body.model
@@ -3400,62 +4219,254 @@ export function createRayaServer({
               ? 'hy4flash-free'
               : null
 
-        const sessionId = `sess-${resolvedWsId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
-        store.createSession({
-          id: sessionId,
-          workspaceId: resolvedWsId,
-          agent: normAgent,
-          title: cleanTitle.slice(0, 80),
-          accessMode,
-          sourceCwd: workspacePath,
-          state: createInitialSessionState(),
-          liveStep: `已派发 · ${normAgent} 启动中...`,
-        })
-        store.addMessage({ sessionId, role: 'user', who: 'Owner', content: effectivePrompt })
-
         const rawParentRunId = String(body.parentRunId || '').trim()
         const rawParentTaskId = String(body.parentTaskId || '').trim()
         const rawConversationId = String(body.conversationId || body.convId || body.parentConversationId || '').trim()
-        const groupTarget = controlTower.findActiveGroupTarget({
+        const { issuer: parsedIssuer, issuerSource: parsedIssuerSource } = resolveDispatchIssuer(body)
+        const groupTarget = wantsFresh?{matched:false,parentRunId:'',parentTaskId:'',conversationId:''}:controlTower.findActiveGroupTarget({
           workspaceId: resolvedWsId,
           parentRunId: rawParentRunId,
           parentTaskId: rawParentTaskId,
           conversationId: rawConversationId,
         })
+        if(freshTrial({runId:rawParentRunId})||freshTrial({runId:groupTarget?.parentRunId})||
+           freshTrial({taskId:rawParentTaskId})||freshTrial({nativeSid:rawConversationId}))return freshClosed()
+        if(detachedOrdinary(rawParentRunId,true)||detachedOrdinary(groupTarget?.parentRunId,true))return unknownResponse()
+        let effectiveIssuer = (groupTarget.matched && groupTarget.issuer) ? groupTarget.issuer : parsedIssuer
+        let effectiveIssuerSource = (groupTarget.matched && groupTarget.issuerSource) ? groupTarget.issuerSource : parsedIssuerSource
+        if (ordinaryTech && String(groupTarget.parentRunId||'')!==rawParentRunId) {
+          return json(res,409,{ok:false,code:'ORDINARY_TECH_REVIEW_RETURN_REQUIRED',
+            error:'原票未核实；未派发或新建小票。'},req)
+        }
 
-        const ctTaskId = `ct-${resolvedWsId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
-        taskGraph.submitPlan({
-          workspaceId: resolvedWsId,
-          tasks: [
-            {
-              id: ctTaskId,
-              title: cleanTitle.slice(0, 80),
-              goal: effectivePrompt.slice(0, 400),
-              assignee: normAgent,
-            },
-          ],
+        let sessionId='',ctTaskId=ordinaryDagNewAssignment?.taskId||''
+        const allocateDispatchIds=()=>{
+          sessionId||=`sess-${resolvedWsId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+          ctTaskId||=`ct-${resolvedWsId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+        }
+        if(!ordinaryRequestId)allocateDispatchIds()
+        let once=null
+        if(asksOrdinary){
+          try{
+            if(groupTarget.matched||wantsVerifiedFlow)throw Error()
+            once=owGate.validate(req,body,realpathSync(workspacePath))
+            if(!once||runtime.ordinaryWatchProof?.()?.sha256!==once.bridgeSha256)throw Error()
+            effectiveIssuer=once.issuer
+            effectiveIssuerSource='verified-local-ordinary-watch'
+          }
+          catch{return json(res,409,{ok:false,code:'ORDINARY_WATCH_ONESHOT_DENIED',error:'本次巡检试点没有派发。请核对单次授权是否仍有效、项目、任务书或桥版本是否一致。'},req)}
+        }
+        let permit=null, allocatedRunId='',fresh=null
+        if(wantsFresh){
+          allocatedRunId='ctrun-fresh-'+crypto.randomBytes(18).toString('hex')
+          try{fresh=claimFresh({body,authorization:req.headers['x-raya-fresh-signature'],workspacePath,configDir:freshWindowConfigDir,runId:allocatedRunId,taskId:ctTaskId,sessionId})
+          }catch{return json(res,409,{ok:false,code:'FRESH_SCOPE_NOT_READY'},req)}
+          effectiveIssuer='Dot';effectiveIssuerSource='verified-readonly-fresh-window'
+        }
+        if (wantsVerifiedFlow || receiptFlowJournal.tracks(groupTarget.parentRunId||'',groupTarget.parentTaskId||'')) {
+          if ((!ordinaryTech&&!body.receiptFlowIntent) || body.openNative===true || !rawFolder && !workspacePath ||
+              normAgent!=='Gemini'||accessMode!=='read') return json(res,409,{ok:false,code:'FLOW_DISPATCH_AUTHORITY_REQUIRED'},req)
+          try {
+            allocateDispatchIds()
+            allocatedRunId=`ctrun-flow-${crypto.randomBytes(18).toString('hex')}`
+            permit=receiptFlowJournal.prepareDispatch(req, {
+              workspaceId:resolvedWsId,workspacePath:realpathSync(workspacePath),agent:normAgent,accessMode,
+              openNative:false,sessionId,taskId:ctTaskId,runId:allocatedRunId,
+              parentRunId:groupTarget.parentRunId||'', parentTaskId:groupTarget.parentTaskId||'',
+              intent:body.receiptFlowIntent,title:cleanTitle,prompt:effectivePrompt,
+              ...(ordinaryTech?{entryMode:ORDINARY_TECHNICAL_UI,model:effectiveModel,
+                reworkOfEventId:String(body.reworkOfEventId||'').trim()}:{})
+            })
+            if (ordinaryTech) {
+              effectiveIssuer=receiptFlowJournal.ordinaryDispatchActor(permit)
+              effectiveIssuerSource='verified-local-technical-dispatch'
+            }
+          } catch(err) {
+            const code=err?.code||'FLOW_DISPATCH_AUTHORITY_REQUIRED'
+            return json(res,409,{ok:false,code,...(ordinaryTech?{error:code==='ORDINARY_TECH_REVIEW_RETURN_REQUIRED'
+              ? '尚无绑定当前版本的正式退回；未派发。'
+              : '未核同原票权限、原生交付接线或具名 Max 技验；未派发。'}:{})},req)
+          }
+        }
+        const localParent=groupTarget.parentRunId?localReceipts?.root(groupTarget.parentRunId):null
+        const localCause=typeof body.reworkOfEventId==='string'?body.reworkOfEventId:''
+        const createsLocal=Boolean(localReceipts&&!permit&&!once&&!fresh&&!groupTarget.matched&&!rawParentRunId&&!rawParentTaskId)
+        const localRework=localParent&&!permit&&!once&&!fresh&&localReceipts.returnFor(localParent.root,localCause)
+        const managedCause=localCause&&!permit&&!once&&!fresh
+        // Retries after the original return has been consumed can only return
+        // the stored execution. They cannot authorize a new dispatch.
+        const consumed=managedCause&&localParent&&ordinaryRequestId&&!localRework&&store.db.prepare(
+          'SELECT * FROM ct_local_receipt_v2 WHERE root=? AND parent_cause=? AND workspace=?').get(localParent.root,localCause,resolvedWsId)
+        if(managedCause&&(!localParent||localParent.root!==rawParentRunId||localParent.workspace!==resolvedWsId||
+           (!consumed&&(!localRework?.nativeSid||localRework.attempt.worker!==normAgent))||accessMode!=='read'||body.openNative===true))
+          return json(res,409,{ok:false,code:'RECEIPT_V2_RETURN_REQUIRED',error:'新版票返工须绑定当前退回及原生会话，只读且不跳转；未派发。'},req)
+        const useLocal=Boolean(createsLocal||(localParent&&!permit&&!once&&!fresh))
+        const allowLocalReview=isLoopbackRemote(req)&&originCheck!==false&&!req.headers.forwarded&&
+          !Object.keys(req.headers).some(k=>k.startsWith('x-forwarded-'))&&
+          (authed||req.headers.origin===`http://127.0.0.1:${server.address()?.port}`||req.headers.origin===`http://localhost:${server.address()?.port}`)
+        const autoPlan=Object.hasOwn(body,'autoReworkPrompt')
+        if(autoPlan&&(!ordinaryDagNewAssignment||!useLocal||!authed||!allowLocalReview||!ordinaryRequestId||
+           !launchLocalReceiptReview||localReceiptReviewer!=='DSH'||resolvedWsId!=='02'||normAgent!=='Gemini'||
+           typeof body.autoReworkPrompt!=='string'||!body.autoReworkPrompt.trim()||Buffer.byteLength(body.autoReworkPrompt)>8192))
+          return json(res,409,{ok:false,code:'PLAN_CORRECTION_NOT_ALLOWED'},req)
+        const localCriteria=localRework?.attempt.criteria||consumed?.criteria||
+          (typeof body.acceptanceCriteria==='string'&&body.acceptanceCriteria.trim().length>0?body.acceptanceCriteria.trim():effectivePrompt)
+        if(useLocal&&Buffer.byteLength(localCriteria)>128*1024)return json(res,400,{ok:false,code:'RECEIPT_V2_CRITERIA_TOO_LARGE',error:'任务或验收标准超出长度，未派发。'},req)
+        const continuationSid=once?.nativeSid||localRework?.nativeSid||(permit?receiptFlowJournal.ordinaryDispatchNativeSid(permit):null)
+        const supervision=permit?receiptFlowJournal.ordinaryDispatchSupervision(permit):null
+        const supervisionMode=supervision?.mode
+        if(supervisionMode&&runtime.supportsGeminiSupervision?.(supervision.digest)!==true)
+          return json(res,409,{ok:false,code:'GEMINI_SUPERVISION_PROVIDER_NOT_APPROVED',error:'GeminiDock 只查验能力未核实；未派发。'},req)
+        if(ordinaryRequestId&&!useLocal)return json(res,409,{
+          ok:false,code:'A03_MANAGED_ENTRY_REQUIRED',error:'此请求没有绑定普通新版派单，未创建小票。'},req)
+        const stableDispatchScope=ordinaryRequestId?{
+          // Do not hash transient grouping match/seat availability: a just
+          // created receipt can itself change those lookups on retry.
+          entry:ordinaryDagNewAssignment?'new_dag_assignment':'dispatch',dagTaskId:ordinaryDagNewAssignment?.taskId||'',
+          workspacePath,folder:rawFolder,agent:normAgent,model:effectiveModel,writeScope:rawScope,
+          ...(managedCause?{reworkOfEventId:localCause}:{}),
+          ...(autoPlan?{autoReworkPrompt:body.autoReworkPrompt}:{}),
+          title:cleanTitle,prompt:effectivePrompt,criteria:localCriteria,openNative:body.openNative===true,
+          parentRunId:rawParentRunId,parentTaskId:rawParentTaskId,conversationId:rawConversationId,
+          issuer:parsedIssuer,issuerSource:parsedIssuerSource,
+        }:null
+        const dispatchReply=(rid,sid,tid)=>({
+          ok:true,workspaceId:resolvedWsId,workspacePath,agent:normAgent,issuer:effectiveIssuer,
+          issuerSource:effectiveIssuerSource,model:effectiveModel,writeScope:isWrite?'workspace-write':'read-only',
+          sessionId:sid,runId:rid,taskId:tid,
+          ...(ordinaryTech?{technicalReview:{entryMode:ORDINARY_TECHNICAL_UI,status:'registered_waiting_native'}}:{}),
+          parentRunId:groupTarget.parentRunId||null,parentTaskId:groupTarget.parentTaskId||null,
+          conversationId:groupTarget.conversationId||null,grouped:Boolean(groupTarget.matched),
         })
-        const dispatched = taskGraph.startOrDispatchRun({
-          taskId: ctTaskId,
-          agent: normAgent,
-          sessionRef: sessionId,
-        })
-        const runId = dispatched.run.id
-        controlTower.registerDispatchGroup({
-          taskId: ctTaskId,
-          runId,
-          workspaceId: resolvedWsId,
-          parentRunId: groupTarget.parentRunId,
-          parentTaskId: groupTarget.parentTaskId,
-          conversationId: groupTarget.conversationId,
-        })
-        taskGraph.recordEvent({
-          runId,
-          taskId: ctTaskId,
-          type: 'started',
-          summary: effectivePrompt.slice(0, 140),
-          source: 'control-tower',
-        })
+        const recordRayaDispatch=()=>{
+          allocateDispatchIds()
+          if(prepareNewWorkspace)prepareNewWorkspace()
+          store.createSession({id:sessionId,workspaceId:resolvedWsId,agent:normAgent,title:cleanTitle.slice(0,80),
+            accessMode,sourceCwd:workspacePath,externalSid:continuationSid,state:createInitialSessionState(),liveStep:`已派发 · ${normAgent} 启动中...`})
+          store.addMessage({sessionId,role:'user',who:(ordinaryTech||once||fresh||useLocal)&&effectiveIssuer?effectiveIssuer:'Owner',content:effectivePrompt})
+          if(ordinaryDagNewAssignment){
+            const task=store.db.prepare('SELECT current_run_id,status,workspace_id FROM ct_tasks WHERE id=?').get(ctTaskId)
+            const prerequisites=store.db.prepare(`SELECT 1 FROM ct_dependencies d LEFT JOIN ct_tasks t ON t.id=d.depends_on_task_id
+              WHERE d.task_id=? AND (t.id IS NULL OR t.status<>'accepted') LIMIT 1`).get(ctTaskId)
+            if(!createsLocal||!task||task.current_run_id||task.status!=='ready'||task.workspace_id!==resolvedWsId||prerequisites)
+              throw Object.assign(new Error('DAG_V2_NO_LONGER_READY'),{code:'DAG_V2_NO_LONGER_READY'})
+          }else taskGraph.submitPlan({
+            workspaceId: resolvedWsId,
+            tasks: [
+              {
+                id: ctTaskId,
+                title: cleanTitle.slice(0, 80),
+                goal: effectivePrompt.slice(0, 400),
+                assignee: normAgent,
+              },
+            ],
+          })
+          const dispatched = taskGraph.startOrDispatchRun({
+            taskId: ctTaskId,
+            agent: normAgent,
+            sessionRef: sessionId,
+            ...(allocatedRunId ? {runId:allocatedRunId} : {}),
+          })
+          const runId = dispatched.run.id
+          if(fresh){
+            ensureFreshTable()
+            store.db.prepare('INSERT INTO native_fresh_trial_receipts(runId,phase,body) VALUES(?,?,?)').run(runId,'registered',JSON.stringify({phase:'registered',runId,taskId:ctTaskId,nonce:fresh.nonce}))
+          }
+          const group=controlTower.registerDispatchGroup({
+            taskId: ctTaskId,
+            runId,
+            workspaceId: resolvedWsId,
+            parentRunId: groupTarget.parentRunId,
+            parentTaskId: groupTarget.parentTaskId,
+            conversationId: groupTarget.conversationId,
+            issuer: effectiveIssuer,
+            issuerSource: effectiveIssuerSource,
+          })
+          const dispatchEvent = taskGraph.recordEvent({
+            runId,
+            taskId: ctTaskId,
+            type: 'started',
+            summary: effectivePrompt.slice(0, 140),
+            source: 'control-tower',
+          })
+          if(useLocal){
+            if(!group||!dispatchEvent?.eventId)throw Object.assign(new Error('RECEIPT_V2_NOT_COMMITTED'),{code:'RECEIPT_V2_NOT_COMMITTED'})
+            localReceipts.register({root:localParent?.root||runId,run:runId,task:ctTaskId,session:sessionId,
+              worker:normAgent,workspace:resolvedWsId,criteria:localCriteria,
+              autoReview:allowLocalReview&&resolvedWsId==='02'&&normAgent==='Gemini'&&accessMode==='read'&&body.openNative!==true,
+              parentCause:localRework?localCause:null,reworkSid:localRework?.nativeSid||null,startEvent:dispatchEvent.eventId})
+            if(autoPlan)store.db.prepare('INSERT INTO ct_plan_rework_once(run,prompt,expires) VALUES(?,?,?)')
+              .run(runId,body.autoReworkPrompt,Date.now()+3600000)
+          }
+          if(permit){
+            if(!group||!dispatchEvent?.eventId)throw Object.assign(new Error('FLOW_DISPATCH_NOT_COMMITTED'),{code:'FLOW_DISPATCH_NOT_COMMITTED'})
+            receiptFlowJournal.commitDispatch(permit,dispatchEvent.eventId)
+          }
+          if(once){
+            if(!group||!dispatchEvent?.eventId)throw Error('ONESHOT_INCOMPLETE')
+            const keys={runId,taskId:ctTaskId,sessionId};owGate.bind(once,keys)
+            if(!markOrdinaryWatch(store.db,keys))throw Error('ONESHOT_INCOMPLETE')
+          }
+          return runId
+        }
+        let runId,storedReply=null
+        if(permit||once||fresh||useLocal){
+          // All receipt rows, the canonical intent and the original result
+          // belong to one existing synchronous transaction. Replays never
+          // allocate IDs, create a session, broadcast a new start, or jump.
+          try{
+            const result=taskGraph._inTransaction(()=>{
+              const claim=readA03Intent(store.db,'managed_dispatch',resolvedWsId,ordinaryRequestId,stableDispatchScope)
+              if(claim?.replayed){
+                const r=claim.refs
+                const a=localReceipts.attempt(r.runId)
+                const s=store.getSession(r.sessionId)
+                if(!a||(consumed&&a.run!==consumed.run)||a.task!==r.taskId||a.session!==r.sessionId||a.workspace!==resolvedWsId||
+                   !s||s.workspaceId!==resolvedWsId)throw Object.assign(new Error(),{code:'A03_RECEIPT_REFERENCE_MISSING'})
+                return {replayed:true,reply:a03IntentResult(claim,{...r,workspacePath,nativeJump:null})}
+              }
+              if(consumed)throw Object.assign(new Error(),{code:'RECEIPT_V2_RETURN_REQUIRED'})
+              if(claim){
+                if(ordinaryDagNewAssignment&&localReceipts.assignedTask(ordinaryDagNewAssignment.taskId)){
+                  return {alreadyAssigned:true}
+                }
+                const lock=writeLockReply()
+                if(lock)return {lock}
+              }
+              if(preflightResult&&!preflightResult.ok)return {preflightBlocked:preflightResult}
+              const rid=recordRayaDispatch()
+              if(!claim)return {runId:rid}
+              const update=store.db.prepare(`UPDATE ct_a03_attempt_ids SET request_id=?,payload_hash=?
+                WHERE workspace_id=? AND run_id=? AND logical_task_id=? AND request_id IS NULL`)
+                .run(claim.requestId,claim.payloadHash,resolvedWsId,rid,ctTaskId)
+              if(update.changes!==1)throw Object.assign(new Error(),{code:'A03_ATTEMPT_NOT_BOUND'})
+              const reply=dispatchReply(rid,sessionId,ctTaskId)
+              const {workspacePath:_omittedPath,...refs}=reply
+              return {runId:rid,reply:commitA03Intent(store.db,claim,reply,refs)}
+            })
+            if(result.lock)return json(res,409,result.lock,req)
+            if(result.alreadyAssigned)return json(res,409,{ok:false,code:'DAG_V2_ALREADY_DISPATCHED',
+              error:'这项计划已绑定新版票；请从原票续发或退回后返工，未重复启动。'},req)
+            if(result.replayed)return json(res,200,result.reply,req)
+            if(result.preflightBlocked){
+              const {status:preflightStatus,...preflightBody}=result.preflightBlocked
+              return json(res,preflightStatus||409,preflightBody,req)
+            }
+            runId=result.runId;storedReply=result.reply||null
+          }catch(err){
+            const code=err?.code||'FLOW_DISPATCH_NOT_COMMITTED'
+            const error=code==='A03_REQUEST_CONFLICT'?'同一请求号已绑定另一份派单内容；没有重复派发。':
+              code==='A03_RECEIPT_REFERENCE_MISSING'?'原派单记录无法完整读取，没有重复派发。':
+              '正式派发凭据未完整落盘；未调用原生席位。'
+            return json(res,409,{ok:false,code,error},req)
+          }
+        }else{
+          if(preflightResult&&!preflightResult.ok){
+            const {status:preflightStatus,...preflightBody}=preflightResult
+            return json(res,preflightStatus||409,preflightBody,req)
+          }
+          runId=recordRayaDispatch()
+        }
 
         controlTowerTurnBindings.set(sessionId, {
           runId,
@@ -3463,6 +4474,9 @@ export function createRayaServer({
           workspaceId: resolvedWsId,
           agent: normAgent,
           settled: false,
+          ...(once?{ordinaryWatchOnce:once}:{}),
+          ...(fresh?{fresh}:{}),
+          ...(supervisionMode?{supervisionMode,supervisionDigest:supervision.digest}:{}),
         })
         startTurn(sessionId, effectivePrompt, { mode: 'control-tower-dispatch', model: effectiveModel })
         broadcast('conversation.listChanged', { workspaceId: resolvedWsId, sessionId })
@@ -3477,6 +4491,8 @@ export function createRayaServer({
           conversationId: groupTarget.conversationId || null,
           grouped: Boolean(groupTarget.matched),
           agent: normAgent,
+          issuer: effectiveIssuer,
+          issuerSource: effectiveIssuerSource,
           at: new Date().toISOString(),
         })
 
@@ -3495,22 +4511,7 @@ export function createRayaServer({
         return json(
           res,
           200,
-          {
-            ok: true,
-            workspaceId: resolvedWsId,
-            workspacePath,
-            agent: normAgent,
-            model: effectiveModel,
-            writeScope: isWrite ? 'workspace-write' : 'read-only',
-            sessionId,
-            runId,
-            taskId: ctTaskId,
-            parentRunId: groupTarget.parentRunId || null,
-            parentTaskId: groupTarget.parentTaskId || null,
-            conversationId: groupTarget.conversationId || null,
-            grouped: Boolean(groupTarget.matched),
-            nativeJump,
-          },
+          {...(storedReply||dispatchReply(runId,sessionId,ctTaskId)),nativeJump},
           req,
         )
       }
@@ -3533,12 +4534,230 @@ export function createRayaServer({
         return json(res, result.ok ? 200 : 400, result, req)
       }
 
+      // 18. Mac 本机回环限定：事项快照读写（不向远程开放，严格校验挂载工作区与简短安全 ID）
+      if ((req.method === 'GET' || req.method === 'POST') && pathname === '/api/v6/local/matter-snapshot') {
+        const localHost = url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '[::1]' || url.hostname === '::1'
+        const hasProxyHeader = Boolean(req.headers.forwarded) || Object.keys(req.headers).some((k) => k.startsWith('x-forwarded-'))
+        if (!isLoopbackRemote(req) || !localHost || hasProxyHeader) {
+          return json(res, 403, { ok: false, code: 'LOCAL_ONLY', error: '本机快照仅限本机回环访问' }, req)
+        }
+        const isSafeShortId = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v) && !v.includes('..')
+        const findMountedWorkspace = (wsId) => {
+          const ws = registry.listWorkspaces().find((w) => w && String(w.id) === wsId)
+          if (!ws || ws.mounted === false || !ws.path) return null
+          try {
+            return existsSync(ws.path) && statSync(ws.path).isDirectory() ? ws : null
+          } catch {
+            return null
+          }
+        }
+        if (req.method === 'GET') {
+          const workspaceId = url.searchParams.get('workspaceId') || ''
+          const matterId = url.searchParams.get('matterId') || ''
+          if (!isSafeShortId(workspaceId) || !isSafeShortId(matterId)) {
+            return json(res, 400, { ok: false, code: 'INVALID_ID', error: '工作区或事项 ID 格式无效' }, req)
+          }
+          if (!findMountedWorkspace(workspaceId)) {
+            return json(res, 404, { ok: false, code: 'WORKSPACE_NOT_MOUNTED', error: '工作区不存在或未挂载' }, req)
+          }
+          const rawVer = url.searchParams.get('version')
+          let version
+          if (rawVer !== null && rawVer !== '') {
+            if (!/^[1-9]\d{0,8}$/.test(rawVer)) {
+              return json(res, 400, { ok: false, code: 'INVALID_VERSION', error: '版本号须为正整数' }, req)
+            }
+            version = Number(rawVer)
+          }
+          const snapshot = gateway.continuity.read(workspaceId, matterId, version)
+          const latest = version !== undefined ? gateway.continuity.read(workspaceId, matterId) : snapshot
+          if (version !== undefined && !snapshot) {
+            return json(res, 404, { ok: false, code: 'SNAPSHOT_NOT_FOUND', error: '指定版本的本机快照不存在' }, req)
+          }
+          return json(
+            res,
+            200,
+            {
+              ok: true,
+              workspaceId,
+              matterId,
+              exists: Boolean(snapshot),
+              latestVersion: latest ? latest.version : 0,
+              snapshot: snapshot || null,
+            },
+            req,
+          )
+        }
+        const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()
+        if (contentType !== 'application/json') {
+          return json(res, 415, { ok: false, code: 'UNSUPPORTED_MEDIA_TYPE', error: '写入仅支持 application/json' }, req)
+        }
+        const sameOriginValid = Boolean(originCheck && req.headers.origin === url.origin)
+        if (originCheck === false || (!sameOriginValid && !authed)) {
+          return json(res, 403, { ok: false, code: 'LOCAL_WRITE_AUTH_REQUIRED', error: '写入需要同源有效 Origin 或鉴权凭据' }, req)
+        }
+        let body
+        try {
+          body = await readJsonBody(req)
+        } catch {
+          return json(res, 400, { ok: false, code: 'INVALID_JSON', error: '请求体不是有效 JSON' }, req)
+        }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json(res, 400, { ok: false, code: 'INVALID_INPUT', error: '请求体必须为 JSON 对象' }, req)
+        }
+        const workspaceId = body.workspaceId
+        const matterId = body.matterId
+        if (!isSafeShortId(workspaceId) || !isSafeShortId(matterId)) {
+          return json(res, 400, { ok: false, code: 'INVALID_ID', error: '工作区或事项 ID 格式无效' }, req)
+        }
+        if (!findMountedWorkspace(workspaceId)) {
+          return json(res, 404, { ok: false, code: 'WORKSPACE_NOT_MOUNTED', error: '工作区不存在或未挂载' }, req)
+        }
+        const evidence = body.evidence === undefined ? [] : body.evidence
+        const restrictions = body.restrictions === undefined ? [] : body.restrictions
+        const crossWsRe = /(?:^|[\s"'`([{|,;，；、。：（）「」『』【】《》“”‘’])(?:ws|workspace):([^:\s/\\,;，；、。：（）「」『』【】《》“”‘’]+):/giu
+        const hasCrossWs = (v) => {
+          if (typeof v !== 'string') return false
+          for (const m of v.matchAll(crossWsRe)) {
+            if (m[1] !== workspaceId) return true
+          }
+          return false
+        }
+        if ((Array.isArray(restrictions) && restrictions.some(hasCrossWs)) || (Array.isArray(evidence) && evidence.some(hasCrossWs))) {
+          return json(res, 403, { ok: false, code: 'CROSS_WORKSPACE_REFERENCE', error: '禁止跨工作区引用' }, req)
+        }
+        const saved = gateway.continuity.save({
+          workspaceId,
+          matterId,
+          expectedVersion: body.expectedVersion,
+          summary: body.summary,
+          next: body.next,
+          evidence,
+          restrictions,
+        })
+        if (!saved.ok) {
+          const errMap = {
+            VERSION_CONFLICT: [409, '快照版本已更新，请重新读取后再保存'],
+            RESTRICTION_REMOVAL: [409, '已有约束条件不可删除或丢失'],
+            CROSS_WORKSPACE_REFERENCE: [403, '禁止跨工作区引用'],
+            FORBIDDEN_CREDENTIAL: [400, '内容不可包含敏感凭据'],
+            FORBIDDEN_ABSOLUTE_PATH: [400, '内容不可包含本机绝对路径'],
+            CONTENT_TOO_LARGE: [413, '快照内容超出长度限制'],
+            INVALID_VERSION: [400, '版本号无效'],
+          }
+          const [status, error] = errMap[saved.code] || [400, '快照参数无效']
+          return json(res, status, { ok: false, code: saved.code || 'INVALID_INPUT', error }, req)
+        }
+        const snapshot = gateway.continuity.read(workspaceId, matterId, saved.version)
+        return json(
+          res,
+          200,
+          {
+            ok: true,
+            workspaceId,
+            matterId,
+            version: saved.version,
+            latestVersion: saved.version,
+            snapshot,
+          },
+          req,
+        )
+      }
+
       return json(res, 404, { ok: false, error: 'not found' })
     } catch (err) {
       return json(res, 500, { ok: false, error: String((err && err.message) || err) })
     }
   })
 
+  // Recover only the original bound bytes. Re-evaluate the same read guard
+  // even when the provider finished while the HTTP service was unavailable.
+  function recoverReadTurn(row){
+    const a=localReceipts?.attempt(row.run), pid=row.provider
+    if(!a||!localReceipts.current(a)||a.worker!=='Gemini'||a.auto_review!==1||
+       a.session!==row.session||controlTower.archivedIds.has(a.root)||
+       controlTowerTurnBindings.has(a.session))return
+    const s=store.getSession(a.session)
+    if(s?.state?.dispatchId!==row.dispatch||s.accessMode!=='read'||!['starting','running'].includes(s.state.phase)||
+       store.db.prepare('SELECT status FROM ct_runs WHERE id=?').get(a.run)?.status!=='running')return
+    const msg=store.db.prepare("SELECT steps_json FROM messages WHERE id=? AND session_id=? AND role='agent' AND who='Gemini'").get(row.message,a.session)
+    const prompt=store.db.prepare("SELECT content FROM messages WHERE session_id=? AND role='user' ORDER BY rowid DESC LIMIT 1").get(a.session)?.content
+    if(!msg||!prompt)return
+    const last=localReceipts.facts(a.run).at(-1)
+    // A cold start may resume only a durably proven pre-send wait on
+    // the explicitly authorized correction, never an uncertain active call.
+    if(pid===null&&last?.phase==='dispatch_requested'&&a.rework_sid&&s.externalSid===a.rework_sid){
+      const w=store.db.prepare(`SELECT w.ordinal FROM ct_unsent_wait w JOIN ct_plan_rework_once p ON p.run=?
+        WHERE w.run=? AND w.dispatch=? AND w.claimed=0 AND w.due<=? AND p.expires>? AND p.prompt=?
+        AND w.ordinal BETWEEN 1 AND 3 ORDER BY w.ordinal DESC LIMIT 1`).get(a.root,a.run,row.dispatch,Date.now(),Date.now(),prompt)
+      if(!w||!launchLocalReceiptReview||registry.getWorkspaceContext(a.workspace)?.path!==s.sourceCwd)return
+      const acquired=taskGraph._inTransaction(()=>{
+        if(!store.db.prepare('UPDATE ct_unsent_wait SET claimed=1 WHERE run=? AND dispatch=? AND ordinal=? AND claimed=0').run(a.run,row.dispatch,w.ordinal).changes)return false
+        store.db.prepare('DELETE FROM ct_readonly_pending WHERE run=? AND detached=1 AND dispatch=?').run(a.run,row.dispatch)
+        return true
+      })
+      if(!acquired)return
+      controlTowerTurnBindings.set(a.session,{runId:a.run,taskId:a.task,workspaceId:a.workspace,agent:a.worker,settled:false})
+      startTurn(a.session,prompt,{mode:'control-tower-dispatch',resumeWait:{message:row.message,ordinal:w.ordinal}})
+      return
+    }
+    if(!Number.isSafeInteger(pid)||pid<=0)return
+    const options={stateDir:effectiveGeminiTasksDir,activePid:pid,maxObservationAgeMs:Infinity}
+    if(!['dispatch_requested','native_acknowledged'].includes(last?.phase))return
+    const proof=localReceiptGeminiEvidence(a,{...options,mode:'delivery'})
+    if(!proof){
+      const live=localReceiptGeminiEvidence(a,{...options,mode:'intake'})
+      if(live&&last.phase==='dispatch_requested')localReceipts.native(a,{nativeSid:live.nativeSid,nativeReceiptId:live.nativeReceiptId})
+      if(!live&&last.phase==='native_acknowledged')localReceiptGeminiEvidence(a,{...options,mode:'seal',filename:last.nativeReceiptId+'-'+pid+'.json'})
+      return
+    }
+    if(last.phase==='native_acknowledged'&&(last.nativeSid!==proof.nativeSid||last.nativeReceiptId!==proof.nativeReceiptId))return
+    const allowed=allowedBoundGeminiProtocolFiles({workspacePath:s.sourceCwd,witness:proof,
+      briefText:prompt,requestStartedAt:row.started})
+    const prefix='.gemini-task/'+proof.nativeReceiptId+'/'
+    if(!allowed.has(prefix+'brief.md')||!allowed.has(prefix+'result.md'))return
+    const snap=JSON.parse(row.snapshot),after=takeDirectorySnapshot(s.sourceCwd)
+    snap.entries=new Map(snap.entries)
+    if(snap.mode!==after.mode||snap.entries.has(prefix+'result.md'))return
+    const violations=diffSnapshots(snap,after).filter(f=>!allowed.has(f)||snap.entries.has(f))
+    const summary=proof.artifact.toString('utf8').replace(/\s*DONE\s*$/,'').trim()
+    const verified=localReceiptGeminiEvidence(a,{...options,mode:'delivery'})
+    if(!summary||proof.outputVersion!==verified?.outputVersion||proof.nativeSid!==verified.nativeSid||
+       proof.nativeReceiptId!==verified.nativeReceiptId)return
+    let guardId=null
+    const fact=taskGraph._inTransaction(()=>{
+      if(!localReceipts.current(a)||store.getSession(a.session)?.state.dispatchId!==row.dispatch)throw Error('STALE_TURN')
+      if(violations.length)guardId=store.createApproval({sessionId:a.session,workspaceId:a.workspace,agent:a.worker,
+        kind:'readonly_review',title:'离线期间目录发生变化，待复核',detail:violations.slice(0,12).join(', ')}).id
+      const res=taskGraph.recordEvent({runId:a.run,taskId:a.task,type:'delivered',source:'control-tower-lifecycle',
+        summary:summary.slice(0,260),artifacts:[prefix+'result.md']})
+      if(!res.ok||res.staleRunIgnored||res.deduplicated)throw Error('STALE_DELIVERY')
+      const result=localReceipts.delivery(a,res.eventId,guardId?null:{...proof,verifiedProviderPid:pid},
+        guardId?'断线期间检测到目录变更，待核对。':summary,{guardId,heldSha:guardId?proof.artifactSha256:null})
+      if(!result)throw Error('UNBOUND_DELIVERY')
+      const steps=JSON.parse(msg.steps_json)
+      steps.push({op:'OBSERVE',target:'断线恢复',detail:'核实原生回执 '+proof.nativeReceiptId+'，未重发'})
+      store.updateMessage(row.message,{content:summary,steps,traceMeta:'已从原生交付恢复'})
+      const {state}=reduceSessionEvent(s.state,{type:'TURN_COMPLETED',dispatchId:row.dispatch})
+      store.updateSessionState(a.session,state,{liveStep:guardId?'断线恢复 · 需复核':'断线恢复 · 已交付',externalSid:proof.nativeSid})
+      store.db.prepare('DELETE FROM ct_readonly_pending WHERE run=?').run(a.run)
+      return result
+    })
+    if(!guardId)startReceiptReview(a,fact,proof)
+    broadcast('controlTower.updated',{reason:'receipt_reconnected',workspaceId:a.workspace,runId:a.root})
+    broadcast('conversation.listChanged',{workspaceId:a.workspace,sessionId:a.session})
+  }
+  let recoveryTimer
+  function reconnect(){
+    if(closing||!localReceipts)return
+    const pending=store.db.prepare('SELECT * FROM ct_readonly_pending WHERE detached=1 AND started>?').all(Date.now()-86400000)
+    for(const row of pending)try{recoverReadTurn(row)}catch{ /* An unbound delivery stays unknown. */ }
+    if(pending.length)recoveryTimer=setTimeout(reconnect,3000).unref()
+  }
+  const runReceiptSupervision=(now=Date.now())=>receiptFlowJournal.checkLongGemini({
+    now,stateDir:effectiveGeminiTasksDir,
+    workspacePathFor:(id)=>registry.getWorkspaceContext(id)?.path||null,
+  })
+  let receiptSupervisionTimer
   return {
     server,
     store,
@@ -3556,6 +4775,13 @@ export function createRayaServer({
     watcher,
     taskGraph,
     controlTower,
+    // Private host-only injection surface. Never map these callbacks to a generic POST.
+    enrollReceiptFlow: (envelope) => receiptFlowJournal.enroll(envelope),
+    observeReceiptFlow: (envelope) => receiptFlowJournal.append(envelope),
+    getReceiptFlowActionContext: (id,lane) => receiptFlowJournal.currentActionContext(id,lane),
+    applyReceiptOwnerAction: (id,env) => receiptFlowJournal.applyOwnerAction(id,env),
+    runReceiptSupervision,
+    getReceiptFlowTechnicalContext: (id) => receiptFlowJournal.currentTechnicalContext(id),
     geminiManualWatcher,
     scheduler,
     apiToken,
@@ -3568,19 +4794,34 @@ export function createRayaServer({
             watcher.start()
             controlTower.start()
             geminiManualWatcher.start()
+            receiptSupervisionTimer=setInterval(()=>{try{runReceiptSupervision()}catch{/* observer never owns the bridge */}},60_000)
+            receiptSupervisionTimer.unref?.()
           }
+          reconnect()
+          if(localReceipts)for(const {run} of store.db.prepare(
+            'SELECT run FROM ct_plan_rework_once WHERE outcome IS NULL AND expires>?').all(Date.now()))schedulePlanCorrection(run)
           resolve({ host, port: server.address().port })
         })
       }),
     close: async () => {
+      closing=true
+      clearTimeout(recoveryTimer)
+      if(receiptSupervisionTimer)clearInterval(receiptSupervisionTimer)
       scheduler.stop()
       watcher.stop()
       controlTower.stop()
       geminiManualWatcher.stop()
       await feishu.stop()
-      for (const sid of [...runtime.activeChildren.keys()]) {
+      for (const sid of [...(runtime.activeChildren?.keys?.() || [])]) {
         rejectSessionPermissionWaiters(sid, 'server_closing')
-        settleControlTowerTurn(sid, { type: 'cancelled', summary: '服务关闭中止任务' })
+        const cb=controlTowerTurnBindings.get(sid)
+        if(cb?.fresh){
+          // Stop this local observer on operator shutdown; never signal native Gemini, re-dispatch, or invent a cancellation.
+          cb.closingFresh=true;const cur=store.getSession(sid),{state}=reduceSessionEvent(cur.state,{type:'REQUIRE_ACTION',kind:'question'})
+          store.updateSessionState(sid,state,{liveStep:'桥接退出，原生状态待查，不重派'})
+          await runtime.abort(sid,300);store.clearActiveProcess(sid);continue
+        }
+        if(runtime.isOrdinaryPassive?.(sid)!==true)settleControlTowerTurn(sid, { type: 'cancelled', summary: '服务关闭中止任务', endMarker:'raya-service-close' })
         await runtime.abort(sid, 300)
       }
       if (runtime.t3Bridge && typeof runtime.t3Bridge.close === 'function') {
@@ -3595,12 +4836,65 @@ export function createRayaServer({
 }
 
 // 直接运行 `node src/server.mjs` 时启动监听
-// Legacy alias removed for open-source release
+export const createWoAgentServer = createRayaServer
+
+// Main entry and isolated end-to-end launcher share the exact default gate wiring.
+export function createRayaMainServer(options={}, makeHost=makeRegistrationGate){
+  const port=Number(options.port??process.env.RAYA_PORT??process.env.WOAGENT_PORT??8790)
+  // Do not start the gate on a public/noncanonical listener or unknown assigned port.
+  const host=options.host??process.env.RAYA_HOST??process.env.WOAGENT_HOST??'127.0.0.1'
+  const makeOrdinaryWatchGate=host==='127.0.0.1'&&Number.isInteger(port)&&port>0&&port<=65535
+    ? db=>makeHost({db,origin:'http://127.0.0.1:'+port})
+    : null
+  return createRayaServer({...options,host,port,makeOrdinaryWatchGate,enableDispatchPreflight:true})
+}
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
-  const app = createRayaServer({ autoImportOnStart: true })
+  // Optional owner-installed protected, one-case bootstrap. No config means
+  // no socket or extra authority; a bad config cannot unlock any enrolled case.
+  let localPilot = null
+  try { localPilot = loadLocalDotTechnicalPilot() }
+  catch (e) { console.warn('[raya] optional local technical pilot stayed off:',e?.code||'CONFIG_UNAVAILABLE') }
+  let ordinary=null,ownerBridge=null
+  try{
+    const port=Number(process.env.RAYA_PORT||process.env.WOAGENT_PORT||8790)
+    ordinary=loadOrdinaryTechnicalBootstrap({baseAuthority:localPilot?.authority||null,expectedOrigin:'http://127.0.0.1:'+port})
+  }catch(e){console.warn('[raya] optional ordinary technical receipts stayed off:',e?.code||'CONFIG_UNAVAILABLE')}
+  const delegatedRead=delegateReadAuthority({getMembership:()=>ordinary?.localMembership()})
+  const launchReview=process.env.RAYA_LOCAL_DSH_REVIEW==='verified-profile-v1'
+    ? input=>{const run=makeRayaDshReviewLauncher({registry:app.runtime.agentRegistry,killGroup:killProcessGroup})
+      if(!run){input.onFailure?.({stage:'launcher',disposition:'not_sent'});throw new Error('RAYA_DSH_REVIEW_PROFILE_UNAVAILABLE')}
+      return run(input)}
+    : null
+  const app = createRayaMainServer({autoImportOnStart:true,delegatedRead,launchLocalReceiptReview:launchReview,
+    receiptFlowAuthority:ordinary?.authority||localPilot?.authority||null,
+    receiptOwnerActionAuthorizer:(cmd,p)=>ownerBridge?.authorize(cmd,p)||null})
+  if(ordinary){
+    try{ordinary.bindApp(app)}
+    catch(e){console.warn('[raya] optional ordinary technical receipts stayed off:',e?.code||'BIND_REFUSED');ordinary=null}
+  }
+  if(ordinary){
+    try{ownerBridge=loadReceiptOwnerActions({getEnrollment:()=>ordinary.localMembership()});ownerBridge?.bindApp(app)}
+    catch(e){console.warn('[raya] optional private owner actions stayed off:',e?.code||'CONFIG_UNAVAILABLE');ownerBridge=null}
+  }
+  if(localPilot) {
+    try{localPilot.bindApp(app)}
+    catch(e){console.warn('[raya] optional local technical pilot stayed off:',e?.code||'BIND_REFUSED');localPilot=null}
+  }
   app.listen().then(async ({ host, port }) => {
+    if(localPilot) {
+      try{await localPilot.listen()}
+      catch(e){console.warn('[raya] optional local technical pilot stayed off:',e?.code||'LOCAL_SOCKET_REFUSED')}
+    }
+    if(ordinary){
+      try{await ordinary.listen()}
+      catch(e){console.warn('[raya] optional ordinary technical receipts stayed off:',e?.code||'LOCAL_SOCKET_REFUSED')}
+    }
+    if(ordinary?.isReady()&&ownerBridge){
+      try{await ownerBridge.listen()}
+      catch(e){console.warn('[raya] optional private owner actions stayed off:',e?.code||'LOCAL_SOCKET_REFUSED')}
+    }
     try {
       const imp = app.sessionImporter.importAll({ limitPerSource: 40 })
       console.log(`[raya-core] auto-imported ${imp.imported || 0} real local sessions`)
@@ -3611,7 +4905,14 @@ if (isMain) {
       `[raya-core] v1.1.0 listening on http://${host}:${port} (mobile: /m, feishu: ${fsStatus.connected ? 'connected' : fsStatus.reason})`,
     )
   })
-  const stop = () => app.close().then(() => process.exit(0))
+  let stopping=false
+  const stop = async () => {
+    if(stopping)return
+    stopping=true
+    await Promise.allSettled([ownerBridge?.close(),ordinary?.close(),localPilot?.close()])
+    await app.close()
+    process.exit(0)
+  }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
 }

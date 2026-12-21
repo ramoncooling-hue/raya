@@ -240,7 +240,10 @@ test('HTTP E2E: POST /api/v6/control-tower/dispatch 支持 conversationId / pare
     assert.equal(d4.status, 200)
 
     const beforeCancel = await getJson('/api/v6/control-tower/runs?workspaceId=02')
-    assert.equal(beforeCancel.data.runs.some((r) => r.id === d4.data.runId && r.statusLabel === '1 进行中'), true)
+    const hung=beforeCancel.data.runs.find(r=>r.id===d4.data.runId)
+    assert.equal(hung.statusLabel,'待接单')
+    assert.equal(hung.receiptFlow.headerPhase,'queued')
+    assert.equal(hung.receiptFlow.nodes.some(n=>n.phase==='native_acknowledged'),false)
 
     const cancelRes = await postJson(`/api/v6/sessions/${d4.data.sessionId}/cancel`, {})
     assert.equal(cancelRes.status, 200)

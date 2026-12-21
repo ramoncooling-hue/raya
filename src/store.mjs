@@ -1,6 +1,7 @@
 // 单进程 SQLite WAL 持久化层（Node 25 内置 node:sqlite，零外部依赖）
 // 彻底消灭旧架构中 core 与插件无锁并发 read-modify-write 丢数据的问题
 import { DatabaseSync } from 'node:sqlite'
+import { createHash } from 'node:crypto'
 import { mkdirSync, appendFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -589,12 +590,17 @@ export class RayaStore {
   }
 
   // Startup Reconcile：重启/崩溃自恢复，将卡在 starting/running 的会话收敛并清理残留孤儿进程组
-  reconcileInterruptedSessions(onOrphanProcess) {
+  reconcileInterruptedSessions(onOrphanProcess,keepNativeUnknown=null) {
     const rows = this.listSessionsSummary()
     const recovered = []
     const now = new Date().toISOString()
     for (const s of rows) {
       if (s.state.phase !== 'starting' && s.state.phase !== 'running') continue
+      if(keepNativeUnknown?.(s.id)===true){
+        this.db.prepare('UPDATE sessions SET live_step=?,active_pid=NULL,active_pgid=NULL,updated_at=? WHERE id=?')
+          .run('连接中断 · 原生状态未知；未取消，未重派。',now,s.id)
+        continue
+      }
       if (typeof onOrphanProcess === 'function' && (s.activePid || s.activePgid)) {
         try {
           onOrphanProcess({ id: s.id, pid: s.activePid, pgid: s.activePgid })
@@ -1655,7 +1661,7 @@ export class RayaStore {
     }
     this.db.prepare('DELETE FROM messages WHERE session_id = ?').run(id)
     this.db.prepare('DELETE FROM approvals WHERE session_id = ?').run(id)
-    this.db.prepare('DELETE FROM session_queue WHERE session_id = ?').run(id)
+    this.db.prepare('DELETE FROM queue_items WHERE session_id = ?').run(id)
     this.db.prepare('DELETE FROM sessions WHERE id = ?').run(id)
     return { deleted: true, id, blockedExternalSid: blockReimport ? sess.externalSid || null : null }
   }
@@ -1715,3 +1721,79 @@ function parseJsonObject(raw) {
     return {}
   }
 }
+
+// A03 v1 owns additive tables. It never rewrites legacy rows or archive files.
+const a03Version = 1
+function a03Fault(code) { return Object.assign(new Error(code), { code }) }
+
+export function ensureA03IdentitySchema(db) {
+  db.exec('SAVEPOINT raya_a03_schema')
+  try { db.exec(`
+    CREATE TABLE IF NOT EXISTS ct_a03_identity_schema(
+      version INTEGER PRIMARY KEY CHECK(version>=1)
+    );
+    CREATE TABLE IF NOT EXISTS ct_a03_request_intents(
+      operation TEXT NOT NULL, workspace_id TEXT NOT NULL, request_id TEXT NOT NULL,
+      payload_hash TEXT NOT NULL, result_refs TEXT NOT NULL,
+      PRIMARY KEY (operation,workspace_id,request_id), UNIQUE(operation,request_id)
+    );
+    CREATE TABLE IF NOT EXISTS ct_a03_attempt_ids(
+      workspace_id TEXT NOT NULL, run_id TEXT NOT NULL UNIQUE, logical_task_id TEXT NOT NULL,
+      attempt_id TEXT NOT NULL UNIQUE, root_task_id TEXT, parent_run_id TEXT, parent_task_id TEXT,
+      issuer TEXT, issuer_source TEXT, request_id TEXT, payload_hash TEXT, output_version TEXT,
+      evidence_state TEXT NOT NULL CHECK(evidence_state IN('pending_group','proven','unverified_parent')),
+      PRIMARY KEY (workspace_id,run_id)
+    );
+    CREATE INDEX IF NOT EXISTS ct_a03_attempt_task ON ct_a03_attempt_ids(workspace_id,logical_task_id);
+    INSERT OR IGNORE INTO ct_a03_identity_schema(version) VALUES(1);
+  `)
+  db.exec('RELEASE raya_a03_schema')
+  } catch (err) {
+    db.exec('ROLLBACK TO raya_a03_schema; RELEASE raya_a03_schema')
+    throw err
+  }
+}
+
+export function a03RequestId(value) {
+  if (value === undefined || value === null || value === '') return null
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_.:@-]{0,159}$/.test(value)) {
+    throw a03Fault('INVALID_A03_REQUEST_ID')
+  }
+  return value
+}
+
+export function a03Hash(payload) {
+  // Callers supply a normalized, bounded full intent, never just its title,
+  // display excerpt, native artifact hash, or run ID.
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
+}
+
+export function readA03Intent(db, operation, workspaceId, requestId, payload) {
+  if (!requestId) return null
+  if (!db.isTransaction) throw a03Fault('A03_REQUEST_TRANSACTION_REQUIRED')
+  const payloadHash = a03Hash([a03Version,operation,workspaceId,payload])
+  const bound=db.prepare(`SELECT workspace_id,payload_hash,result_refs
+     FROM ct_a03_request_intents WHERE operation=? AND request_id=?`).get(operation,requestId)
+  if (bound && (bound.workspace_id!==workspaceId || bound.payload_hash!==payloadHash)) {
+    // No cross-scope metadata or lookup result is returned.
+    throw a03Fault('A03_REQUEST_CONFLICT')
+  }
+  return {operation,workspaceId,requestId,payloadHash,replayed:Boolean(bound),
+    refs:bound?JSON.parse(bound.result_refs):null}
+}
+
+export function commitA03Intent(db, claim, result, refs) {
+  if (!claim) return result
+  if (!db.isTransaction || claim.replayed) throw a03Fault('A03_REQUEST_TRANSACTION_REQUIRED')
+  // Store only opaque references and topology IDs, never input content.
+  db.prepare(`INSERT INTO ct_a03_request_intents
+    (operation,workspace_id,request_id,payload_hash,result_refs) VALUES(?,?,?,?,?)`)
+    .run(claim.operation,claim.workspaceId,claim.requestId,claim.payloadHash,JSON.stringify(refs))
+  return a03IntentResult(claim,result)
+}
+
+export function a03IntentResult(claim,result) {
+  return {...result, a03Intent:{schemaVersion:a03Version,requestId:claim.requestId,
+    payloadHash:claim.payloadHash,replayed:claim.replayed}}
+}
+

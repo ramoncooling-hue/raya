@@ -71,7 +71,7 @@ export function matchWorkspaceId({ cwd = '', title = '', workspaces = [] }) {
         return ws.id
       }
     }
-    // 2. cwd 中包含两位编号目录名（兼容标准路径 /04-知识桥 与 DSH 编码路径 -Documents-07-~6D6A...）
+    // 2. cwd 中包含两位编号目录名（兼容标准路径 /04-知识图谱桥 与 DSH 编码路径 -Documents-07-~6D6A...）
     const decodedCwd = normCwd.replace(/~([0-9A-Fa-f]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     const numHit =
       decodedCwd.match(/\/(0[2-9]|1[0-2])-[^/]+/) ||
@@ -96,12 +96,12 @@ export function matchWorkspaceId({ cwd = '', title = '', workspaces = [] }) {
       { id: '02', re: /超级\s*Agent|超级智能体|\bRaya\b/i },
       { id: '03', re: /企业云/ },
       { id: '04', re: /企业智能/ },
-      { id: '05', re: /行业客户A|壳牌/ },
-      { id: '06', re: /知识桥|妙物|OntoThink/i },
+      { id: '05', re: /行业客户A|行业客户A/ },
+      { id: '06', re: /知识图谱桥|妙物|OntoThink/i },
       { id: '07', re: /协作项目/ },
-      { id: '08', re: /ContentLab/i },
+      { id: '08', re: /MakeSenseTo/i },
       { id: '09', re: /\bMBA\b/i },
-      { id: '10', re: /创意实验/ },
+      { id: '10', re: /学习体验/ },
       { id: '11', re: /市场报告/ },
       { id: '12', re: /能源|电力/ },
     ]

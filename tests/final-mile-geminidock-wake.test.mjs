@@ -2,7 +2,7 @@
 // 零外部依赖；全部使用本地 mock 脚本/注入 runtime，绝不调用真实 LLM 或真实 CLI 环境。
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync, readdirSync, chmodSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync, chmodSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 
@@ -178,8 +178,12 @@ test('final-mile 2.2: gemini-app-run 分支同工作区存在 externalSid 时追
         onError: (r) => { failReason = r },
       })
       assert.ok(failReason && /gemini-app-run|退出码|失败/.test(String(failReason)), `失败原因异常：${failReason}`)
-      const briefs = readdirSync(os.tmpdir()).filter((n) => n.startsWith('raya-gemini-brief-'))
-      assert.deepEqual(briefs, [], '失败路径同样必须清理临时任务书')
+      const calls=readFileSync(logPath,'utf8').trim().split('\n').map(line=>JSON.parse(line))
+      assert.equal(calls.length,2)
+      for(const args of calls){
+        assert.equal(args[2],'--brief')
+        assert.equal(existsSync(args[3]),false,'仅核查本次成功和失败两条临时任务书，不能清理其他会话')
+      }
     } finally {
       if (origEnv === undefined) delete process.env.GEMINI_BIN
       else process.env.GEMINI_BIN = origEnv

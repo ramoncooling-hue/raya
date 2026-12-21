@@ -51,7 +51,7 @@ test('Wiki proposer enforces propose-only (writes proposals/, blocks direct wiki
   try {
     // 禁止直接写 wiki/
     const blocked = writeWikiProposal({
-      proposalsDir: path.join(dir, 'local-wiki', 'kb', 'wiki'),
+      proposalsDir: path.join(dir, '00-LLMWiki', 'LLM wiki', 'wiki'),
       title: '越界直写测试',
       summary: '不应该被允许',
     })
@@ -60,7 +60,7 @@ test('Wiki proposer enforces propose-only (writes proposals/, blocks direct wiki
 
     // 正常写 proposals/
     const ok = writeWikiProposal({
-      proposalsDir: path.join(dir, 'local-wiki', 'kb', 'proposals'),
+      proposalsDir: path.join(dir, '00-LLMWiki', 'LLM wiki', 'proposals'),
       workspaceId: '02',
       sessionId: 'sess-1',
       agent: 'DSH',
@@ -82,7 +82,7 @@ test('Wiki proposer enforces propose-only (writes proposals/, blocks direct wiki
 test('Scheduler --precheck skips with zero token consumption when empty, and dispatches when pending exists', async () => {
   const dir = makeTempDir()
   const wsDir = path.join(dir, '02-测试事项')
-  const rawDir = path.join(dir, 'local-wiki', 'kb', 'raw', '提炼md')
+  const rawDir = path.join(dir, '00-LLMWiki', 'LLM wiki', 'raw', '提炼md')
   mkdirSync(wsDir, { recursive: true })
   mkdirSync(rawDir, { recursive: true })
   writeFileSync(path.join(wsDir, 'BRIEF.md'), '# 测试\n', 'utf8')

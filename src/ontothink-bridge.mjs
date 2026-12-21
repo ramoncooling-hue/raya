@@ -1,4 +1,4 @@
-// 知识图谱桥（KnowledgeBridge）知识衔接层与跨 Agent 上下文包自动构建器（零外部依赖 · 纯 Node ESM）
+// 知识图谱桥（OntoThink）知识衔接层与跨 Agent 上下文包自动构建器（零外部依赖 · 纯 Node ESM）
 import crypto from 'node:crypto'
 import {
   appendFileSync,
@@ -132,7 +132,7 @@ export class OntoThinkBridge {
   constructor({
     dataDir,
     registry = null,
-    wikiRoot = path.join(os.homedir(), 'Documents', 'local-wiki', 'kb', 'wiki'),
+    wikiRoot = path.join(os.homedir(), 'Documents', '00-LLMWiki', 'LLM wiki', 'wiki'),
   } = {}) {
     if (!dataDir) throw new Error('OntoThinkBridge requires dataDir')
     this.dataDir = path.resolve(dataDir)
@@ -463,7 +463,7 @@ export class OntoThinkBridge {
       }
     }
 
-    // 3. 最近 3 条知识图谱桥（KnowledgeBridge）完工摘要
+    // 3. 最近 3 条知识图谱桥（OntoThink）完工摘要
     const wsEvents = this._events.filter((ev) => !wsId || ev.workspaceId === wsId)
     const workerDone = wsEvents.filter((ev) => ev.type === 'orch.worker_done')
     const pickedEvents = (workerDone.length >= 3 ? workerDone : wsEvents).slice(-3).reverse()
@@ -477,7 +477,7 @@ export class OntoThinkBridge {
       sources.push({ kind: 'ontothink_events', count: pickedEvents.length, ids: pickedEvents.map((e) => e.id) })
     }
 
-    // 4. local-wiki 只读检索摘录（最多 3 条，每条 <= 400 字）
+    // 4. 00-LLMWiki 只读检索摘录（最多 3 条，每条 <= 400 字）
     const effectiveQuery = String(query || '').trim() || [ctx?.name, ctx?.desc].filter(Boolean).join(' ')
     const wikiHits = effectiveQuery ? this._searchWikiExcerpts(effectiveQuery, 3) : []
     if (wikiHits.length > 0) {

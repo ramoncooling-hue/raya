@@ -14,7 +14,7 @@ function setupFixture(baseDir) {
 
   writeFileSync(
     path.join(ws02, 'BRIEF.md'),
-    '# 02-raya-control-tower\n\n## 目标\n打造 Raya 3.0 跨 Agent 无缝衔接底座与知识桥知识桥接。\n',
+    '# 02-raya-control-tower\n\n## 目标\n打造 Raya 3.0 跨 Agent 无缝衔接底座与知识图谱桥知识桥接。\n',
     'utf8',
   )
   const today = new Date().toISOString().slice(0, 10)

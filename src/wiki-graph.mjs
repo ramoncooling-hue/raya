@@ -1,4 +1,4 @@
-// local-wiki 全量星图知识图谱扫描器（只读扫描 wiki/ 全部科目与 proposals/，解析完整 [[双链]] 生成 nodes + edges）
+// 00-LLMWiki 全量星图知识图谱扫描器（只读扫描 wiki/ 全部科目与 proposals/，解析完整 [[双链]] 生成 nodes + edges）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -13,8 +13,8 @@ const GRAPH_CACHE_TTL_MS = 30 * 1000
 function resolveWikiBase(docsRoot, wikiBaseDir) {
   if (wikiBaseDir) return wikiBaseDir
   if (process.env.RAYA_WIKI_BASE) return process.env.RAYA_WIKI_BASE
-  const preferred = path.join(docsRoot || '', 'local-wiki', 'kb')
-  const alt = path.join(docsRoot || '', 'LLMWiki', 'wiki')
+  const preferred = path.join(docsRoot || '', '00-LLMWiki', 'LLM wiki')
+  const alt = path.join(docsRoot || '', 'LLMWiki', 'LLM wiki')
   if (existsSync(preferred)) return preferred
   if (existsSync(alt)) return alt
   return preferred

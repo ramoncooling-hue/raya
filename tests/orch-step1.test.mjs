@@ -127,7 +127,7 @@ test('Step 1.1: 主派子落库 4 表，完工回执释放派单并自动唤醒�
     assert.ok(traceMsg.traceMeta.includes(`task=${task.id}`))
     assert.ok(traceMsg.content.length <= 200)
 
-    // 知识桥事件流
+    // 知识图谱桥事件流
     assert.deepEqual(
       events.map((e) => e.name),
       ['orch.dispatched', 'orch.worker_done'],

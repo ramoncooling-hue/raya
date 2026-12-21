@@ -1393,107 +1393,6 @@
       color: var(--fg-pill-active);
     }
 
-    /* COMPACT 1-LINE DAG DEPENDENCY BAR */
-    .dag-bar {
-      height: 38px;
-      max-height: 40px;
-      flex-shrink: 0;
-      padding: 0 18px;
-      border-bottom: 1px solid var(--border-subtle);
-      background: var(--bg-paper-head);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      overflow-y: hidden;
-      white-space: nowrap;
-      scrollbar-width: thin;
-    }
-    .dag-progress {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      height: 24px;
-      padding: 0 9px;
-      border-radius: 99px;
-      font-size: 11px;
-      font-weight: 700;
-      background: var(--accent-soft);
-      color: var(--accent);
-      border: 1px solid var(--accent-border);
-      flex-shrink: 0;
-      margin-right: 4px;
-    }
-    .dag-arrow {
-      font-size: 11px;
-      color: var(--fg-muted);
-      flex-shrink: 0;
-      user-select: none;
-    }
-    .dag-stage {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      height: 24px;
-      padding: 0 9px;
-      border-radius: 99px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-pill);
-      color: var(--fg-secondary);
-      flex-shrink: 0;
-      transition: all var(--t-fast) var(--ease);
-    }
-    .dag-stage:hover {
-      border-color: var(--border-strong);
-      filter: brightness(0.97);
-      transform: translateY(-0.5px);
-    }
-    .dag-stage.dag-st-accepted {
-      background: var(--ok-soft);
-      color: var(--ok);
-      border-color: var(--ok-border);
-    }
-    .dag-stage.dag-st-running {
-      background: var(--run-soft);
-      color: var(--run);
-      border-color: var(--run-border);
-    }
-    .dag-stage.dag-st-blocked {
-      background: var(--err-soft);
-      color: var(--err);
-      border-color: var(--err-border);
-    }
-    .dag-stage.dag-st-review {
-      background: var(--warn-soft);
-      color: var(--warn);
-      border-color: var(--warn-border);
-    }
-    .dag-stage.dag-st-ready {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-color: var(--accent-border);
-    }
-    .dag-stage.dag-st-pending {
-      background: var(--bg-pill);
-      color: var(--fg-muted);
-      border-color: var(--border-subtle);
-    }
-    .dag-dot-run {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--run);
-      display: inline-block;
-      flex-shrink: 0;
-    }
-    .dag-wait-tag {
-      font-size: 10px;
-      font-weight: 500;
-      opacity: 0.85;
-    }
-
     .receipt-track {
       flex: 1;
       min-height: 0;
@@ -1507,6 +1406,14 @@
       scroll-snap-type: x proximity;
     }
 
+    .folded-old-receipts-group {
+      display: flex;
+      flex: 0 0 auto;
+      gap: 20px;
+      align-items: stretch;
+      padding-right: 18px;
+      border-right: 1px dashed var(--border-subtle);
+    }
     /* RECEIPT TAPE CARD (Physical Thermal Paper + Serrated Bottom Edge) */
     .receipt {
       flex: 0 0 388px;
@@ -2150,7 +2057,9 @@
     }
     .rail-dot.status-work-return, .rail-dot.status-work-return.is-active,
     .rail-dot.status-review-accepted,
-    .rail-dot.status-review-accepted.is-active {
+    .rail-dot.status-review-accepted.is-active,
+    .rail-dot.status-owner-delivery,
+    .rail-dot.status-owner-delivery.is-active {
       background: var(--ok);
       opacity: 1;
     }
@@ -2161,6 +2070,7 @@
       background: var(--review-pending-soft);
     }
     .tl-card.status-tech-passed,
+    .tl-card.status-owner-delivery,
     .tl-card.status-delivery-done {
       border-color: var(--review-pending-border);
       border-inline-start: 3px solid var(--review-pending);
@@ -2187,6 +2097,7 @@
     .timeline-review-label.status-review-pending,
     .timeline-review-label.status-review-awaiting,
     .timeline-review-label.status-tech-passed,
+    .timeline-review-label.status-owner-delivery,
     .timeline-review-label.status-delivery-done {
       color: var(--head-review-ink);
       background: var(--review-pending-soft);
@@ -5378,6 +5289,292 @@
     .followup-error.show {
       display: block;
     }
+/* 事项进度挂件样式：前缀 matter-，仅使用主题 CSS 变量，零裸色值 */
+
+.matter-widget {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.matter-widget *,
+.matter-widget *::before,
+.matter-widget *::after {
+  box-sizing: border-box;
+}
+
+.matter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.matter-widget.matter-narrow .matter-grid {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.matter-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--fg-primary);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.matter-card:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.matter-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.matter-card-err {
+  border-color: var(--err);
+}
+
+.matter-card-warn {
+  border-color: var(--warn);
+}
+
+.matter-card-ok {
+  border-color: var(--ok);
+}
+
+.matter-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.matter-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--fg-primary);
+  word-break: break-word;
+}
+
+.matter-stage {
+  flex: 0 0 auto;
+  max-width: 48%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--accent);
+  background: var(--accent-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.matter-card-err .matter-stage {
+  color: var(--err);
+  background: color-mix(in srgb, var(--err) 14%, transparent);
+}
+
+.matter-card-warn .matter-stage {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+.matter-card-ok .matter-stage {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+.matter-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.matter-track {
+  flex: 1 1 auto;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.matter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.matter-card-err .matter-fill {
+  background: var(--err);
+}
+
+.matter-card-warn .matter-fill {
+  background: var(--warn);
+}
+
+.matter-card-ok .matter-fill {
+  background: var(--ok);
+}
+
+.matter-pct {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+
+.matter-concern {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: break-word;
+  border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--warn);
+}
+
+.matter-concern-err {
+  border-left-color: var(--err);
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+  color: var(--err);
+}
+
+.matter-summary {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-secondary);
+  word-break: break-word;
+}
+
+.matter-next {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.matter-next-label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.matter-next-text {
+  color: var(--fg-primary);
+  word-break: break-word;
+}
+
+.matter-empty {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--fg-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.matter-widget.matter-narrow .matter-card {
+  padding: 10px 12px;
+  gap: 6px;
+}
+
+@media (max-width: 420px) {
+  .matter-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .matter-card {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .matter-card {
+    transition: none;
+  }
+}
+
+.focus-panel{background:var(--bg-canvas);flex:1;min-width:0;min-height:0;overflow:auto;padding:clamp(18px,3vw,44px);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.focus-panel.compact{padding:12px}
+.focus-inner{max-width:1060px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.focus-bar,.focus-box>div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.focus-bar h1{font-size:21px;letter-spacing:-.02em}
+.compact .focus-bar h1{font-size:16px}
+.focus-box{background:var(--bg-elevated);color:var(--fg-primary);border:1px solid var(--border-subtle);border-radius:14px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;max-width:740px;width:100%;margin:auto}
+.focus-box h2{font-size:17px}
+.focus-box h3{font-size:13px;margin-top:10px}
+.focus-box p,.focus-caption{font-size:12px;color:var(--fg-secondary)}
+.focus-box p.focus-error{color:var(--err)}
+.focus-box label{font-size:12px;font-weight:550}
+.focus-box :is(#focusStages,select,input:not([type=checkbox])){display:block;width:100%;font:inherit;color:inherit;padding:8px 10px;margin-top:5px;background:var(--bg-canvas);border-radius:7px;border:1px solid var(--border-strong)}
+.focus-box [data-action=matter-save],.focus-bar [data-action=matter-new]{background:var(--accent);color:var(--fg-on-solid)}
+.focus-check,.focus-source{display:flex;align-items:center;gap:9px;padding:7px;border-radius:6px;cursor:pointer}
+.focus-check:hover,.focus-source:hover{background:var(--bg-hover)}
+.focus-source{color:var(--fg-primary);text-align:left;justify-content:space-between;font-size:12px;border-top:1px solid var(--border-subtle)}
+.focus-source small{color:var(--fg-secondary);flex:none;max-width:40%}
+.focus-check input{accent-color:var(--accent)}
+.focus-panel .matter-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,286px),1fr));gap:16px}
+.focus-panel .matter-card{min-width:0;padding:19px;gap:14px;border-radius:14px}
+.focus-panel .matter-summary{font-size:13px;line-height:1.65}
+.focus-panel .matter-next{margin-top:auto;padding-top:12px;line-height:1.55}
+.focus-panel .matter-name{font-size:15px}
+.focus-panel .matter-stage{font-weight:500;max-width:47%}
+.focus-panel .matter-next-label{color:var(--fg-secondary)}
+.focus-panel .matter-narrow .matter-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+.focus-panel .matter-narrow .matter-card{padding:14px;gap:10px}
+.focus-segments{display:flex;gap:4px}
+.focus-segments i{height:5px;flex:1;border-radius:2px;background:var(--border-strong)}
+.focus-segments i.done{background:var(--accent)}
+.focus-segments i.current{background:var(--accent-border);outline:1px solid var(--accent);outline-offset:-1px}
+.focus-caption{font-size:11px}
+.focus-box .stage-meter,.stage-meter{display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
+.stage-meter .focus-segments{flex:1;min-width:0}
+.stage-meter strong{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.focus-box .stage-key{font-size:11px;margin-top:-6px}
+.focus-decision,.snap-section{background:var(--bg-canvas);border-radius:10px;padding:12px;display:grid;gap:8px;min-width:0;font-size:13px;text-align:left;color:var(--fg-primary)}
+.focus-decision{grid-template-columns:minmax(0,1fr) auto;align-items:center;border:1px solid var(--border-subtle);border-left:3px solid var(--warn);cursor:pointer}
+.focus-decision span{grid-column:1/-1;overflow-wrap:anywhere}
+.focus-decision small{grid-column:2;grid-row:1;color:var(--accent)}
+.focus-decision:hover{background:var(--bg-hover)}
+.snap-head,.snap-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.snap-head{justify-content:space-between}
+.snap-head span{font-size:12px;color:var(--fg-secondary)}
+.snap-actions .ctrl-btn:disabled{opacity:.48;cursor:default}
+.snap-actions [data-action=matter-snap-save]:enabled{background:var(--accent);color:var(--fg-on-solid)}
+.snap-text{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;padding:10px;font:inherit;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:8px;user-select:text;-webkit-user-select:text;cursor:text}
+.focus-changed{font-size:11px;color:var(--accent);font-weight:600}
+@media(max-width:380px){body.is-narrow-mode .topbar .brand{display:none}}
+@media(max-width:320px){body.is-narrow-mode .topbar .conn-pill{display:none}}
+
+.focus-date{color:var(--fg-secondary);font-size:11px;font-variant-numeric:tabular-nums}
+.focus-panel .matter-card{gap:11px}
+
+#focusStages{white-space:pre-wrap;min-height:110px;overflow-wrap:anywhere}
+.matter-summary,.focus-box p{white-space:pre-line}
   </style>
 </head>
 <body>
@@ -5397,6 +5594,7 @@
         </div>
       </div>
       <div class="topbar-right">
+        <button class="ctrl-btn narrow-only" id="focusToggle" data-action="matter-queue">小票</button>
         <button class="ctrl-btn narrow-only" id="btnNarrowPin" title="切换小窗置顶">📌 置顶</button>
         <button class="ctrl-btn primary narrow-only" id="btnExpandWide" title="切回宽屏贴纸画布">⤢ 展开宽屏</button>
         <button class="ctrl-btn ctrl-btn-primary wide-only" id="btnNewDispatch" title="新建或绑定项目文件夹下发任务 (快捷键 N)">＋ 下发任务</button>
@@ -5470,6 +5668,14 @@
           <span>同时唤起原生端 / 文件夹</span>
         </label>
       </div>
+      <div class="dispatch-options-row">
+      </div>
+        <details id="dispatchOrdinaryWatchHelp" class="dispatch-field">
+          <summary>单票巡检试点（可选）</summary>
+          <label for="dispatchOrdinaryWatchCode" class="dispatch-label">一次性授权码，仅用于 02 · Gemini · 只读</label>
+          <input type="text" class="dispatch-input" id="dispatchOrdinaryWatchCode" maxlength="35" autocomplete="off" spellcheck="false" placeholder="ow-…" />
+          <span class="dispatch-label-hint">空白使用原派发。填写后仅用已登记的同一会话；不同时唤起 App，不代表技术验收。</span>
+        </details>
       <div class="dispatch-foot">
         <span class="dispatch-foot-tip" id="dispatchStatusTip">派发后将自动在实况画布吐出热敏小票</span>
         <div class="dispatch-foot-actions">
@@ -5578,7 +5784,7 @@
       function normalizeIssuerDisplay(raw) {
         const s = String(raw || '').trim().toLowerCase();
         if (!s || s === '未记录' || s === 'unknown' || s === 'unrecorded' || s === 'none') return UNKNOWN_ISSUER_LABEL;
-        if (s === 'ramon' || s === 'human' || s === 'user' || s === 'raya-app-manual') return 'Ramon';
+        if (s === 'owner' || s === 'human' || s === 'user' || s === 'raya-app-manual') return 'Owner';
         if (s.includes('antigravity') || s === 'ag' || s === 'chief') return 'Antigravity';
         if (s.includes('gemini')) return 'Gemini';
         if (s.includes('dsh') || s.includes('claude')) return 'DSH';
@@ -5591,7 +5797,7 @@
 
       function isNonAgentIssuer(raw) {
         const norm = normalizeIssuerDisplay(raw);
-        return norm === 'Ramon' || norm === UNKNOWN_ISSUER_LABEL;
+        return norm === 'Owner' || norm === UNKNOWN_ISSUER_LABEL;
       }
 
       function getRunIssuerDisplay(run) {
@@ -5637,54 +5843,19 @@
         return names.length ? `等待上游：${names.join('、')}` : '';
       }
 
-      // Offline fallback sample data (used only when 8790 is unreachable)
+      // An unavailable core must never look like a running job or a real approval.
       const FALLBACK_OVERVIEW = {
-        pulse: { activeRuns: 3, p0Count: 1, p1Count: 1, deliveredFilesToday: 4 },
-        agentLoads: [
-          { agent: 'Antigravity', running: 1, doneToday: 3, loadPct: 65 },
-          { agent: 'Gemini', running: 1, doneToday: 4, loadPct: 75 },
-          { agent: 'DSH', running: 0, doneToday: 2, loadPct: 20 },
-          { agent: 'Codex', running: 0, doneToday: 2, loadPct: 20 },
-          { agent: 'WorkBuddy', running: 0, doneToday: 1, loadPct: 10 }
-        ],
-        workspaces: [
-          { id: '02', name: '02-超级Agent系统', progressPct: 75, activeCount: 2, p0Count: 1, p1Count: 1, agents: ['Antigravity', 'Gemini', 'Codex'], latestSummary: 'Raya 4.0 控制塔前端联调中', deliveredFilesToday: 3 },
-          { id: '07', name: '07-浪浪山', progressPct: 100, activeCount: 1, p0Count: 0, p1Count: 0, agents: ['WorkBuddy'], latestSummary: '窄屏卡片热区走查运行中', deliveredFilesToday: 1 }
-        ],
-        recentActivity: [
-          { runId: 'DEMO-01', workspaceId: '02', workspaceName: '02-超级Agent系统', agent: 'Antigravity', priority: 'P0', statusLabel: '1 待审批', title: 'Raya 4.0 生产版控制塔上线', summary: '等待批准切换主入口', time: new Date().toISOString() }
-        ]
+        pulse: {activeRuns:0,p0Count:0,p1Count:0,deliveredFilesToday:0},
+        agentLoads:[],workspaces:[],recentActivity:[]
       };
-
-      const FALLBACK_RUNS = [
-        {
-          id: 'DEMO-01',
-          code: '#R-DEMO01',
-          workspaceId: '02',
-          workspaceName: '02-超级Agent系统',
-          title: '离线预览 · 控制塔与飞行记录仪示例',
-          chiefAgent: 'Antigravity',
-          priority: 'P0',
-          tone: 'warn',
-          statusLabel: '1 待审批',
-          summary: '等待连接 8790 获取真实多源任务小票',
-          archived: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          nodes: [
-            { id: 'demo-1', stepType: 'origin', agent: 'Antigravity', status: 'done', time: new Date().toISOString(), title: '发起任务', summary: '拆解 Raya 4.0 控制塔架构', files: [], errorReason: null, approvalId: null, externalSid: 'demo-ag' },
-            { id: 'demo-2', stepType: 'branch', agent: 'Codex', status: 'done', time: new Date().toISOString(), title: '后端验收', summary: '控制塔 API 5/5 单测全绿', files: ['src/control-tower.mjs'], errorReason: null, approvalId: null, externalSid: 'demo-cdx' },
-            { id: 'demo-3', stepType: 'approval', agent: 'Gemini', status: 'pending_approval', time: new Date().toISOString(), title: '待人工拍板', summary: '离线示例审批节点（联机 8790 后自动同步真实审批）', files: ['public/index.html'], errorReason: null, approvalId: 'demo-ap-1', externalSid: 'demo-gem' }
-          ]
-        }
-      ];
+      const FALLBACK_RUNS = [];
 
       const state = {
         theme: localStorage.getItem('raya4-theme') === 'dark' ? 'dark' : 'light',
         connected: false,
         layoutMode: window.innerWidth <= 520 ? 'hud' : 'wide',
         narrowFloating: localStorage.getItem('raya4-narrow-floating') !== '0',
-        viewLayer: 'overview',   // 'overview' | 'project' | 'wiki'
+        viewLayer: 'matters',   // 'overview' | 'project' | 'wiki'
         activeProjectId: '02',
         agentFilter: 'ALL',
         projectStatusFilter: '', // sidebar ticket-state filter; presentation only
@@ -5719,6 +5890,9 @@
         highlightedRunId: null,
         manualRelayOpen: false,
         receiptScrollMap: {},
+        trackScrollByProject: new Map(),
+        _renderedProjectId: null,
+        lastControlTowerSig: null,
         expandedRecoveredNodes: new Set(),
         expandedMainlineDetails: new Set(),
         // Wiki state
@@ -6306,8 +6480,8 @@
         const sizeCls = opts.size || 'md';
         const extraCls = opts.extraCls || '';
         const issuerNorm = normalizeIssuerDisplay(agentRaw);
-        if (issuerNorm === 'Ramon' || issuerNorm === UNKNOWN_ISSUER_LABEL) {
-          const svg = issuerNorm === 'Ramon'
+        if (issuerNorm === 'Owner' || issuerNorm === UNKNOWN_ISSUER_LABEL) {
+          const svg = issuerNorm === 'Owner'
             ? '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" rx="8" fill="var(--bg-subtle)"/><circle cx="16" cy="11.5" r="4.5" fill="var(--fg-secondary)"/><path d="M8.5 25c0-4.2 3.4-7.2 7.5-7.2s7.5 3 7.5 7.2" fill="none" stroke="var(--fg-secondary)" stroke-width="2.4" stroke-linecap="round"/></svg>'
             : '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" rx="8" fill="var(--bg-subtle)"/><circle cx="16" cy="16" r="8" fill="none" stroke="var(--fg-muted)" stroke-width="2"/><path d="M13.5 13.5a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.1-2.5 3.7" fill="none" stroke="var(--fg-muted)" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="21.5" r="1.2" fill="var(--fg-muted)"/></svg>';
           return `<span class="agent-icon ${sizeCls} ${extraCls}" title="${esc(opts.title || issuerNorm)}">
@@ -6381,6 +6555,18 @@
       function getProjectTicketState(run) {
         if (!state.connected || run.supersededByRunId) return '';
 
+        const flow=run.receiptFlow;
+        if (flow?.managed) {
+          if (flow.currentIncidentCount || flow.headerPhase==='blocked') return 'err';
+          if (run.needsReview || flow.bindingState==='unverified') return 'warn';
+          if (run.archived) return '';
+          if (flow.headerPhase==='technical_complete' && flow.technicalCloseout &&
+              flow.required?.total>0 && flow.required.passed===flow.required.total && !flow.required.open) return 'ok';
+          if (['testing','developing'].includes(flow.headerPhase)) return 'running';
+          if (flow.headerPhase==='legacy_accepted' && flow.legacyReview?.actor && run.accepted) return 'ok';
+          if (flow.headerPhase==='delivered_pending_review') return 'pending';
+          return '';
+        }
         // Explicit problems survive filing away; historic/healed errors do not.
         if (run.headTone === 'err' && run.unresolvedErrorCount > 0) return 'err';
         if (run.needsReview || run.awaitingReviewerSignature ||
@@ -6403,6 +6589,7 @@
         const isNativeGeminiNode = (node) => hasNativeGeminiRef(node) && /^ext-gemini-.+:gemini$/.test(node.id || '');
 
         if (run.workCloseout && current.some((node) => workReturn(run, node)?.complete)) return 'ok';
+        if (run.ownerDeliveryCloseout && current.some(node=>legacyOwnerDeliveryGate(run,node)?.stage==='owner-closeout')) return 'ok';
         if (run.accepted === true && run.tone === 'ok' && run.headTone === 'ok' && run.reviewer) {
           const sameVersion = (node) => !run.outputVersion || node.outputVersion === run.outputVersion;
           const namedCurrentReview = current.some((node) => node.status === 'done' &&
@@ -6447,7 +6634,71 @@
       }
 
       // ===== Real Backend API Calls =====
+      let refreshSequence=0;
+      let lastControlTowerFetchAt=0;
+      const dagSequence=new Map();
+      function computeControlTowerDataSignature({
+        runs = [],
+        overview = null,
+        archivedHistory = [],
+        quietCronCount = 0,
+        projectDag = null
+      } = {}) {
+        const normRuns = (Array.isArray(runs) ? runs : []).map((r) => ({
+          id: r?.id ?? '',
+          workspaceId: r?.workspaceId ?? '',
+          archived: Boolean(r?.archived),
+          status: r?.status ?? '',
+          headTone: r?.headTone ?? '',
+          needsReview: Boolean(r?.needsReview),
+          accepted: Boolean(r?.accepted),
+          unresolvedErrorCount: Number(r?.unresolvedErrorCount || 0),
+          supersededByRunId: r?.supersededByRunId ?? '',
+          code: r?.code ?? '',
+          title: r?.title ?? '',
+          agent: r?.agent ?? '',
+          updatedAt: r?.updatedAt ?? '',
+          rf: r?.receiptFlow ? {
+            rs: r.receiptFlow.readState ?? '',
+            ba: r.receiptFlow.businessAcceptance ?? '',
+            tc: r.receiptFlow.technicalCloseout?.status ?? '',
+            n: (Array.isArray(r.receiptFlow.nodes) ? r.receiptFlow.nodes : []).map((n) => [
+              n?.id ?? '', n?.runId ?? '', n?.phase ?? '', n?.status ?? '', n?.actor ?? '', n?.at ?? ''
+            ])
+          } : null,
+          nodes: (Array.isArray(r?.nodes) ? r.nodes : []).map((n) => [
+            n?.id ?? '',
+            n?.runId ?? '',
+            n?.status ?? '',
+            n?.eventType ?? '',
+            n?.reviewStatus ?? '',
+            n?.resolvedStatus ?? '',
+            Boolean(n?.recovered),
+            n?.title ?? '',
+            n?.updatedAt ?? ''
+          ])
+        }));
+        const normArchived = (Array.isArray(archivedHistory) ? archivedHistory : []).map((h) => [
+          h?.id ?? '', h?.status ?? '', h?.archivedAt ?? h?.updatedAt ?? ''
+        ]);
+        const normOverview = overview ? {
+          pulse: overview.pulse ?? null,
+          agentLoads: Array.isArray(overview.agentLoads) ? overview.agentLoads : [],
+          workspaces: Array.isArray(overview.workspaces) ? overview.workspaces : [],
+          recentActivity: Array.isArray(overview.recentActivity) ? overview.recentActivity : []
+        } : null;
+        return JSON.stringify({
+          q: Number(quietCronCount || 0),
+          r: normRuns,
+          a: normArchived,
+          o: normOverview,
+          d: projectDag || null
+        });
+      }
+
       async function fetchControlTowerData({ isSseUpdate = false } = {}) {
+        const sequence=++refreshSequence;
+        lastControlTowerFetchAt = Date.now();
         try {
           const [ovRes, runsRes] = await Promise.all([
             fetch(`${API_BASE}/api/v6/control-tower/overview`, { cache: 'no-store' }),
@@ -6456,8 +6707,11 @@
           if (!ovRes.ok || !runsRes.ok) throw new Error('API unavailable');
           const ovJson = await ovRes.json();
           const runsJson = await runsRes.json();
+          if (sequence!==refreshSequence) return;
           if (!ovJson.ok || !runsJson.ok) throw new Error('API error payload');
 
+          const wasConnected = state.connected;
+          const prevProjectId = String(state.activeProjectId ?? '');
           state.connected = true;
           state.overview = {
             pulse: ovJson.pulse || FALLBACK_OVERVIEW.pulse,
@@ -6469,30 +6723,7 @@
           const incomingRuns = Array.isArray(runsJson.runs) ? runsJson.runs : [];
           state.quietCronCount = Number(runsJson.quietCronCount || 0);
 
-          if (isSseUpdate && state.knownRunIds.size > 0) {
-            const newlyArrived = incomingRuns.find((r) => !r.archived && !state.knownRunIds.has(r.id));
-            if (newlyArrived) {
-              state.justPrintedRunId = newlyArrived.id;
-              // The same manual dispatch can arrive via SSE before or after its POST response.
-              if (newlyArrived.id !== submittedRunId &&
-                  !(dispatchModalState.submitting && newlyArrived.issuerSource === 'raya-app-manual') &&
-                  !$('#dispatchBanner').classList.contains('is-error')) {
-                showDispatchBanner('新小票', [newlyArrived.code || newlyArrived.id, newlyArrived.title].join(' · '));
-              }
-            }
-            const newP0 = incomingRuns.find(
-              (r) => !r.archived && getRunPriorityKey(r) === 'p0' && !state.knownP0Ids.has(r.id)
-            );
-            if (newP0) {
-              state.hudCategory = 'p0';
-              state.hudActiveRunId = newP0.id;
-              state.springPopRunId = newP0.id;
-              if (state.layoutMode === 'hud') {
-                showToast(`🔴 突发高优小票蹦出：${newP0.title}`, newP0.statusLabel);
-              }
-            }
-          }
-
+          // Live updates stay silent and preserve the current selection.
           state.runs = incomingRuns;
           state.archivedHistory = Array.isArray(runsJson.archivedHistory) ? runsJson.archivedHistory : [];
           syncWallStatsFromRuns(incomingRuns);
@@ -6511,18 +6742,32 @@
             await fetchProjectDag(state.activeProjectId, { skipRender: true });
           }
 
+          const nextSig = computeControlTowerDataSignature({
+            runs: state.runs,
+            overview: state.overview,
+            archivedHistory: state.archivedHistory,
+            quietCronCount: state.quietCronCount,
+            projectDag: state.viewLayer === 'project' ? (state.projectDags[String(state.activeProjectId)] || null) : null
+          });
+          const dataUnchanged = wasConnected && prevProjectId === String(state.activeProjectId ?? '') && nextSig === state.lastControlTowerSig;
+          state.lastControlTowerSig = nextSig;
+          lastControlTowerFetchAt = Date.now();
+          if (isSseUpdate && dataUnchanged) {
+            renderTopbarSync();
+            return;
+          }
+
           renderAll();
         } catch {
-          if (!state.connected) {
-            state.overview = FALLBACK_OVERVIEW;
-            state.runs = FALLBACK_RUNS;
-            state.knownRunIds = new Set(FALLBACK_RUNS.map((r) => r.id));
-            renderAll();
-          }
+          if (sequence!==refreshSequence) return;
+          state.connected=false;
+          renderAll();
         }
       }
 
       async function fetchProjectDag(wsId, { skipRender = false } = {}) {
+        const key=String(wsId), generation=(dagSequence.get(key)||0)+1;
+        dagSequence.set(key,generation);
         if (!wsId || !state.connected) return;
         try {
           const res = await fetch(
@@ -6532,9 +6777,14 @@
           if (!res.ok) return;
           const data = await res.json();
           if (data && data.ok) {
-            state.projectDags[String(wsId)] = data.dag || null;
+            if (dagSequence.get(key)!==generation) return;
+            const prevDag = state.projectDags[String(wsId)] || null;
+            const nextDag = data.dag || null;
+            state.projectDags[String(wsId)] = nextDag;
             if (!skipRender && state.viewLayer === 'project' && String(state.activeProjectId) === String(wsId)) {
-              renderAll();
+              if (JSON.stringify(prevDag) !== JSON.stringify(nextDag)) {
+                renderAll();
+              }
             }
           }
         } catch {
@@ -6548,6 +6798,11 @@
           showToast(stageTitle ? `阶段「${stageTitle}」尚未生成执行小票` : '该阶段尚未生成执行小票');
           return;
         }
+        const attemptId=runId;
+        // DAG stages identify attempts, while the canvas renders one card per parent.
+        const owners = state.runs.filter(r => String(r.workspaceId)===String(state.activeProjectId) &&
+          (r.id===runId || r.receiptFlow?.nodes?.some(n=>n.runId===runId) || r.nodes?.some(n=>n.runId===runId)));
+        if (owners.length===1) runId=owners[0].id;
         const card = document.querySelector(`#receiptTrack [data-receipt-id="${CSS.escape(runId)}"]`);
         if (!card) {
           const run = state.runs.find((r) => r.id === runId);
@@ -6565,6 +6820,8 @@
         document.querySelectorAll('.receipt.dag-highlight').forEach((el) => el.classList.remove('dag-highlight'));
         state.highlightedRunId = runId;
         card.classList.add('dag-highlight');
+        const row=card.querySelector('[data-rf-run="'+CSS.escape(attemptId)+'"]');
+        row?.scrollIntoView({behavior:'smooth',inline:'nearest',block:'nearest'});
         card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
         clearTimeout(highlightTimer);
         highlightTimer = setTimeout(() => {
@@ -6642,6 +6899,40 @@
         }
       }
 
+      const a03PendingUiRequests = new Map();
+      async function retainManagedDispatchRequest(lane, intent) {
+        // Persist only a request number indexed by a digest, never task text.
+        // If digest or session storage is unavailable, keep same-page retries stable.
+        const text = JSON.stringify(intent);
+        const c = globalThis.crypto;
+        if (!c?.getRandomValues) throw new Error('无法生成派单请求号，未提交');
+        let storageKey = '';
+        try {
+          const bytes = new Uint8Array(await c.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+          storageKey = 'raya.a03.pending.' + lane + '.' +
+            Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        } catch { /* plain text is confined to volatile memory */ }
+        const cacheKey = storageKey || lane + ':' + text;
+        let key = a03PendingUiRequests.get(cacheKey);
+        if (!key && storageKey) {
+          try { key = sessionStorage.getItem(storageKey); } catch { /* use volatile memory */ }
+        }
+        if (!/^raya-ui-[a-f0-9]{32}$/.test(key || '')) {
+          key = 'raya-ui-' + Array.from(c.getRandomValues(new Uint8Array(16)),
+            (b) => b.toString(16).padStart(2, '0')).join('');
+        }
+        a03PendingUiRequests.set(cacheKey, key);
+        if (storageKey) {
+          try { sessionStorage.setItem(storageKey, key); } catch { /* use volatile memory */ }
+        }
+        return { key, confirmed() {
+          if (a03PendingUiRequests.get(cacheKey) === key) a03PendingUiRequests.delete(cacheKey);
+          if (storageKey) {
+            try { if (sessionStorage.getItem(storageKey) === key) sessionStorage.removeItem(storageKey); } catch { /* no persisted key */ }
+          }
+        } };
+      }
+
       async function submitManualReassign(taskId) {
         if (!taskId) return;
         const selEl = $('#reassignAgentSelect');
@@ -6651,14 +6942,16 @@
           return;
         }
         try {
+          const pending = await retainManagedDispatchRequest('dag', { taskId, agent });
           const res = await fetch(`${API_BASE}/api/v6/control-tower/tasks/${encodeURIComponent(taskId)}/runs`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ agent })
+            body: JSON.stringify({ agent, receiptContract: 'raya-local-v2', requestId: pending.key })
           });
           const data = await res.json();
           if (res.ok && data.ok !== false) {
-            showToast(`↻ 已改派 ${agent} 重新执行`);
+            if (data.runId || data.run?.id) pending.confirmed();
+            showToast(data.a03Intent?.replayed ? '✓ 已确认原小票，没有重复启动' : `↻ 已提交给 ${agent}`);
             await fetchControlTowerData();
           } else {
             showToast(`改派重做失败：${data.error || '请稍后重试'}`);
@@ -6669,12 +6962,15 @@
       }
 
       let sseThrottleTimer = null;
-      function scheduleRefreshFromSse() {
+      function scheduleRefreshFromSse({ delayMs = 300, coalesceWindowMs = 0 } = {}) {
+        if (coalesceWindowMs > 0 && Date.now() - lastControlTowerFetchAt < coalesceWindowMs) {
+          return;
+        }
         if (sseThrottleTimer) return;
         sseThrottleTimer = setTimeout(() => {
           sseThrottleTimer = null;
           fetchControlTowerData({ isSseUpdate: true });
-        }, 300);
+        }, delayMs);
       }
 
       function connectSse() {
@@ -6696,7 +6992,7 @@
             es.addEventListener(evName, () => scheduleRefreshFromSse());
           }
           es.onopen = () => {
-            if (!state.connected) fetchControlTowerData();
+            fetchControlTowerData();
           };
           es.onerror = () => {
             // EventSource automatically reconnects
@@ -6747,11 +7043,22 @@
           const seqTag = `#${String(wallStats.totalTorn).padStart(4, '0')}`;
           const applyUi = () => {
             run.archived = true;
+            const liveRun = state.runs.find((r) => r.id === runId);
+            if (liveRun) liveRun.archived = true;
+            if (state.justPrintedRunId === runId) state.justPrintedRunId = null;
+            if (state.springPopRunId === runId) state.springPopRunId = null;
             if (state.selectedNode && state.selectedNode.runId === runId) {
               state.selectedNode = null;
               state.drawerMode = null;
             }
             if (state.hudActiveRunId === runId) state.hudActiveRunId = null;
+            state.lastControlTowerSig = computeControlTowerDataSignature({
+              runs: state.runs,
+              overview: state.overview,
+              archivedHistory: state.archivedHistory,
+              quietCronCount: state.quietCronCount,
+              projectDag: state.viewLayer === 'project' ? (state.projectDags[String(state.activeProjectId)] || null) : null
+            });
             renderAll();
           };
           if (cardEl) {
@@ -6776,7 +7083,7 @@
             }
             const seqTag = commitLocal();
             showToast(`✂ 已贴上小票墙 ${seqTag} · ${run.code || run.id}`);
-            setTimeout(() => fetchControlTowerData(), 380);
+            scheduleRefreshFromSse({ delayMs: 600, coalesceWindowMs: 600 });
             return;
           } catch (err) {
             showToast(`撕单归档失败：${(err && err.message) || '网络异常'}`);
@@ -6784,8 +7091,7 @@
           }
         }
 
-        const seqTag = commitLocal();
-        showToast(`✂ 已贴上小票墙 ${seqTag} · ${run.code || run.id}`);
+        showToast('尚未归档：Raya 未连接，请连接后再撕票');
       }
 
       async function restoreRun(runId) {
@@ -6860,8 +7166,11 @@
 
       async function resolveApprovalNode(runId, nodeId, decision, clickEvent) {
         const run = state.runs.find((r) => r.id === runId);
-        const node = run?.nodes?.find((n) => n.id === nodeId);
+        const localGate=run?.receiptFlow?.entryMode==='local-receipt-v2'
+          ?run.receiptFlow.activeApprovals?.find(n=>n.id===nodeId):null;
+        const node = localGate || run?.nodes?.find((n) => n.id === nodeId);
         if (!run || !node) return;
+        if(localGate&&!state.connected){showToast('未连接 Raya，审批未提交');return;}
         const approvalId = node.approvalId;
 
         const reasonInput = document.querySelector('#rejectReasonInput');
@@ -6883,12 +7192,14 @@
         }
 
         try {
-          let res = await fetch(`${API_BASE}/api/v6/orch/gate/${encodeURIComponent(approvalId)}/resolve`, {
+          const primary=localGate?`${API_BASE}/api/v6/approvals/${encodeURIComponent(approvalId)}/decide`
+            :`${API_BASE}/api/v6/orch/gate/${encodeURIComponent(approvalId)}/resolve`;
+          let res = await fetch(primary, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ decision, reason })
           });
-          if (!res.ok) {
+          if (!res.ok && !localGate) {
             res = await fetch(`${API_BASE}/api/v6/approvals/${encodeURIComponent(approvalId)}/decide`, {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
@@ -6897,10 +7208,12 @@
           }
           const data = await res.json();
           if (data.ok) {
-            showToast(decision === 'approve' ? '✓ 已批准放行并同步后端' : '✕ 已驳回并落盘审计台账');
+            if (localGate?.kind==='readonly_review') {
+              showToast(data.deliveryVerified?'复核已记录，已核实原交付':'复核已记录，未授权工具或改动文件');
+            } else showToast(decision === 'approve' ? '✓ 已批准放行并同步后端' : '✕ 已驳回并落盘审计台账');
             await fetchControlTowerData();
           } else {
-            showToast(`审批操作失败：${data.error || '请检查理由长度'}`);
+            showToast(`审批操作失败：${data.error || data.code || '请检查输入或审批状态'}`);
           }
         } catch (err) {
           showToast(`审批请求失败：${err.message || '网络异常'}`);
@@ -8014,7 +8327,48 @@
           label: complete ? '已汇回主干 · 已收口' : '已汇回主干' };
       }
 
+      function legacyOwnerDeliveryGate(run, node) {
+        const proof = run.ownerDeliveryCloseout;
+        if (proof?.schemaVersion !== 1 || proof.kind !== 'legacy-owner-noncode-delivery-v1' ||
+            proof.rootRunId !== run.id || proof.workspaceId !== run.workspaceId ||
+            !proof.runId || proof.runId === run.id || !proof.taskId || !proof.actor || !proof.outputVersion ||
+            !proof.deliveredEventId || !proof.acceptedEventId || proof.deliveredEventId === proof.acceptedEventId ||
+            run.receiptFlow || run.accepted || run.needsReview || run.supersededByRunId || run.awaitingReviewerSignature ||
+            run.headTone !== 'ok' || Number(run.unresolvedErrorCount || 0) > 0 ||
+            !Array.isArray(run.nodes) || node.runId !== proof.runId || node.taskId !== proof.taskId) return null;
+        const delivery = run.nodes.filter(n=>n.id==='ctev:'+proof.deliveredEventId);
+        const owner = run.nodes.filter(n=>n.id==='ctev:'+proof.acceptedEventId);
+        if (delivery.length !== 1 || owner.length !== 1 ||
+            [...delivery,...owner].some(n=>n.runId!==proof.runId || n.taskId!==proof.taskId ||
+              n.status!=='done' || n.isHistoricalVersion || n.technicalVerdict || n.qaStarted) ||
+            delivery[0].eventType!=='delivered' || delivery[0].stepType!=='branch' || delivery[0].reviewStatus!=='pending' ||
+            owner[0].eventType!=='accepted' || owner[0].stepType!=='review' || owner[0].reviewStatus!=='accepted' ||
+            owner[0].reviewer!==proof.actor || owner[0].reviewerSource!=='event.source') return null;
+        if (node.id===delivery[0].id) return {stage:'owner-delivery', label:'文案已验收', actor:proof.actor, time:node.time};
+        if (node.id===owner[0].id) return {stage:'owner-closeout', label:'总票 · 文案已验收 · 已收口', actor:proof.actor, time:node.time};
+        return null;
+      }
+
+      function legacyStaticReviewGate(run, node) {
+        const p = run.legacyStaticReviewDisplay;
+        if (p?.schemaVersion!==1 || p.kind!=='legacy-native-static-review-display-v1' ||
+            p.outcome!=='static_pass_functional_untested' || p.source!=='existing-native-reply-readback' ||
+            p.rootRunId!==run.id || p.workspaceId!==run.workspaceId || p.reviewer!=='DSH' ||
+            run.receiptFlow || run.accepted || run.supersededByRunId || run.headTone!=='review' ||
+            !/^sha256:[a-f0-9]{64}$/.test(p.outputVersion||'') || node.id!=='ctev:'+p.reviewEventId ||
+            node.runId!==p.reviewRunId || node.taskId!==p.reviewTaskId || node.agent!==p.reviewer ||
+            node.status!=='done' || node.stepType!=='branch' || node.eventType!=='delivered') return null;
+        const targets=(run.nodes||[]).filter(n=>n.id==='ctev:'+p.targetEventId && n.runId===p.targetRunId &&
+          n.taskId===p.targetTaskId && n.eventType==='delivered' && n.status==='done');
+        return targets.length===1 ? {stage:'static-review',label:'静态审阅通过 · 功能未实测',actor:p.reviewer,
+          outputVersion:p.outputVersion,time:node.time} : null;
+      }
+
       function getMainlineGate(run, node) {
+        const partial = legacyStaticReviewGate(run, node);
+        if (partial) return partial;
+        const owner = legacyOwnerDeliveryGate(run, node);
+        if (owner) return owner;
         const work = workReturn(run, node);
         if (work) return work;
         if (run.workCloseout?.kind === 'verified-work' && run.headTone === 'ok' &&
@@ -8049,6 +8403,15 @@
       }
 
       function getTimelineReviewMeta(node, gate = null) {
+        if (gate?.stage === 'static-review') {
+          return { cls:'status-review-pending', label:gate.label, glyph:'◎', stroke:'var(--review-pending)' };
+        }
+        if (gate?.stage === 'owner-delivery') {
+          return { cls: 'status-owner-delivery', label: gate.label, glyph: '✓', stroke: 'var(--ok)' };
+        }
+        if (gate?.stage === 'owner-closeout') {
+          return { cls: 'status-review-accepted', label: gate.label, glyph: '✓', stroke: 'var(--ok)' };
+        }
         if (gate?.stage === 'delivery-history') {
           return { cls: 'status-delivery-done', label: gate.label, glyph: '◆', stroke: 'var(--review-pending)' };
         }
@@ -8178,6 +8541,108 @@
         `;
       }
 
+      function getStageViewKey(appState = state) {
+        if (appState.layoutMode === 'wide') {
+          return `${appState.viewLayer}:${appState.viewLayer === 'project' ? String(appState.activeProjectId ?? '') : ''}`;
+        }
+        const isQueue = typeof appState.focusQueue === 'boolean'
+          ? appState.focusQueue
+          : (typeof focusQueue !== 'undefined' ? Boolean(focusQueue) : false);
+        return isQueue ? 'hud:queue' : 'hud:matters';
+      }
+
+      function captureStageScrollState(rootDoc = document, appState = state) {
+        const q = (sel) => (rootDoc && typeof rootDoc.querySelector === 'function' ? rootDoc.querySelector(sel) : null);
+        const viewKey = getStageViewKey(appState);
+        const track = q('#receiptTrack');
+        const sidebar = q('.sidebar-scroll');
+        const overview = q('.overview-wrap');
+        const hudFrame = q('.hud-frame');
+        const hudUpnext = q('.hud-upnext');
+        const ownerProjectId = (track && track.dataset && track.dataset.projectId)
+          || (appState._renderedProjectId != null ? String(appState._renderedProjectId) : String(appState.activeProjectId ?? ''));
+
+        const snapshot = {
+          viewKey,
+          projectId: ownerProjectId,
+          track: track ? { scrollLeft: Number(track.scrollLeft || 0), scrollTop: Number(track.scrollTop || 0) } : null,
+          sidebarScrollTop: sidebar ? Number(sidebar.scrollTop || 0) : null,
+          overviewScrollTop: overview ? Number(overview.scrollTop || 0) : null,
+          hudFrameScrollTop: hudFrame ? Number(hudFrame.scrollTop || 0) : null,
+          hudUpnextScrollTop: hudUpnext ? Number(hudUpnext.scrollTop || 0) : null
+        };
+
+        if (track && ownerProjectId) {
+          const store = appState.trackScrollByProject;
+          const projectKey = `project:${ownerProjectId}`;
+          if (store && typeof store.set === 'function') {
+            store.set(projectKey, { scrollLeft: snapshot.track.scrollLeft, scrollTop: snapshot.track.scrollTop });
+          } else if (store && typeof store === 'object') {
+            store[projectKey] = { scrollLeft: snapshot.track.scrollLeft, scrollTop: snapshot.track.scrollTop };
+          }
+        }
+
+        return snapshot;
+      }
+
+      function restoreStageScrollState(rootDoc = document, appState = state, snapshot = null) {
+        const q = (sel) => (rootDoc && typeof rootDoc.querySelector === 'function' ? rootDoc.querySelector(sel) : null);
+        const clampScroll = (val, max) => {
+          const n = Number(val || 0);
+          const limit = Math.max(0, Number(max || 0));
+          return Math.max(0, Math.min(n, limit));
+        };
+
+        const currentViewKey = getStageViewKey(appState);
+        const sameView = Boolean(snapshot && snapshot.viewKey === currentViewKey);
+        const targetProjectId = String(appState.activeProjectId ?? '');
+
+        const track = q('#receiptTrack');
+        if (track && appState.layoutMode === 'wide' && appState.viewLayer === 'project') {
+          const store = appState.trackScrollByProject;
+          const projectKey = `project:${targetProjectId}`;
+          const stored = store && typeof store.get === 'function'
+            ? store.get(projectKey)
+            : (store && typeof store === 'object' ? store[projectKey] : null);
+          const sameProjectSnap = snapshot && snapshot.projectId === targetProjectId ? snapshot.track : null;
+          const target = stored || sameProjectSnap || { scrollLeft: 0, scrollTop: 0 };
+
+          const prevBehavior = track.style ? track.style.scrollBehavior : '';
+          if (track.style) track.style.scrollBehavior = 'auto';
+          track.scrollLeft = clampScroll(target.scrollLeft, (track.scrollWidth || 0) - (track.clientWidth || 0));
+          track.scrollTop = clampScroll(target.scrollTop, (track.scrollHeight || 0) - (track.clientHeight || 0));
+          if (track.style) track.style.scrollBehavior = prevBehavior || '';
+
+          if (store && typeof store.set === 'function') {
+            store.set(projectKey, { scrollLeft: track.scrollLeft, scrollTop: track.scrollTop });
+          } else if (store && typeof store === 'object') {
+            store[projectKey] = { scrollLeft: track.scrollLeft, scrollTop: track.scrollTop };
+          }
+          appState._renderedProjectId = targetProjectId;
+        }
+
+        if (snapshot) {
+          const sidebar = q('.sidebar-scroll');
+          if (sidebar && snapshot.sidebarScrollTop != null) {
+            sidebar.scrollTop = clampScroll(snapshot.sidebarScrollTop, (sidebar.scrollHeight || 0) - (sidebar.clientHeight || 0));
+          }
+          if (sameView) {
+            const overview = q('.overview-wrap');
+            if (overview && snapshot.overviewScrollTop != null) {
+              overview.scrollTop = clampScroll(snapshot.overviewScrollTop, (overview.scrollHeight || 0) - (overview.clientHeight || 0));
+            }
+            const hudFrame = q('.hud-frame');
+            if (hudFrame && snapshot.hudFrameScrollTop != null) {
+              hudFrame.scrollTop = clampScroll(snapshot.hudFrameScrollTop, (hudFrame.scrollHeight || 0) - (hudFrame.clientHeight || 0));
+            }
+            const hudUpnext = q('.hud-upnext');
+            if (hudUpnext && snapshot.hudUpnextScrollTop != null) {
+              hudUpnext.scrollTop = clampScroll(snapshot.hudUpnextScrollTop, (hudUpnext.scrollHeight || 0) - (hudUpnext.clientHeight || 0));
+            }
+          }
+        }
+      }
+
       function captureReceiptScrolls() {
         document.querySelectorAll('.receipt-body[data-receipt-body]').forEach((bodyEl) => {
           const runId = bodyEl.dataset.receiptBody;
@@ -8277,6 +8742,8 @@
         let stage = gate?.stage;
         let label = gate?.label;
         if (stage === 'work-return') stage = 'returned-to-main';
+        if (stage === 'static-review') stage = 'pending';
+        if (stage === 'owner-delivery' || stage === 'owner-closeout') stage = 'returned-to-main';
         else if (stage === 'tech-return') stage = 'returned';
         else if (!stage && current && node.eventType === 'delivered' && node.reviewStatus === 'pending') {
           stage = 'pending'; label = '已交付 · 待验收';
@@ -8363,7 +8830,7 @@
       // A reviewer can share the delivery ID but is NOT the delivery's actor.
       function managedDeliveryActions(run, rf, node) {
         if (node.phase !== 'delivered_pending_review' || node.actor !== 'Gemini' ||
-            rf.bindingState !== 'verified' || rf.scope.workspaceId !== run.workspaceId ||
+            (rf.bindingState !== 'verified' && rf.entryMode !== 'local-receipt-v2') || rf.scope.workspaceId !== run.workspaceId ||
             rf.scope.rootRunId !== run.id || !run.workspaceId || !node.runId ||
             !node.workItemId || !node.attemptId || !node.sourceEventId ||
             !/^sha256:[0-9a-f]{64}$/i.test(node.outputVersion || '') || !Array.isArray(run.nodes)) return null;
@@ -8377,13 +8844,17 @@
         if (origin.length !== 1 || !origin[0].workspacePath || src.workspacePath !== origin[0].workspacePath) return null;
         const acks = rf.nodes.filter(n => n?.phase === 'native_acknowledged' && n.actor === node.actor &&
           n.runId === node.runId && n.attemptId === node.attemptId && n.workItemId === node.workItemId);
-        const key = acks[0]?.nativeReceiptId;
-        if (acks.length !== 1 || !/^\d{8}-\d{6}(?:-\d{2,})?$/.test(key || '') ||
+        const direct = rf.entryMode==='local-receipt-v2' && acks.length===0 &&
+          node.outputVersion==='sha256:'+node.artifactSha256;
+        const key = direct ? node.nativeReceiptId : acks[0]?.nativeReceiptId;
+        if ((!direct && acks.length !== 1) || (node.nativeReceiptId && node.nativeReceiptId!==key) || !/^\d{8}-\d{6}(?:-\d{2,})?$/.test(key || '') ||
             node.deliveryId !== 'native-output:' + node.runId + ':' + key) return null;
         const rel = '.gemini-task/' + key + '/result.md';
         const hasFile = Array.isArray(src.files) && src.files.some(f => f === rel || f === src.workspacePath + '/' + rel);
         const sid = typeof src.externalSid === 'string' && /^sidebar\.conversation\.c_[a-zA-Z0-9_-]+$/.test(src.externalSid)
           ? src.externalSid : '';
+        const expectedSid=node.nativeSid||acks[0]?.nativeSid;
+        if (expectedSid && sid && expectedSid!==sid) return null;
         return { sid, file: hasFile ? rel : '' };
       }
 
@@ -8393,6 +8864,20 @@
         const file = actions.file ? `<span class="tl-file-list"><button type="button" class="tl-file-btn mono" data-action="preview-file" data-ws="${ws}" data-path="${esc(actions.file)}" title="只读预览：${esc(actions.file)}">📄 result.md</button></span>` : '';
         const jump = actions.sid ? `<button type="button" class="tl-jump-hint" data-action="jump-agent" data-agent="Gemini" data-ws="${ws}" data-sid="${esc(actions.sid)}" data-title="${esc(run.title)}" data-jump-label="打开原会话">↗ 打开原会话</button>` : '';
         return `<div class="tl-card-foot">${file}${jump}</div>`;
+      }
+
+      function localReceiptOriginalActions(run, rf, node) {
+        if(rf.entryMode!=='local-receipt-v2'||node.phase!=='delivery_unverified'||!node.sourceEventId||
+          !run.workspaceId||run.workspaceId!==rf.scope.workspaceId||run.id!==rf.scope.rootRunId)return '';
+        const sources=(run.nodes||[]).filter(x=>x.id==='ctev:'+node.sourceEventId&&x.eventType==='delivered'&&
+          x.stepType==='branch'&&x.runId===node.runId&&x.agent===node.actor);
+        if(sources.length!==1||sources[0].workspaceId&&sources[0].workspaceId!==run.workspaceId)return '';
+        const src=sources[0], ws=esc(run.workspaceId), sid=String(src.externalSid||'').trim();
+        const files=(Array.isArray(src.files)?src.files:[]).filter(x=>typeof x==='string'&&x).slice(0,2)
+          .map(x=>`<button type="button" class="tl-file-btn mono" data-action="preview-file" data-ws="${ws}" data-path="${esc(x)}" title="打开原记录附件">📄 ${esc(x.split('/').pop())}</button>`).join('');
+        const jump=sid&&/^[A-Za-z0-9][A-Za-z0-9.:_@-]{0,220}$/.test(sid)&&!/^sess-/.test(sid)&&Object.hasOwn(AGENTS,node.actor)
+          ?`<button type="button" class="tl-jump-hint" data-action="jump-agent" data-agent="${esc(node.actor)}" data-ws="${ws}" data-sid="${esc(sid)}" data-title="${esc(run.title)}">↗ 打开原会话</button>`:'';
+        return files||jump?`<div class="tl-card-foot"><span class="tl-file-list">${files}</span>${jump}</div>`:'';
       }
 
       function buildManagedVersionDetails(runId, node, idx) {
@@ -8429,7 +8914,7 @@
         }
         if (phase === 'native_acknowledged') {
           const verified = Boolean(node.nativeReceiptId);
-          const activeDev = verified && node.stillDeveloping !== false && node.currentForWorkItem !== false && rf.headerPhase === 'developing';
+          const activeDev = verified && node.stillDeveloping !== false && node.currentForWorkItem !== false && (node.branchPhase || rf.headerPhase) === 'developing';
           if (activeDev) return { cls: 'status-running', role: node.actor || '执行席', label: '已接单 · 正在开发' };
           if (verified && rf.headerPhase === 'intake_unverified' && node.currentForWorkItem !== false) {
             return { cls: 'status-done', role: node.actor || '执行席', label: '已接单 · 状态待核实' };
@@ -8437,13 +8922,20 @@
           return { cls: 'status-done', role: node.actor || '执行席', label: verified ? '已接单' : '接单未核实' };
         }
         if (phase === 'delivered_pending_review') {
+          if (node.disposition === 'owner_accepted') return { cls:'status-review-accepted',role:node.actor || '执行席',label:'本人验收通过' };
           if (node.disposition === 'returned') return { cls: 'status-review-returned', role: node.actor || '执行席', label: '已退回（历史）' };
           if (node.disposition === 'passed') return { cls: 'status-tech-passed', role: node.actor || '执行席', label: '已通过' };
           if (node.disposition === 'testing') return { cls: 'status-review-pending', role: node.actor || '执行席', label: '正在验收' };
+          if (node.disposition === 'static_only') return { cls: 'status-review-pending', role: node.actor || '执行席', label: '功能待验收' };
           return { cls: 'status-review-pending', role: node.actor || '执行席', label: '已交付 · 待验收' };
         }
+        if (phase === 'delivery_unverified') return { cls:'status-done',role:node.actor || '执行席',label:'已回传 · 待确认交付' };
+        if (phase === 'review_assigned' && rf.entryMode === 'local-receipt-v2') {
+          return { cls: 'status-done', role: node.actor || '验收席', label: managedReviewAssignmentText(node).label };
+        }
         if (phase === 'review_started') {
-          return { cls: 'status-review-pending', role: node.actor || '验收席', label: '正在验收' };
+          const active=(node.branchPhase||rf.headerPhase)==='testing' && node.currentForAssignment!==false && node.currentForWorkItem!==false;
+          return { cls: 'status-review-pending', role: node.actor || '验收席', label: active?'正在验收':'已开测（历史）' };
         }
         if (phase === 'review_returned') {
           return { cls: 'status-pending_approval', role: node.actor || '验收席', label: '测试不通过 · 退回' };
@@ -8451,12 +8943,15 @@
         if (phase === 'review_passed') {
           return { cls: 'status-tech-passed', role: node.actor || '验收席', label: '测试通过' };
         }
+        if (phase === 'review_static_only' && rf.entryMode === 'local-receipt-v2') {
+          return { cls:'status-review-pending', role:node.actor || '验收席', label:'静态审阅通过 · 功能未实测' };
+        }
         if (phase === 'execution_cancelled' || phase === 'execution_interrupted') {
           return { cls:'status-pending_approval', role:node.actor || '原生桥', label:'本轮中断 · 未交付' };
         }
         if (phase === 'execution_failed') {
-          return node.resolvedByEventId
-            ? { cls: 'status-ignored', role: node.actor || '执行席', label: '先前故障（已恢复）' }
+          return (node.resolvedByEventId || node.resolvedByManual)
+            ? { cls: 'status-ignored', role: node.actor || '执行席', label: node.resolvedByManual ? '先前故障（已处置）' : '先前故障（已恢复）' }
             : { cls: 'status-failed', role: node.actor || '执行席', label: '未解故障' };
         }
         if (phase === 'technical_closeout') {
@@ -8482,7 +8977,23 @@
         `;
       }
 
+      function managedReviewAssignmentText(node) {
+        const actor = node.actor || '验收席';
+        const title = '已将本轮交付的验收分配给 ' + actor;
+        if (node.reviewAssignmentState === 'superseded_unknown')
+          return { label: '此前验收 · 状态仍未核实', title, detail: '后来已明确新分配。此前尝试未被认定已结束，已不能写回本轮结论。' };
+        if (node.reviewAssignmentState === 'awaiting_start')
+          return { label: '已分配验收 · 等待开测回执', title, detail: '分配已记录；还不能确认送达、接单或开测。' };
+        if (node.reviewAssignmentState === 'connection_unknown')
+          return { label: '已分配验收 · 开测未确认', title, detail: '当前验收连接待确认；未收到该轮开测凭据。' };
+        if (node.reviewAssignmentState === 'started_connection_unknown')
+          return { label: '已分配验收', title, detail: '曾收到本轮开测凭据，当前验收连接待确认。' };
+        return { label: '已分配验收', title, detail: '本次分配记录；开测和结论以独立记录为准。' };
+      }
+
       function renderManagedReceiptCard(run, rf, opts = {}) {
+        const namedReview=rf.headerPhase==='legacy_accepted'&&rf.legacyReview?.actor;
+        const isOwnerAccepted=rf.entryMode==='local-receipt-v2'&&rf.businessAcceptance==='accepted'&&Boolean(rf.ownerAcceptance?.eventId);
         const reqTotal = Number(rf.required?.total || 0);
         const reqPassed = Number(rf.required?.passed || 0);
         const reqOpen = Number(rf.required?.open || 0);
@@ -8501,6 +9012,12 @@
           headTone = 'err';
           chipTone = 'err';
           headLabel = incidentCount > 0 ? `${incidentCount} 未解故障` : '阻塞 · 待处理';
+        } else if(rf.headerPhase==='waiting_approval'){
+          headTone='warn';chipTone='warn';headLabel='等待审批';
+        } else if(rf.headerPhase==='legacy_accepted'){
+          headTone='ok';chipTone='ok';headLabel=isOwnerAccepted?(run.localReadArchive?'本人验收通过 · 已查阅归档':'本人验收通过 · 待查阅'):(namedReview?namedReview+' 已验收':'原流程已验收');
+        } else if(rf.headerPhase==='legacy_returned'){
+          headTone='warn';chipTone='warn';headLabel='原流程已退回';
         } else if (rf.headerPhase === 'returned') {
           headTone = 'warn';
           chipTone = 'warn';
@@ -8512,7 +9029,8 @@
         } else if (isTechComplete) {
           headTone = 'ok';
           chipTone = 'ok';
-          headLabel = rf.readState === 'read_delegated' ? '技术通过 · Dot 已代查收' : rf.readState === 'read' ? '技术通过 · 已阅' : '技术通过 · 待查收';
+          if (rf.entryMode==='local-receipt-v2') headLabel = run.localReadArchive ? '技术通过 · 已查阅归档' : '技术通过 · 待查阅';
+          else headLabel = rf.readState === 'read_delegated' ? '技术通过 · Dot 已代查收' : rf.readState === 'read' ? '技术通过 · 已阅' : '技术通过 · 待查收';
         } else if (rf.headerPhase === 'testing') {
           headTone = 'review';
           chipTone = 'review';
@@ -8521,6 +9039,10 @@
           headTone = 'review';
           chipTone = 'review';
           headLabel = '已交付 · 待验收';
+        } else if (rf.headerPhase === 'delivery_unverified') {
+          headTone = 'warn';
+          chipTone = 'warn';
+          headLabel = '已回传 · 待确认交付';
         } else if (rf.headerPhase === 'developing') {
           headTone = 'review';
           chipTone = 'review';
@@ -8537,6 +9059,13 @@
           headLabel = 'R2 已交付 · 未验收';
         }
 
+        if(rf.entryMode==='local-receipt-v2'&&rf.headerPhase==='delivered_pending_review'){
+          if(rf.reviewerAvailability==='connection_unknown')headLabel='已交付 · 验收连接待确认';
+          if(rf.reviewerAvailability==='waiting_for_native')headLabel='已分配验收 · 等待开测回执';
+          if(rf.reviewerAvailability==='delivery_proof_missing')headLabel='已交付 · 待验收凭据';
+          if(rf.reviewerAvailability==='not_connected')headLabel='已交付 · 待验收席接入';
+          if(rf.reviewerAvailability==='static_only' && rf.required?.total===1)headLabel='静态审阅已通过 · 功能待验收';
+        }
         const leadDisplay = getRunIssuerDisplay(run);
         const leadIsNonAgent = isNonAgentIssuer(leadDisplay);
         const leadMeta = leadIsNonAgent
@@ -8554,7 +9083,7 @@
           if (!node || typeof node !== 'object') continue;
           const isPlainQueue = (node.phase === 'dispatch_requested' || node.phase === 'dispatch_queued') && !node.reworkOfEventId;
           const isTransportRec = node.phase === 'transport_recovered';
-          if (isPlainQueue || isTransportRec) foldedNodes.push(node);
+          if ((isPlainQueue && node.branchPhase!=='queued') || isTransportRec) foldedNodes.push(node);
           else visibleNodes.push(node);
         }
 
@@ -8594,22 +9123,34 @@
           const actorChipHtml = actorText ? `<span class="rf-actor-chip"><span>${actorText}</span></span>` : '';
           const actions = managedDeliveryActions(run, rf, node);
           const versionDetailsHtml = buildManagedVersionDetails(run.id, node, idx);
-          const timeText = esc(fmtTime(node.time));
+          const labelId=id=>String(id).slice(-6).toUpperCase();
+          const lane=node.workItemId||node.runId;
+          const branch=rf.entryMode==='local-receipt-v2'&&node.runId
+            ? ((reqTotal>1?'分支 '+labelId(lane)+' · ':'')+(lane!==node.runId?'返工 '+labelId(node.runId)+' · ':'')) : '';
+          const timeText = esc(branch + fmtTime(node.time));
 
-          if (node.phase === 'execution_failed' && node.resolvedByEventId) {
+          if (node.phase === 'execution_failed' && (node.resolvedByEventId || node.resolvedByManual)) {
             const recKey = `${run.id}::rf::${node.eventId || idx}`;
             const isExpanded = state.expandedRecoveredNodes.has(recKey);
-            return `<div class="tl-row" data-node-idx="${idx}" data-rf-phase="execution_failed" data-rf-resolved="true">
+            const isManual = Boolean(node.resolvedByManual && !node.resolvedByEventId);
+            const badgeText = isManual ? '已处置' : '已恢复';
+            const msgText = isManual
+              ? esc(branch + (node.resolvedReason || '先前故障已复盘处置'))
+              : (node.causedReworkRunId ? esc(branch + '未发送，后续返工已交付') : esc(node.reason || '先前故障已由后续交付接替'));
+            const metaText = isManual
+              ? `处置状态：${esc(node.resolvedStatus || 'ignored')}`
+              : `接替事件：${esc(node.resolvedByEventId)}`;
+            return `<div class="tl-row" data-node-idx="${idx}" data-rf-phase="execution_failed" data-rf-run="${esc(node.runId||'')}" data-rf-event-id="${esc(node.eventId||'')}" data-rf-resolved="true">
               <div class="tl-graph-cell">${pointSvg('var(--fg-muted)', isFirst, isLast)}</div>
               <div class="tl-card is-recovered-fold is-ignored">
                 <button type="button" class="tl-recovered-bar" data-action="toggle-recovered" data-node-key="${esc(recKey)}" aria-expanded="${isExpanded ? 'true' : 'false'}">
                   <span class="tl-recovered-main">
-                    <span class="tl-recovered-badge is-ignored">已恢复</span>
-                    <span class="tl-recovered-msg">${esc(node.reason || '先前故障已由后续交付接替')}</span>
+                    <span class="tl-recovered-badge is-ignored">${badgeText}</span>
+                    <span class="tl-recovered-msg">${msgText}</span>
                   </span>
                   <span class="tl-recovered-toggle">${isExpanded ? '收起 ▴' : '展开 ▾'}</span>
                 </button>
-                ${isExpanded ? `<div class="tl-recovered-detail"><div class="tl-summary">${esc(node.reason || '原故障记录')}</div><div class="tl-recovered-detail-meta mono"><span>接替事件：${esc(node.resolvedByEventId)}</span><span>${timeText}</span></div></div>` : ''}
+                ${isExpanded ? `<div class="tl-recovered-detail"><div class="tl-summary">${esc(node.reason || '原故障记录')}</div><div class="tl-recovered-detail-meta mono"><span>${metaText}</span><span>${timeText}</span></div></div>` : ''}
               </div>
             </div>`;
           }
@@ -8624,12 +9165,23 @@
             cardCls = 'rf-phase-neutral';
             dotColor = 'var(--border-strong)';
             badgeHtml = `<span class="rf-phase-badge is-pending">${node.reworkOfEventId ? '同票再次派发 · 待接单' : '待接单'}</span>`;
-            titleHtml = node.reworkOfEventId ? `承接退回 ${esc(node.reworkOfEventId)}` : '等待原生接单';
-            detailHtml = `<div class="tl-sub"><span>此时只是等待原生接单，不能标成开发中</span></div>`;
+            const prior=node.reworkOfEventId&&rf.nodes.find(x=>x.eventId===node.reworkOfEventId);
+            const shortId=x=>esc(String(x||'').slice(-6).toUpperCase());
+            const later=rf.nodes.filter(x=>x.runId===node.runId&&x.phase!=='dispatch_requested');
+            const acked=later.some(x=>x.phase==='native_acknowledged');
+            const ended=later.some(x=>['execution_failed','execution_interrupted','delivered_pending_review','delivery_unverified'].includes(x.phase));
+            if(acked||ended)badgeHtml='<span class="rf-phase-badge is-pending">'+(node.reworkOfEventId?'同票返工':'派发记录')+' · 历史</span>';
+            titleHtml=prior?(prior.phase==='execution_failed'?'接续未发送的返工 ':'承接退回 ')+shortId(prior.runId):
+              node.reworkOfEventId?'同票返工':('派发至 '+shortId(node.runId));
+            detailHtml = '<div class="tl-sub">'+(acked?'已收到本次接单回执':ended?'本轮已结束，未记录接单回执':'等待原生接单')+'</div>';
+            if(Array.isArray(node.waitSeconds)&&node.waitSeconds.length){
+              detailHtml+='<div class="tl-sub">原席位暂不可用 · 自动等待 '+esc(node.waitSeconds.join(' 秒、'))+' 秒'+
+                (acked?'后接单':' · 未换席位')+'</div>';
+            }
           } else if (node.phase === 'native_acknowledged') {
             const verified = Boolean(node.nativeReceiptId);
             const isActivelyDeveloping = verified && node.stillDeveloping !== false &&
-              node.currentForWorkItem !== false && rf.headerPhase === 'developing';
+              node.currentForWorkItem !== false && (node.branchPhase || rf.headerPhase) === 'developing';
             const isUnverifiedAfterAck = verified && !isActivelyDeveloping &&
               rf.headerPhase === 'intake_unverified' && node.currentForWorkItem !== false;
             cardCls = isActivelyDeveloping ? 'rf-phase-blue' : 'rf-phase-neutral';
@@ -8657,6 +9209,13 @@
               dotColor = 'var(--fg-muted)';
               badgeHtml = '<span class="rf-phase-badge is-gray">已交付待验（历史）</span>';
               titleHtml = '本轮交付已退回，原记录保留';
+            } else if (node.disposition==='owner_accepted' && isOwnerAccepted) {
+              cardCls='rf-phase-blue';dotColor='var(--ok)';
+              badgeHtml='<span class="rf-phase-badge is-ok">✓ 本人验收通过</span>';
+              titleHtml=esc(rf.ownerAcceptance.actor)+' 已确认当前交付；原技术审阅结论保留';
+            } else if (node.disposition==='legacy_accepted' && rf.legacyReview?.actor) {
+              badgeHtml='<span class="rf-phase-badge is-blue">已具名验收</span>';
+              titleHtml=esc(rf.legacyReview.actor)+' 已验收原交付';
             } else if (node.disposition === 'passed') {
               cardCls = 'rf-phase-blue';
               dotColor = 'var(--review-pending)';
@@ -8674,13 +9233,41 @@
               titleHtml = '已交付，等待验收席开测';
             }
             const subParts = [
+              node.actor==='DSH' && node.report ? esc(node.report) : '',
               !versionDetailsHtml && node.deliveryId ? `<span class="mono">交付：${esc(node.deliveryId)}</span>` : ''
             ].filter(Boolean);
             detailHtml = (subParts.length ? `<div class="tl-sub">${subParts.join('')}</div>` : '') + versionDetailsHtml;
+          } else if (node.phase === 'delivery_unverified') {
+            badgeHtml = '<span class="rf-phase-badge is-pending">已回传 · 待确认交付</span>';
+            titleHtml = '已有执行回报，尚未核对出可验收的交付件';
+            detailHtml = (node.report ? `<div class="tl-sub">${esc(node.report)}</div>` : '')+
+              localReceiptOriginalActions(run,rf,node);
+          } else if (node.phase === 'review_assigned' && rf.entryMode === 'local-receipt-v2') {
+            const info = managedReviewAssignmentText(node);
+            badgeHtml = '<span class="rf-phase-badge is-pending">' + esc(info.label) + '</span>';
+            titleHtml = esc(info.title);
+            const retryReviewHtml = node.reviewRetryAvailable && state.connected && !run.archived
+              ? `<div class="tl-inline-actions"><button type="button" class="mini-act-btn" data-action="retry-dsh-review" data-run="${esc(node.runId)}" data-assignment="${esc(node.assignmentId)}">重试验收（保留原交付）</button></div>` : '';
+            const newReviewHtml = node.reviewNewAssignmentAvailable && state.connected && !run.archived
+              ? `<details class="tl-sub"><summary>新分配 DSH 验收</summary><p>旧验收状态仍未知，可能重复产生验收用量。旧记录保留，新验收使用同一交付和标准，不重派执行。</p><button type="button" class="mini-act-btn" data-action="new-dsh-review" data-run="${esc(node.runId)}" data-assignment="${esc(node.assignmentId)}">确认新分配</button></details>` : '';
+            detailHtml = '<div class="tl-sub"><span>' + esc(info.detail) + '</span></div>' + versionDetailsHtml + retryReviewHtml + newReviewHtml;
+          } else if (node.phase === 'review_attempt_issue' && rf.entryMode === 'local-receipt-v2') {
+            badgeHtml = '<span class="rf-phase-badge is-pending">验收尝试记录</span>';
+            titleHtml = node.disposition === 'not_sent' ? '已证实验收请求未发出' :
+              node.disposition === 'provider_terminal' ? '原生验收回合已结束，未收到有效验收结论' :
+              '验收状态待对账，未重试';
+            const phaseName = {launcher:'验收器准备',initialize:'连接初始化',session_setup:'创建验收会话',
+              profile_check:'核实只读配置',prompt:'发送与等待回传',terminal:'处理原生终态',unknown:'阶段未知'};
+            const issueText={RECEIPT_REVIEW_TOOL_NOT_ALLOWED:'验收器提出了不允许的工具调用',RECEIPT_REVIEW_PERMISSION_NOT_ALLOWED:'验收器提出了额外权限请求',
+              RECEIPT_REVIEW_ASSIGNMENT_EXPIRED:'回执对应的验收分配已失效',RECEIPT_REVIEW_REPLY_TOO_LONG:'验收回执超过长度限制',
+              RECEIPT_REVIEW_UNBOUND_VERDICT:'回执未符合本轮交付绑定或结论格式',RECEIPT_REVIEW_INCOMPLETE:'未收到完整验收结论',
+              ACP_PROVIDER_REJECTED:'原生服务拒绝了验收请求',ACP_AUTHENTICATION_ERROR:'原生服务登录状态异常',ACP_PROCESS_EXITED:'验收进程意外退出',ACP_CONNECTION_ERROR:'验收连接异常'};
+            detailHtml = '<div class="tl-sub"><span>' + esc(phaseName[node.stage] || '阶段未知') + '</span>'+
+              (node.failureCode?'<br>'+esc(issueText[node.failureCode]||'验收连接或配置异常'):'')+'</div>';
           } else if (node.phase === 'review_started') {
             cardCls = 'rf-phase-blue';
             dotColor = 'var(--review-pending)';
-            const stillTesting = rf.bindingState === 'verified' && rf.headerPhase === 'testing' && node.currentForWorkItem !== false &&
+            const stillTesting = (rf.bindingState === 'verified' || rf.entryMode === 'local-receipt-v2') && (node.branchPhase || rf.headerPhase) === 'testing' && node.currentForWorkItem !== false &&
               node.currentForAssignment !== false;
             badgeHtml = '<span class="rf-phase-badge is-blue">' + (stillTesting ? '正在验收' : '已开测（历史）') + '</span>';
             titleHtml = `${actorText || '验收席'} 已开测`;
@@ -8693,8 +9280,14 @@
             dotColor = 'var(--warn)';
             badgeHtml = '<span class="rf-phase-badge is-orange">↺ 测试不通过 · 退回</span>';
             titleHtml = `原因：${esc(node.reason || '未提供退回原因')}`;
-            const reworkNote = node.causedReworkRunId ? `同票再派：${esc(node.causedReworkRunId)}` : '尚未续派下一轮';
+            const reworkNote = node.causedReworkRunId ? `同票返工 ${esc(String(node.causedReworkRunId).slice(-6).toUpperCase())}` : '尚未续派下一轮';
             detailHtml = `<div class="tl-sub"><span>${reworkNote}</span></div>` + versionDetailsHtml;
+          } else if (node.phase === 'review_static_only' && rf.entryMode === 'local-receipt-v2') {
+            cardCls = 'rf-phase-blue';
+            dotColor = 'var(--review-pending)';
+            badgeHtml = '<span class="rf-phase-badge is-blue">◎ 静态审阅通过 · 功能未实测</span>';
+            titleHtml = esc(node.reason || '仍需补齐功能验证，尚未达到技术验收。');
+            detailHtml = versionDetailsHtml;
           } else if (node.phase === 'review_passed') {
             cardCls = 'rf-phase-blue';
             dotColor = 'var(--review-pending)';
@@ -8713,16 +9306,18 @@
           } else if (node.phase === 'execution_failed') {
             cardCls = 'status-failed';
             dotColor = 'var(--err)';
-            badgeHtml = '<span class="rf-phase-badge is-err">× 未解故障</span>';
+            badgeHtml = node.causedReworkRunId?'<span class="rf-phase-badge is-pending">未发送 · 已续派</span>':
+              node.canRetryUnsent?'<span class="rf-phase-badge is-orange">原会话暂不可用 · 返工未发送</span>':
+              '<span class="rf-phase-badge is-err">× 未解故障</span>';
             titleHtml = esc(node.reason || '执行中断');
             detailHtml = '';
           }
 
-          const active = rf.bindingState === 'verified' && state.connected && !run.archived &&
+          const active = (rf.bindingState === 'verified' || rf.entryMode === 'local-receipt-v2') && state.connected && !run.archived &&
             !run.supersededByRunId && !run.accepted && !incidentCount && node.currentForWorkItem !== false &&
             node.currentForAssignment !== false && ((node.phase === 'native_acknowledged' && node.nativeReceiptId &&
-              node.stillDeveloping !== false && rf.headerPhase === 'developing') ||
-              (node.phase === 'review_started' && rf.headerPhase === 'testing'));
+              node.stillDeveloping !== false && (node.branchPhase || rf.headerPhase) === 'developing') ||
+              (node.phase === 'review_started' && (node.branchPhase || rf.headerPhase) === 'testing'));
           const light = active ? '<span aria-hidden="true" class="tl-active-segment"></span>' : '';
           const avatar = iconId ? renderAgentIcon(iconId, {
             size: 'node-sz', extraCls: 'tl-avatar-anchor', clickable: Boolean(actions?.sid),
@@ -8734,7 +9329,7 @@
                 { stroke: dotColor, active, cls: node.phase === 'review_returned' ? 'status-review-returned' : '' })
             : pointSvg(dotColor, isFirst, isLast);
 
-          return `<div class="tl-row" data-node-idx="${idx}" data-rf-phase="${esc(node.phase || '')}" data-rf-event-id="${esc(node.eventId || '')}" data-rf-disposition="${esc(node.disposition || '')}">
+          return `<div class="tl-row" data-node-idx="${idx}" data-rf-phase="${esc(node.phase || '')}" data-rf-run="${esc(node.runId || '')}" data-rf-event-id="${esc(node.eventId || '')}" data-rf-disposition="${esc(node.disposition || '')}">
             <div class="tl-graph-cell">${graph}${light}${avatar}</div>
             <div class="tl-card ${cardCls}">
               <div class="tl-card-top">
@@ -8748,6 +9343,12 @@
           </div>`;
         };
 
+        const closeoutCommanderHtml = (isTechComplete && closeout?.commander)
+          ? `<div class="tl-summary"><strong>指挥官 ${esc(closeout.commander)} ✓ 合拢收口</strong>${closeout.qaRunId ? ` <span class="mono">· QA ${esc(String(closeout.qaRunId).slice(-6).toUpperCase())}</span>` : ''}</div>`
+          : '';
+        const closeoutSummaryHtml = (isTechComplete && closeout?.summary)
+          ? `<div class="tl-summary">${esc(closeout.summary)}</div>`
+          : '';
         const nodesHtml = purposeHtml + mainNodes.map(renderMainNode).join('') + (isTechComplete ? `
           <div class="tl-row" data-node-idx="${mainNodes.length}" data-rf-phase="technical_closeout">
             <div class="tl-graph-cell">${pointSvg('var(--ok)', mainNodes.length === 0 && !purposeHtml, true)}</div>
@@ -8757,6 +9358,8 @@
                 <span class="tl-time mono">${esc(fmtTime(closeout.at))}</span>
               </div>
               <div class="tl-summary">必需项 ${reqPassed}/${reqTotal} · 无新失败或未完分支</div>
+              ${closeoutCommanderHtml}
+              ${closeoutSummaryHtml}
             </div>
           </div>` : '');
 
@@ -8765,20 +9368,35 @@
           return `<details class="tl-dispatch-audit" data-mainline-details="${esc(key)}" ${state.expandedMainlineDetails.has(key) ? 'open' : ''}>
             <summary>过程记录 · ${foldedNodes.length} 条</summary>
             <ol class="tl-dispatch-audit-list">
-              ${foldedNodes.map((n) => `<li><div class="tl-dispatch-audit-meta mono">${esc([fmtTime(n.time), n.phase, n.runId].filter(Boolean).join(' · '))}</div><div>${esc(n.reason || n.phase)}</div></li>`).join('')}
+              ${foldedNodes.map((n) => `<li data-rf-event-id="${esc(n.eventId||'')}" data-rf-run="${esc(n.runId||'')}"><div class="tl-dispatch-audit-meta mono">${esc([fmtTime(n.time), n.phase, n.runId].filter(Boolean).join(' · '))}</div><div>${esc(n.reason || n.phase)}</div></li>`).join('')}
             </ol>
           </details>`;
         })() : '';
 
+        const unmatchedHtml = rf.entryMode==='local-receipt-v2' && rf.unmatchedBranches?.length
+          ? `<details class="tl-dispatch-audit"><summary>有 ${rf.unmatchedBranches.length} 条分支尚未核对，不能收口</summary>${rf.unmatchedBranches.map(x=>`<div class="tl-summary">${esc(x.title || x.runId)}</div>`).join('')}</details>` : '';
+        const activeApprovalHtml=rf.entryMode==='local-receipt-v2'?(rf.activeApprovals||[]).map(ap=>`
+          <div class="tl-row"><div class="tl-graph-cell"></div><div class="tl-card status-pending_approval">
+            <div class="tl-summary"><strong>等待审批：${esc(ap.title)}</strong></div>
+            <div class="tl-summary">${esc(ap.summary)}</div>
+            <div class="tl-inline-actions">
+              <button type="button" class="mini-act-btn approve" data-action="approve-node" data-run="${esc(run.id)}" data-node="${esc(ap.id)}">✓ 批准</button>
+              <button type="button" class="mini-act-btn reject" data-action="reject-node" data-run="${esc(run.id)}" data-node="${esc(ap.id)}">✕ 驳回</button>
+            </div></div></div>`).join(''):'';
+        const legacyReviewHtml=rf.entryMode==='local-receipt-v2'&&rf.legacyReview?
+          `<div class="rf-receipt-tail-row"><strong>${rf.legacyReview.state==='accepted'?'原流程已验收':'原流程已退回'}</strong><span>${esc([rf.legacyReview.actor,rf.legacyReview.reason].filter(Boolean).join(' · '))}</span></div>`:'';
+        const delegateButton = rf.delegateReadOffered === true && state.connected && !run.archived
+          ? '<label class="ctrl-btn" title="只记录 Dot 已阅；不代签、不归档">提交单票代查收凭证<input type="file" accept=".json,application/json" data-rf-delegate-proof="'+esc(run.id)+'" aria-label="单票代查收凭证" style="width:1px;opacity:0"></label>' : '';
         const readBadge = rf.readState === 'read_delegated' ? '<span class="rf-phase-badge is-ok">Dot 已代查收</span>' : rf.readState === 'read' ? '<span class="rf-phase-badge is-ok">已阅</span>'
           : (rf.readState === 'awaiting_read' ? '<span class="rf-phase-badge is-pending">待查收</span>' : '');
         const bizBadge = rf.businessAcceptance === 'accepted' ? '<span class="rf-phase-badge is-ok">本人已签收</span>'
-          : (rf.businessAcceptance === 'pending' ? '<span class="rf-phase-badge is-pending">待本人签收</span>' : '');
+          : (rf.entryMode !== 'local-receipt-v2' && rf.businessAcceptance === 'pending' ? '<span class="rf-phase-badge is-pending">待本人签收</span>' : '');
         const archBadge = rf.archiveState === 'archived' || run.archived ? '<span class="rf-phase-badge is-pending">已归档</span>' : '';
-        const hasTail = Boolean(readBadge || bizBadge || archBadge || tailItems.length);
+        const hasTail = Boolean(readBadge || bizBadge || archBadge || tailItems.length || legacyReviewHtml || run.localReadArchive);
         const tailHtml = hasTail ? `<div class="rf-receipt-tail" data-rf-tail="true">
-          <div class="rf-receipt-tail-row"><strong>查收与归档</strong><span>${[readBadge, bizBadge, archBadge].filter(Boolean).join(' ')}</span></div>
+          ${legacyReviewHtml}${isOwnerAccepted?'<div class="rf-receipt-tail-row"><span>按本人明确确认验收，不改写 DSH 的测试结论。</span></div>':''}<div class="rf-receipt-tail-row"><strong>查收与归档</strong><span>${[readBadge, bizBadge, archBadge, delegateButton].filter(Boolean).join(' ')}</span></div>
           ${rf.delegatedRead ? '<div class="rf-receipt-tail-row"><span>Dot 记录单票阅知，不代表本人签收或归档</span><span>'+esc(fmtTime(rf.delegatedRead.at))+'</span></div>' : ''}
+          ${run.localReadArchive ? `<div class="rf-receipt-tail-row mono"><span>本机操作 · 已查阅并归档</span><span>${esc(fmtTime(run.localReadArchive.at))}</span></div>` : ''}
           ${tailItems.map((t) => `<div class="rf-receipt-tail-row mono"><span>${esc(t.phase === 'read_confirmed' ? '已阅确认' : (t.phase === 'business_accepted' ? '本人已签收' : '已归档'))}${t.actor ? ' · ' + esc(t.actor) : ''}</span><span>${esc(fmtTime(t.time))}</span></div>`).join('')}
         </div>` : '';
 
@@ -8786,17 +9404,27 @@
         const animCls = state.justPrintedRunId === run.id ? 'printing' : (opts.inHud && state.springPopRunId === run.id ? 'spring-pop' : '');
         const isArchived = Boolean(run.archived || rf.archiveState === 'archived');
         const canRestore = Boolean(run.archived && rf.archiveAuthority !== 'owner_recorded');
-        const isReady = !isArchived && isTechComplete;
+        const isLegacyAccepted = rf.headerPhase === 'legacy_accepted' && rf.legacyReview?.state === 'accepted' && Boolean(rf.legacyReview?.actor) && !isOwnerAccepted && Boolean(run.accepted) && Array.isArray(rf.nodes) && rf.nodes.some(n => n.phase === 'delivered_pending_review' && n.disposition === 'legacy_accepted') && !rf.nodes.some(n => n.phase === 'review_static_only' || n.phase === 'review_returned');
+        const isReady = !isArchived && (isTechComplete || isOwnerAccepted || isLegacyAccepted);
         const separateOwner = rf.ownerActionMode === 'private_owner';
         const ownerArchiveIndicator = '<button class="tear-btn" type="button" disabled title="查阅与归档只接受本人已授权的操作，不由验收席代办">' +
           (isTechComplete ? '本人查阅后归档' : '验收后可归档') + '</button>';
-        const topArchiveBtn = canRestore
+        const isLocalOneClick=rf.entryMode==='local-receipt-v2';
+        const canLocalCloseout=isLocalOneClick && !isArchived && !isTechComplete && rf.headerPhase==='delivered_pending_review' && rf.reviewerAvailability==='not_connected' && incidentCount===0;
+        const localArchiveBtn=isLocalOneClick && !isArchived
+          ? ((isTechComplete || isOwnerAccepted || isLegacyAccepted)
+            ? `<button type="button" class="tear-btn ready" data-action="tear-run" data-run="${esc(run.id)}" title="点击即记录已查阅，并把原票贴到已撕票墙">✂ 撕下归档</button>`
+            : canLocalCloseout
+              ? `<button type="button" class="tear-btn ready" data-action="local-closeout" data-run="${esc(run.id)}" title="确认全部交付已核验，解锁查阅与归档">✓ 确认验收</button>`
+              : '<button type="button" class="tear-btn" disabled>验收通过后可归档</button>')
+          : null;
+        const topArchiveBtn = localArchiveBtn ?? (canRestore
           ? `<button class="tear-btn" data-action="restore-run" data-run="${esc(run.id)}" title="将此归档小票贴回原项目画布">📌 贴回画布</button>`
           : (isArchived
             ? '<button type="button" class="tear-btn" disabled data-rf-archived-lock="true" style="opacity:0.65;cursor:default;" title="后端已归档，当前仅只读展示">已归档</button>'
             : separateOwner ? ownerArchiveIndicator
-            : `<button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}" title="撕下此小票并归档到已撕票匣">✂ 撕下归档</button>`);
-        const footArchiveBtn = canRestore
+            : `<button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}" title="撕下此小票并归档到已撕票匣">✂ 撕下归档</button>`));
+        const footArchiveBtn = (isLocalOneClick && !isArchived) ? '' : canRestore
           ? `<button class="tear-btn" data-action="restore-run" data-run="${esc(run.id)}">📌 贴回画布</button>`
           : (isArchived || separateOwner ? '' : `<button class="tear-btn ${isReady ? 'ready' : ''}" data-action="tear-run" data-run="${esc(run.id)}">✂ 撕下归档</button>`);
         const railNodes = isTechComplete ? [...mainNodes, { phase: 'technical_closeout', time: closeout.at, actor: '总票' }] : mainNodes;
@@ -8828,13 +9456,13 @@
                   })}
                   <span>${esc(leadPrefix)}：${esc(leadMeta.label)}</span>
                 </span>
-                <span class="mono" data-rf-required="true">必需项 ${reqPassed}/${reqTotal} 通过</span>
+                <span class="mono" data-rf-required="true">${namedReview?esc(namedReview)+" 已验收":"必需项 "+reqPassed+"/"+reqTotal+" 通过"}</span>
               </div>
             </div>
             <div class="receipt-body-wrap">
               <div class="receipt-body" data-receipt-body="${esc(run.id)}" data-node-count="${rf.nodes.length}">
                 <div class="timeline-list">${nodesHtml}</div>${buildReceiptTerminalEvidence(terminalEvidence)}
-                ${foldedHtml}
+                ${unmatchedHtml}${foldedHtml}${activeApprovalHtml}
                 ${(Array.isArray(rf.supervision)?rf.supervision:[]).slice(0,3).map(k=>`<aside class="tl-terminal-evidence">
                   <div class="tl-terminal-evidence-line"><strong>30 分钟运行查验</strong><span class="mono">${esc(fmtTime(k.checkedAt))}</span></div>
                   <div class="tl-terminal-evidence-source">${esc(({
@@ -8848,7 +9476,7 @@
               ${buildManagedReceiptDotRail(run, rf, railNodes)}
             </div>
             <div class="receipt-foot">
-              <span class="mono">${rf.nodes.length} 条流记录 · 必需项 ${reqPassed}/${reqTotal}</span>
+              <span class="mono">${rf.nodes.length} 条流记录 · ${namedReview?"原流程已验收":"必需项 "+reqPassed+"/"+reqTotal}</span>
               <div class="receipt-foot-actions">
                 <button type="button" class="tear-btn followup-btn" data-action="followup" data-run-id="${escHtml(run.id)}" title="在原上下文继续下发指令（不另开新票）">↳ 续发</button>
                 ${footArchiveBtn}
@@ -8879,6 +9507,7 @@
         const machineNodes = nodes.filter(processOnlyDispatch);
         const mainline = machineNodes.length ? nodes.filter((node) => !processOnlyDispatch(node)) : nodes;
         const gates = mainline.map((node) => getMainlineGate(run, node));
+        const ownerDisplay = gates.find(g=>g?.stage==='owner-closeout');
         const isStageCandidate = (node, gate) => node.eventType === 'delivered' || node.eventType === 'accepted' ||
           Boolean(node.reviewStatus) || Boolean(gate && gate.stage !== 'delivery-history') ||
           node.status === 'running' || node.status === 'pending_approval' ||
@@ -9101,6 +9730,7 @@
                   </span>
                   <span class="tl-time mono">${esc(fmtTime(node.time))}</span>
                 </div>
+                ${gate?.stage==='static-review' ? `<div class="tl-sub">来源：DSH 原生审阅记录。不是整票技术验收；功能仍待验收。 <span class="mono" title="${esc(gate.outputVersion)}">${esc(formatManagedVersionShort(gate.outputVersion))}</span></div>` : ''}
                 <div class="tl-summary">${esc(node.errorReason || node.summary || node.title)}</div>
                 ${returnReasonHtml}
                 ${decisionsHtml}
@@ -9160,7 +9790,7 @@
                   <span>${esc(leadPrefix)}：${esc(leadMeta.label)}</span>
                 </span>
                 ${run.followupIssuerLabel && run.followupIssuerLabel !== leadMeta.label ? `<span class="lead-badge"><span>续发：${esc(run.followupIssuerLabel)}</span></span>` : ''}
-                ${run.accepted && (run.reviewerLabel || run.reviewer)
+                ${ownerDisplay ? '<span class="lead-badge"><span>文案验收：'+esc(ownerDisplay.actor)+'</span></span>' : run.accepted && (run.reviewerLabel || run.reviewer)
                   ? `<span class="lead-badge"><span>验收：${esc(run.reviewerLabel || run.reviewer)}</span></span>`
                   : (run.awaitingReviewerSignature
                     ? `<span class="lead-badge"><span>验收：等待署名验收</span></span>`
@@ -9191,6 +9821,614 @@
       }
 
       // ===== LAYER 1: GLOBAL OVERVIEW (NO TIMELINE DETAILS) =====
+// 事项进度挂件：纯函数聚合与视图渲染（内嵌到原 HTML 同作用域，不使用 ES Module）
+// 仅依赖参数输入与页面现有 esc(text) 转义函数，不发起请求、不读写外部状态。
+
+function matterEscape(text) {
+  if (typeof esc === 'function') return esc(text);
+  return String(text == null ? '' : text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function matterParseTime(value) {
+  const ts = Date.parse(value || '');
+  return Number.isNaN(ts) ? 0 : ts;
+}
+
+function matterShortTitle(title, maxLen) {
+  const clean = String(title || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  return clean.length > maxLen ? clean.slice(0, maxLen - 1) + '…' : clean;
+}
+
+// 只有每个当前失败都能唯一对应已处置的原票节点，才停止事项级催办。保留正式验收状态。
+function matterIncidentsHandled(run) {
+  const flow=run?.receiptFlow;
+  if(flow?.entryMode!=='local-receipt-v2'||flow.headerPhase!=='blocked'||
+     !Array.isArray(flow.nodes)||!Array.isArray(run.nodes))return false;
+  const ids=flow.nodes.filter(n=>n.phase==='execution_failed'&&n.currentForWorkItem===true&&!n.resolvedByEventId).map(n=>n.runId);
+  if(!ids.length||ids.length!==Number(run.unresolvedErrorCount)||new Set(ids).size!==ids.length)return false;
+  return ids.every(id=>{
+    const nodes=run.nodes.filter(n=>n.runId===id&&n.status==='failed'&&n.eventType==='failed');
+    return !!id&&nodes.length===1&&['ignored','healed'].includes(nodes[0].resolvedStatus);
+  });
+}
+function matterReceiptLabel(run) {
+  return matterIncidentsHandled(run)?'异常已处置 · 原票待核对':run.statusLabel;
+}
+function matterClassifyRun(run) {
+  if (!run || typeof run !== 'object') return 'other';
+  const flowPhase = String(run.receiptFlow && run.receiptFlow.headerPhase ? run.receiptFlow.headerPhase : '').trim();
+  
+  const headTone = String(run.headTone || '').trim();
+  const statusLabel = String(run.statusLabel || '').trim();
+  const errCount = Number(run.unresolvedErrorCount || 0);
+
+  if ((flowPhase==='blocked'||errCount>0)&&!matterIncidentsHandled(run)) return 'blocked';
+  if (!run.accepted && (statusLabel==='待审批'||statusLabel==='等待审批')) return 'decision';
+  if (flowPhase==='waiting_approval'||run.receiptFlow?.activeApprovals?.length>0||
+      (run.nodes||[]).some(n=>n.status==='pending_approval'&&!run.accepted&&run.needsReview&&!run.receiptFlow?.managed))
+    return 'decision';
+
+  // 3. 推进中
+  if (
+    flowPhase === 'developing' ||
+    flowPhase === 'testing' ||
+    flowPhase === 'running' ||
+    headTone === 'run' ||
+    /进行中|执行中|推进中/.test(statusLabel)
+  ) {
+    return 'active';
+  }
+
+  // 4. 已交付 / 阶段完成
+  if (
+    Boolean(run.accepted) ||
+    flowPhase === 'technical_complete' ||
+    flowPhase === 'legacy_accepted' ||
+    flowPhase === 'delivered_pending_review' ||
+    headTone === 'ok'
+  ) {
+    return 'delivered';
+  }
+
+  return 'other';
+}
+
+function matterComputeMilestones(milestones) {
+  if (!Array.isArray(milestones) || milestones.length === 0) {
+    return { validPlan: false, percent: null, firstOpenLabel: '', allMilestonesDone: false };
+  }
+
+  let totalWeight = 0;
+  let doneWeight = 0;
+  let allPositive = true;
+  let firstOpenLabel = '';
+  let allMilestonesDone = true;
+
+  for (let i = 0; i < milestones.length; i += 1) {
+    const m = milestones[i];
+    if (!m || typeof m !== 'object') {
+      allPositive = false;
+      continue;
+    }
+    const w = m.weight;
+    const isPos = typeof w === 'number' && Number.isFinite(w) && w > 0;
+    if (!isPos) {
+      allPositive = false;
+    } else {
+      totalWeight += w;
+      if (m.done === true) doneWeight += w;
+    }
+    if (m.done !== true) {
+      allMilestonesDone = false;
+      if (!firstOpenLabel) {
+        firstOpenLabel = String(m.label || '').trim();
+      }
+    }
+  }
+
+  const validPlan = allPositive && Math.abs(totalWeight - 100) < 1e-6;
+  const percent = validPlan ? Math.max(0, Math.min(100, Math.round(doneWeight))) : null;
+
+  return { validPlan, percent, firstOpenLabel, allMilestonesDone };
+}
+
+function buildMatterProgress(runs, plans) {
+  const safePlans = Array.isArray(plans) ? plans : [];
+  const safeRuns = Array.isArray(runs) ? runs : [];
+
+  // 1. 过滤 archived、supersededByRunId，并按 run.id 去重（保留最新）
+  const dedupMap = new Map();
+  for (let i = 0; i < safeRuns.length; i += 1) {
+    const r = safeRuns[i];
+    if (!r || typeof r !== 'object') continue;
+    const rid = String(r.id || '').trim();
+    if (!rid) continue;
+
+    const prev = dedupMap.get(rid);
+    if (!prev || matterParseTime(r.updatedAt) >= matterParseTime(prev.updatedAt)) {
+      dedupMap.set(rid, r);
+    }
+  }
+  const eligibleRuns = Array.from(dedupMap.values()).filter(r=>!r.archived&&!r.supersededByRunId);
+
+  // 2. 预处理每个 plan 的匹配条件
+  const buckets = safePlans.map((plan, index) => {
+    const wsId = plan && plan.workspaceId != null ? String(plan.workspaceId).trim() : '';
+    const runIdSet = new Set(
+      Array.isArray(plan && plan.runIds)
+        ? plan.runIds.map((id) => String(id || '').trim()).filter(Boolean)
+        : []
+    );
+    const patterns = Array.isArray(plan && plan.patterns)
+      ? plan.patterns.map((p) => String(p || '').trim().toLowerCase()).filter(Boolean)
+      : [];
+    return {
+      index,
+      plan: plan || {},
+      wsId,
+      runIdSet,
+      patterns,
+      runs: [],
+    };
+  });
+
+  // 3. 唯一归类：同工作区 + runIds 精确匹配优先于 patterns 字面关键词匹配；未归类不展示
+  const claimedRunIds = new Set();
+
+  for (let i = 0; i < eligibleRuns.length; i += 1) {
+    const run = eligibleRuns[i];
+    const rid = String(run.id).trim();
+    const rWs = run.workspaceId != null ? String(run.workspaceId).trim() : '';
+    for (let j = 0; j < buckets.length; j += 1) {
+      const b = buckets[j];
+      if (!b.wsId || rWs !== b.wsId) continue;
+      if (b.runIdSet.has(rid)) {
+        b.runs.push(run);
+        claimedRunIds.add(rid);
+        break;
+      }
+    }
+  }
+
+  for (let i = 0; i < eligibleRuns.length; i += 1) {
+    const run = eligibleRuns[i];
+    const rid = String(run.id).trim();
+    if (claimedRunIds.has(rid)) continue;
+    const rWs = run.workspaceId != null ? String(run.workspaceId).trim() : '';
+    const titleLower = String(run.title || '').toLowerCase();
+    if (!titleLower) continue;
+
+    let best=null, score=0;
+    for(const b of buckets) {
+      if(!b.wsId || rWs !== b.wsId) continue;
+      for(const kw of b.patterns) if(kw.length>score && titleLower.includes(kw)){
+        best=b;score=kw.length;
+      }
+    }
+    if(best) best.runs.push(run);
+  }
+
+  // 4. 聚合每个事项的阶段、进度、摘要、下一步与关切
+  const built = buckets.map((b) => {
+    const plan = b.plan;
+    const groupRuns = b.runs.slice().sort((a, c) => matterParseTime(c.updatedAt) - matterParseTime(a.updatedAt));
+
+    const blockedRuns = [];
+    const decisionRuns = [];
+    const activeRuns = [];
+    const deliveredRuns = [];
+
+    for (let i = 0; i < groupRuns.length; i += 1) {
+      const r = groupRuns[i];
+      const kind = matterClassifyRun(r);
+      if (kind === 'blocked') blockedRuns.push(r);
+      else if (kind === 'decision') decisionRuns.push(r);
+      else if (kind === 'active') activeRuns.push(r);
+      else if (kind === 'delivered') deliveredRuns.push(r);
+    }
+
+    const ms = matterComputeMilestones(plan.milestones);
+    const paused=groupRuns.some(r=>!r.accepted && ['returned','interrupted','legacy_returned'].includes(r.receiptFlow?.headerPhase));
+    const hasOpenWork = paused || blockedRuns.length > 0 || decisionRuns.length > 0 || activeRuns.length > 0 || groupRuns.some(matterIncidentsHandled);
+    const hasUnacceptedDelivery = deliveredRuns.some((r) => !r.accepted);
+
+    // 防止误报“全部完成”
+    let stage = '';
+    if (ms.firstOpenLabel) {
+      stage = ms.firstOpenLabel;
+    } else if (ms.allMilestonesDone) {
+      if (blockedRuns.length > 0) stage = '受阻待处理';
+      else if (decisionRuns.length > 0) stage = '待拍板确认';
+      else if (activeRuns.length > 0) stage = '收尾推进中';
+      else if (paused) stage = '待继续';
+      else if (hasUnacceptedDelivery) stage = '交付收尾中';
+      else stage = '阶段已达标';
+    } else if (blockedRuns.length > 0) {
+      stage = '受阻待处理';
+    } else if (decisionRuns.length > 0) {
+      stage = '待拍板确认';
+    } else if (activeRuns.length > 0) {
+      stage = '推进中';
+    } else if (paused) { stage = '待继续';
+    } else if (deliveredRuns.length > 0) {
+      stage = hasUnacceptedDelivery ? '阶段交付中' : '阶段已交付';
+    } else {
+      stage = '待更新';
+    }
+
+    // concern：仅真阻塞或需人决定，无事为空；常规待验与待查收不催促
+    let concern = '';
+    if (blockedRuns.length > 0) {
+      const topBlocked = matterShortTitle(blockedRuns[0].title, 22);
+      concern = topBlocked ? `「${topBlocked}」受阻，需先处理` : '当前存在推进阻塞，需先处理';
+    } else if (decisionRuns.length > 0) {
+      const topDecision = matterShortTitle(decisionRuns[0].title, 22);
+      concern = topDecision ? `「${topDecision}」待你拍板确认` : '存在待拍板事项，需人工确认';
+    }
+
+    const baseSummary=String(plan.summary||'').trim();
+    const live=activeRuns.length
+      ? (activeRuns.some(r=>r.receiptFlow?.headerPhase==='testing')?'正在复核本阶段成果。':'当前阶段正在执行。')
+      : paused ? '有工作退回或中断，详情可查看原票。' : deliveredRuns.length&&!baseSummary ? '已有交付，打开事项查看成果。' : '';
+    const summary=[baseSummary,live].filter(Boolean).join('\n') || '尚无进展记录';
+    let next=String(plan.next||'').trim() || ms.firstOpenLabel;
+    if (ms.allMilestonesDone && !hasOpenWork) next=hasUnacceptedDelivery?'核对交付结果':'';
+    if (blockedRuns.length) next='查看阻塞原因和关联小票';
+    else if (decisionRuns.length) next='查看待确认事项';
+    const latestTs = groupRuns.length > 0 ? matterParseTime(groupRuns[0].updatedAt) : 0;
+    const priorityRank =
+      blockedRuns.length > 0 ? 0 :
+      decisionRuns.length > 0 ? 1 :
+      activeRuns.length > 0 ? 2 : 3;
+
+    const safePercent = ms.percent;
+    return {
+      item: {
+        ...plan,
+        runs: groupRuns,
+        stage,
+        summary,
+        next,
+        concern,
+        percent: safePercent, settled: ms.allMilestonesDone && !hasOpenWork && !hasUnacceptedDelivery && groupRuns.every(r=>r.accepted),
+      },
+      priorityRank,
+      latestTs,
+      index: b.index,
+    };
+  });
+
+  // 5. 排序：按需决策优先（阻塞/待拍板 > 推进中 > 其余），同级按组内最新时间优先，最后保原顺序
+  built.sort((a, b) => {
+    if (a.priorityRank !== b.priorityRank) return a.priorityRank - b.priorityRank;
+    if (a.latestTs !== b.latestTs) return b.latestTs - a.latestTs;
+    return a.index - b.index;
+  });
+
+  return built.map((entry) => entry.item);
+}
+
+function renderMatterProgress(items, narrow) {
+  const list = Array.isArray(items) ? items : [];
+  const isNarrow = Boolean(narrow);
+
+  if (list.length === 0) {
+    return `<section class="matter-widget${isNarrow ? ' matter-narrow' : ''}" aria-label="事项进度"><div class="matter-empty">暂无已规划事项</div></section>`;
+  }
+
+  const cardsHtml = list.map((item) => {
+    const id = matterEscape(item && item.id != null ? item.id : '');
+    const name = matterEscape(item && item.name ? item.name : '未命名事项');
+    const stage = matterEscape(item && item.stage ? item.stage : '按计划推进');
+    const summary = matterEscape(item && item.summary ? item.summary : '');
+    const next = matterEscape(item && item.next ? item.next : '');
+    const concernText = String(item && item.concern ? item.concern : '').trim();
+    const hasConcern = Boolean(concernText);
+    const hasBlocked = hasConcern && /受阻|阻塞/.test(concernText);
+    const updated=item.runs?.[0]?.updatedAt;
+    const stamp=updated && matterParseTime(updated) ? new Date(updated).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}) : '';
+    const hasPercent = typeof (item && item.percent) === 'number' && Number.isFinite(item.percent);
+    const clampedPct = hasPercent ? Math.max(0, Math.min(100, Math.round(item.percent))) : 0;
+
+    const cardToneClass = hasBlocked
+      ? ' matter-card-err'
+      : hasConcern
+        ? ' matter-card-warn'
+        : (item.settled && hasPercent && clampedPct === 100 ? ' matter-card-ok' : '');
+
+    const progressHtml = stageMeter(item);
+    const concernHtml = hasConcern
+      ? `<div class="matter-concern${hasBlocked ? ' matter-concern-err' : ' matter-concern-warn'}">${matterEscape(concernText)}</div>`
+      : '';
+
+    const nextHtml = next
+      ? `<div class="matter-next"><span class="matter-next-label">下一步</span><span class="matter-next-text">${next}</span></div>`
+      : '';
+
+    return (
+      `<button type="button" class="matter-card${cardToneClass}" data-action="matter-open" data-matter="${id}">` +
+        `<div class="matter-head">` +
+          `<span class="matter-name">${name}</span>` +
+          `<span class="matter-stage">${stage}</span>` +
+        `</div>` +
+        progressHtml +
+        (item.changed?'<span class="focus-changed">上次查看后有进展</span>':'') +
+        concernHtml +
+        `<div class="matter-summary">${summary}</div>` +
+        nextHtml +
+        (stamp?'<small class="focus-date">最近活动 · '+matterEscape(stamp)+'</small>':'') +
+      `</button>`
+    );
+  }).join('');
+
+  return (
+    `<section class="matter-widget${isNarrow ? ' matter-narrow' : ''}" aria-label="事项进度">` +
+      `<div class="matter-grid">${cardsHtml}</div>` +
+    `</section>`
+  );
+}
+
+const focusKey='raya.matter-plans.v1';
+const phase=(label,done=false)=>({label,done,weight:0});
+const initialMatters=[
+ {id:'raya',name:'Raya · 产品迭代',workspaceId:'02',patterns:['【02 Raya】','Raya 2.0','Raya 普通票','Raya 小票'],runIds:[],
+ summary:'调度恢复与无人值守返工已实测。宽屏和窄轨都可按事项查看进展。',next:'用实际工作检验归类和阶段变化。',milestones:[phase('调度可靠性',true),phase('事项进度试用'),phase('工作流集成')]},
+ {id:'media',name:'新媒体工作流',workspaceId:'02',patterns:['新媒体映射','新媒体工作流','视频出口'],runIds:['ctrun-mxv50z0c-1c756d'],
+ summary:'设计和独立分区已落地，视频与文稿可手工交接。',next:'在派单前预览制作流程和模型分工。',milestones:[phase('架构设计',true),phase('文件分区与执行规则',true),phase('工作流模板'),phase('自动接力'),phase('多模态出口'),phase('首条成片')]},
+ {id:'academy',name:'学习体验中心 · 学习体验',workspaceId:'02',patterns:['SA-02','【02.03 学习体验中心'],runIds:[],
+ summary:'已形成语音、纸面识别和课程辅导样本。',next:'核对样本覆盖范围，区分模拟与真机结果。',milestones:[phase('样本复核'),phase('真机验证')]}
+];
+function savedFocus(key, fallback) {
+  try {return JSON.parse(localStorage.getItem(key)) ?? fallback} catch {return fallback}
+}
+let focusPlans=savedFocus(focusKey,initialMatters);
+if(!Array.isArray(focusPlans)||!focusPlans.every(p=>p&&typeof p.id==='string'&&['patterns','milestones','runIds'].every(k=>Array.isArray(p[k])))) focusPlans=initialMatters;
+let focusId='', focusQueue=false, editingMatter=false;
+const focusSnaps=new Map();
+const snapKey=p=>p?String(p.workspaceId)+':'+String(p.id):'';
+function isCurrentSnapshot(s) {
+  return s?.loaded && !s.busy && !s.conflict && !s.error &&
+    (s.snapshot ? s.snapshot.version===s.latestVersion : s.latestVersion===0);
+}
+function checkSnapshot(plan,snapshot,version) {
+  if(version===0 && snapshot===null)return;
+  if(!Number.isSafeInteger(version)||version<1||snapshot?.version!==version||
+    snapshot?.workspaceId!==plan.workspaceId||snapshot?.matterId!==plan.id||
+    !Array.isArray(snapshot.restrictions)||!Array.isArray(snapshot.evidence))
+    throw new Error('snapshot-mismatch');
+}
+function snapshotPanel(plan,item) {
+  const s=focusSnaps.get(snapKey(plan))||{}, v=s.snapshot;
+  const ready=isCurrentSnapshot(s), historical=v&&v.version<s.latestVersion;
+  const button=(kind,label,disabled=false,attrs='')=>`<button type="button" class="ctrl-btn" data-action="matter-${kind}" data-matter="${esc(plan.id)}"${disabled?' disabled':''} ${attrs}>${label}</button>`;
+  const stamp=v?.createdAt?new Date(v.createdAt).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
+  const status=s.busy?'处理中…':s.error?'需要重新读取':!s.loaded?'未读取':!v?'尚未保存':historical?
+    '历史 v'+v.version+' · 最新 v'+s.latestVersion:'v'+v.version+(stamp?' · '+stamp:'');
+  const different=ready&&v&&(v.summary!==item.summary||v.next!==item.next||JSON.stringify(v.evidence)!==JSON.stringify(buildSnapEvidence(plan,item)));
+  const detail=v&&((ready&&s.expanded)||(!s.error&&!s.busy&&historical));
+  const brief=detail?[
+    '工作区 '+plan.workspaceId+' / 事项 '+plan.id+' / v'+v.version,
+    '只讨论，不派发、不审批。以下为已保存的事项记录。',
+    '阶段成果 · '+(v.summary||'未记录'),
+    '下一步 · '+(v.next||'未记录'),
+    ...v.evidence,
+    ...v.restrictions.map(r=>'保留约束 · '+r),
+  ].join('\n'):'';
+  return `<section class="snap-section"><div class="snap-head"><strong>本机快照</strong><span role="status">${esc(status)}</span></div>
+   ${s.error?`<p role="alert" class="focus-error">${esc(s.error)}</p>`:''}
+   ${different?'<p>当前进展与快照不同。续聊提要只包含已保存的内容。</p>':''}
+   <div class="snap-actions">
+   ${button('snap-save',v?'保存新版':'保存快照',!ready)}
+   ${ready&&v?button('brief',s.expanded?'收起提要':'续聊提要',false,'aria-expanded="'+!!s.expanded+'"'):''}
+   ${button('snap-read',s.error||historical?'重新读取':'刷新',s.busy)}
+   ${v?.version>1&&!s.error?button('snap-prev','上一版',s.busy):''}
+   </div>
+   ${detail?`<p>${historical?'历史版本，仅供查看。':'选中文字可带到原生端，不会自动发送。'}</p><pre class="snap-text">${esc(brief)}</pre>`:
+    '<p>打开时读取，保存只记录本机进展。</p>'}</section>`;
+}
+function stageMeter(item,detail=false){
+  const stages=item.milestones||[];
+  if(!stages.length)return '';
+  const done=stages.filter(m=>m.done).length,weighted=Number.isFinite(item.percent);
+  const progress=weighted?Math.max(0,Math.min(100,Math.round(item.percent)))+'%':done+' / '+stages.length;
+  const segments=stages.map(m=>{
+    const current=!m.done&&m.label===item.stage;
+    const label=m.label+(m.done?' · 已完成':current?' · 当前':' · 待开始');
+    return '<i class="'+(m.done?'done':current?'current':'')+'" style="flex-grow:'+(weighted?Number(m.weight):1)+'" title="'+matterEscape(label).replace(/"/g,'&quot;')+'"></i>';
+  }).join('');
+  return '<div class="stage-meter"><div class="focus-segments" aria-hidden="true">'+segments+'</div><strong>已完成 '+progress+'</strong></div>'+
+    (detail?'<p class="stage-key">实心表示已完成，描边表示当前阶段，灰色表示待开始</p>':'');
+}
+function matterDecision(item){
+  if(!item.concern)return '';
+  const target=item.runs.find(r=>matterClassifyRun(r)==='blocked')||item.runs.find(r=>matterClassifyRun(r)==='decision');
+  if(!target)return '';
+  const approval=target.receiptFlow?.activeApprovals?.[0],blocked=matterClassifyRun(target)==='blocked';
+  const question=blocked?target.title:approval?.summary||approval?.title||target.title;
+  return `<button type="button" class="focus-decision" data-action="wall-open-detail" data-run="${esc(target.id)}">
+    <strong>${blocked?'需要处理':'需要你决定'}</strong><span>${esc(matterShortTitle(question,120)||item.concern)}</span><small>查看原票 ›</small></button>`;
+}
+function buildSnapEvidence(plan,item){
+  const list=[];
+  for(const m of plan.milestones||[]){
+    const t=`${m.done?'[已完成]':'[未完成]'} ${String(m.label||'').trim()}${m.weight?' '+m.weight+'%':''}`.trim();
+    if(t)list.push(t.slice(0,200));
+  }
+  for(const r of (item?.runs||[]).slice(0,6)){
+    const t=`小票 ${String(r.code||r.id||'').trim()} · ${String(matterReceiptLabel(r)||r.title||'').trim()}`.trim();
+    if(t&&list.length<20)list.push(t.slice(0,200));
+  }
+  return list.slice(0,20);
+}
+async function runFocusSnap(kind,matterId){
+  const plan=focusPlans.find(p=>p.id===matterId), item=focusItems().find(x=>x.id===matterId);
+  if(!plan||!item)return;
+  const key=snapKey(plan), prev=focusSnaps.get(key)||{};
+  if(prev.busy)return;
+  if(kind==='matter-snap-save'&&!isCurrentSnapshot(prev))return;
+  if(kind==='matter-snap-prev'&&(!prev.loaded||!prev.snapshot||prev.snapshot.version<=1)){
+    focusSnaps.set(key,{...prev,error:'没有更早的快照版本可查看。'});renderAll();return;
+  }
+  const reqId=(prev.reqId||0)+1;
+  focusSnaps.set(key,{...prev,busy:true,error:'',reqId});renderAll();
+  try{
+    if(kind==='matter-snap-save'){
+      const res=await fetch(`${API_BASE}/api/v6/local/matter-snapshot`,{
+        method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+        body:JSON.stringify({
+          workspaceId:String(plan.workspaceId),matterId:String(plan.id),expectedVersion:Number(prev.latestVersion||0),
+          summary:String(item.summary||plan.summary||'').trim().slice(0,500),
+          next:String(item.next||plan.next||'').trim().slice(0,500),
+          evidence:buildSnapEvidence(plan,item),
+          restrictions:Array.isArray(prev.baselineRestrictions)?prev.baselineRestrictions:[],
+        }),
+      });
+      const data=await res.json().catch(()=>({}));
+      if(focusSnaps.get(key)?.reqId!==reqId)return;
+      if(res.status===409&&data.code==='VERSION_CONFLICT'){
+        focusSnaps.set(key,{...prev,busy:false,conflict:true,reqId,error:'版本冲突：本机已有更新快照，未覆盖。请点击“重新读取”后再保存。'});
+        renderAll();return;
+      }
+      if(!res.ok||!data.ok){
+        focusSnaps.set(key,{...prev,busy:false,reqId,error:data.error||'本机快照保存失败。'});
+        renderAll();return;
+      }
+      const saved=data.snapshot||null, latestVer=Number(data.version||saved?.version||0);
+      checkSnapshot(plan,saved,prev.latestVersion+1);
+      if(latestVer!==saved.version)throw new Error('snapshot-mismatch');
+      focusSnaps.set(key,{loaded:true,busy:false,conflict:false,reqId,latestVersion:latestVer,snapshot:saved,baselineRestrictions:Array.isArray(saved?.restrictions)?[...saved.restrictions]:[],error:''});
+    }else{
+      const targetVer=kind==='matter-snap-prev'?(prev.snapshot.version-1):null;
+      const q=`workspaceId=${encodeURIComponent(plan.workspaceId)}&matterId=${encodeURIComponent(plan.id)}`+(targetVer?`&version=${targetVer}`:'');
+      const res=await fetch(`${API_BASE}/api/v6/local/matter-snapshot?${q}`,{cache:'no-store'});
+      const data=await res.json().catch(()=>({}));
+      if(focusSnaps.get(key)?.reqId!==reqId)return;
+      if(!res.ok||!data.ok){
+        focusSnaps.set(key,{...prev,busy:false,reqId,error:res.status===404&&!data.code?'本机服务尚未加载快照功能，下次服务启动后可用。':data.error||'本机快照读取失败。'});
+        renderAll();return;
+      }
+      const snap=data.snapshot||null, latestVer=Number(data.latestVersion||(snap?snap.version:0)||0);
+      if(!Number.isSafeInteger(data.latestVersion)||latestVer!==data.latestVersion||latestVer<(targetVer||0))throw new Error('snapshot-mismatch');
+      checkSnapshot(plan,snap,targetVer||latestVer);
+      const keepRestrictions=targetVer?(Array.isArray(prev.baselineRestrictions)?prev.baselineRestrictions:[]):(Array.isArray(snap?.restrictions)?[...snap.restrictions]:[]);
+      focusSnaps.set(key,{loaded:true,busy:false,conflict:false,reqId,latestVersion:latestVer,snapshot:snap,baselineRestrictions:keepRestrictions,error:''});
+    }
+  }catch(err){
+    if(focusSnaps.get(key)?.reqId!==reqId)return;
+    focusSnaps.set(key,{...prev,busy:false,reqId,error:err.message==='snapshot-mismatch'?'返回的事项或版本不符，已停止使用。':'本机快照接口不可达，请确认本机服务运行中。'});
+  }
+  renderAll();
+}
+function focusItems(){
+ if(!state.connected)return [];
+ const rows=buildMatterProgress(state.runs,focusPlans.filter(p=>getWorkspacesList().some(ws=>String(ws.id)===p.workspaceId)));
+ return rows.map(item=>{
+   const signal=item.concern?'attention':item.runs.some(r=>matterClassifyRun(r)==='active')?'active':item.runs.some(r=>matterClassifyRun(r)==='delivered')?'delivered':'idle';
+   const fingerprint=JSON.stringify([item.stage,item.percent,signal,item.concern]);
+   const prev=savedFocus('raya.matter.view.'+item.id,null);
+   return {...item,fingerprint,changed:!!prev&&prev!==fingerprint};
+ });
+}
+function focusPanel(narrow){
+ const items=focusItems(), item=items.find(x=>x.id===focusId);
+ const plan=focusPlans.find(p=>p.id===focusId);
+ const action=(kind,label,id='')=>`<button type="button" class="ctrl-btn" data-action="matter-${kind}" data-matter="${esc(id)}">${esc(label)}</button>`;
+ const back=action('home','‹ 事项进度');
+ const bar=(title,tools)=>`<div class="focus-bar"><h1>${title}</h1><div>${tools}</div></div>`;
+ let content='';
+ if(!state.connected) content='<p>正在等待本机数据，离线时暂停显示进度。</p>';
+ else if(editingMatter){
+   const p=plan||{name:'',patterns:[],summary:'',next:'',milestones:[],workspaceId:String(state.activeProjectId)};
+   const field=(key,label,val,hint='')=>`<label>${label}<input name="${key}" value="${esc(val)}" placeholder="${esc(hint)}" maxlength="240"></label>`;
+   content=bar(plan?'编辑事项':'关注新事项',back)+`<form id="focusEditor" class="focus-box">
+   ${field('name','事项名称',p.name)}
+   <label>来源工作区<select name="workspaceId">${getWorkspacesList().map(ws=>`<option value="${esc(ws.id)}" ${String(ws.id)===p.workspaceId?'selected':''}>${esc(ws.name)}</option>`).join('')}</select></label>
+   ${field('patterns','标题关键词，多个用逗号隔开',p.patterns.join('，'),'匹配任一关键词即可归入')}
+   ${field('summary','阶段成果',p.summary)}${field('next','下一步',p.next)}
+   <div>里程碑，按推进顺序每行一项<div id="focusStages" role="textbox" aria-label="里程碑" aria-multiline="true" contenteditable="plaintext-only">${esc(p.milestones.map(m=>m.label+(m.weight?' '+m.weight+'%':'')).join('\n'))}</div></div>
+   <p>权重可留空。每行末尾加空格和权重，合计 100 才显示百分比。改名后的阶段需重新确认。设置保存在当前客户端。</p>
+   <p role="alert" class="focus-error"></p><div>${action('save','保存事项')}${action('cancel','取消')}${plan?action('remove','取消关注',p.id):''}</div></form>`;
+ }else if(item&&plan){
+   const milestones=plan.milestones.map((m,i)=>`<label class="focus-check"><input type="checkbox" data-step="${i}" ${m.done?'checked':''}> ${esc(m.label)}${m.weight?' · '+m.weight+'%':''}</label>`).join('');
+   const receipts=item.runs.map(r=>`<button type="button" class="focus-source" data-action="wall-open-detail" data-run="${esc(r.id)}"><span>${esc(r.title||r.code)}</span><small>${esc(matterReceiptLabel(r)||'查看原票')} ›</small></button>`).join('');
+   content=bar(back,action('edit','编辑',plan.id))+`<div class="focus-box"><h2>${esc(plan.name)}</h2>
+   <strong>当前阶段 · ${esc(item.stage)}</strong>${stageMeter(item,true)}
+   ${matterDecision(item)}<p>${esc(item.summary)}</p><p>下一步 · ${esc(item.next||'待安排')}</p>
+   ${milestones?'<h3>里程碑</h3><p>勾选只更新本机进度，不签收小票。</p>'+milestones:''}
+   ${snapshotPanel(plan,item)}
+   <h3>关联小票</h3>${receipts||'<p>暂无匹配的小票。</p>'}</div>`;
+ }else{
+   content=bar('事项进度',action('new','＋ 关注事项'))+
+   (items.length?renderMatterProgress(items,narrow):'<p>添加你想跟踪的目标，用标题关键词关联小票。</p>')+
+   '<p class="focus-caption">按里程碑记录进度，点开事项可调整阶段、查看原票。</p>';
+ }
+ return `<section class="focus-panel ${narrow?'compact':''}"><div class="focus-inner">${content}</div></section>`;
+}
+function saveFocus(list) {
+ try{localStorage.setItem(focusKey,JSON.stringify(list));focusPlans=list;return true}
+ catch{const el=$('.focus-error');if(el)el.textContent='本机存储不可用，未保存。';return false}
+}
+function handleFocus(action,el) {
+ if(action==='matter-brief'){
+   const plan=focusPlans.find(p=>p.id===focusId);
+   if(!plan||plan.id!==el.dataset.matter)return;
+   const key=snapKey(plan), s=focusSnaps.get(key);
+   if(isCurrentSnapshot(s)&&s.snapshot){focusSnaps.set(key,{...s,expanded:!s.expanded});renderAll()}
+   return;
+ }
+ if(action==='matter-snap-read'||action==='matter-snap-prev'||action==='matter-snap-save'){
+   runFocusSnap(action,el.dataset.matter||focusId);return;
+ }
+ if(action==='matter-open'){
+   const item=focusItems().find(x=>x.id===el.dataset.matter);
+   if(item)try{localStorage.setItem('raya.matter.view.'+item.id,JSON.stringify(item.fingerprint))}catch{}
+ }
+ if(action==='matter-queue'){focusQueue=!focusQueue;editingMatter=false;focusId='';renderAll();return}
+ if(action==='matter-save'){
+   const form=$('#focusEditor'),data=new FormData(form),value=k=>String(data.get(k)||'').trim();
+   const old=focusPlans.find(p=>p.id===focusId), error=msg=>{form.querySelector('.focus-error').textContent=msg};
+   const name=value('name'),workspaceId=value('workspaceId'),patterns=[...new Set(value('patterns').split(/[,，]/).map(x=>x.trim()).filter(Boolean))];
+   if(!name||!workspaceId||!patterns.length)return error('请填写事项名称、工作区和关键词。');
+   if(focusPlans.some(p=>p!==old&&p.workspaceId===workspaceId&&(p.name===name||p.patterns.some(s=>patterns.some(v=>s.toLowerCase()===v.toLowerCase())))))return error('同一工作区已有同名事项或相同关键词。');
+   const lines=$('#focusStages').innerText.trim();
+   if(lines.length>1600)return error('里程碑请控制在 1600 字以内。');
+   const milestones=lines.split(/\n/).map(v=>v.trim()).filter(Boolean).map(v=>{
+     const match=v.match(/^(.+?)\s+(\d+)%?$/);
+     const label=(match?match[1]:v).trim();
+     return {label,weight:match?Number(match[2]):0,done:!!old?.milestones.find(m=>m.label===label)?.done};
+   });
+   if(new Set(milestones.map(m=>m.label)).size!==milestones.length)return error('里程碑名称请勿重复。');
+   if(milestones.some(m=>m.weight)&&(!milestones.every(m=>m.weight>0)||milestones.reduce((a,m)=>a+m.weight,0)!==100))return error('各项权重须大于零且合计 100，或全部留空。');
+   const p={id:old?.id||'local-'+Date.now(),name,workspaceId,patterns,milestones,runIds:old?.workspaceId===workspaceId?old.runIds:[],summary:value('summary'),next:value('next')};
+   if(!saveFocus(old?focusPlans.map(x=>x===old?p:x):[...focusPlans,p]))return;
+   focusId=p.id;editingMatter=false;
+ }else if(action==='matter-remove'){
+   if(!saveFocus(focusPlans.filter(p=>p.id!==focusId)))return;
+   focusId='';editingMatter=false;
+ }else if(action==='matter-cancel'){editingMatter=false}
+ else {editingMatter=action==='matter-edit'||action==='matter-new';focusId=el.dataset.matter||''}
+ if(state.layoutMode==='wide')state.viewLayer='matters';
+ state.wallOpen=false;state.drawerMode=null;
+ const plan=focusPlans.find(p=>p.id===focusId);
+ if(plan&&(action==='matter-open'||(action==='matter-save'&&!focusSnaps.has(snapKey(plan))))){
+   runFocusSnap('matter-snap-read',focusId);
+ }
+ renderAll();
+}
+document.addEventListener('change',e=>{
+ if(!e.target.matches('.focus-check input[data-step]'))return;
+ const i=Number(e.target.dataset.step);
+ if(!saveFocus(focusPlans.map(p=>p.id!==focusId?p:{...p,milestones:p.milestones.map((m,j)=>i===j?{...m,done:e.target.checked}:m)})))e.target.checked=!e.target.checked;
+ renderAll();
+});
+document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.preventDefault();handleFocus('matter-save',e.target)}});
+
       function renderOverview() {
         const pulse = state.overview?.pulse || FALLBACK_OVERVIEW.pulse;
         const agentLoads = state.overview?.agentLoads || FALLBACK_OVERVIEW.agentLoads;
@@ -9360,54 +10598,12 @@
       }
 
       // ===== LAYER 2: SINGLE-PROJECT RECEIPT CANVAS =====
-      function renderProjectDagBar(dag) {
-        if (!dag || !Array.isArray(dag.stages) || dag.stages.length === 0) return '';
-        const prog = dag.progress || {};
-        const progressLabel = prog.label || `验收进度 ${Number(prog.accepted || 0)}/${Number(prog.total || dag.stages.length)}`;
-
-        const stagesHtml = dag.stages.map((st, idx) => {
-          const status = String(st.status || 'pending').toLowerCase();
-          const waitingCount = Array.isArray(st.waitingOn) ? st.waitingOn.length : 0;
-          const waitTip = formatWaitingOnTitle(st.waitingOn);
-          let stCls = 'dag-st-pending';
-          let prefix = '';
-          let suffix = '';
-          if (status === 'accepted') {
-            stCls = 'dag-st-accepted';
-            suffix = ' ✓';
-          } else if (status === 'running') {
-            stCls = 'dag-st-running';
-            prefix = '<span class="dag-dot-run"></span>';
-          } else if (status === 'blocked') {
-            stCls = 'dag-st-blocked';
-            suffix = ' · 阻塞';
-          } else if (status === 'needs_review') {
-            stCls = 'dag-st-review';
-            suffix = ' · 需复核';
-          } else if (status === 'ready') {
-            stCls = 'dag-st-ready';
-          } else if (waitingCount > 0) {
-            suffix = ` <span class="dag-wait-tag">等 ${waitingCount} 项</span>`;
-          }
-          const verTag = st.outputVersion ? ` <span class="mono" style="font-size:10px;opacity:0.85;">@${esc(st.outputVersion)}</span>` : '';
-          const tipParts = [
-            st.title || st.id,
-            st.assignee ? `负责：${st.assignee}` : '',
-            waitTip,
-            st.currentRunId ? '点击定位对应小票' : '尚未生成执行小票'
-          ].filter(Boolean);
-          const arrow = idx > 0 ? '<span class="dag-arrow">→</span>' : '';
-          return `${arrow}<button type="button" class="dag-stage ${stCls}" data-action="focus-dag-stage" data-run="${esc(st.currentRunId || '')}" data-title="${esc(st.title || st.id || '')}" title="${esc(tipParts.join(' · '))}">${prefix}<span>${esc(st.title || st.id)}</span>${suffix}${verTag}</button>`;
-        }).join('');
-
-        return `
-          <div class="dag-bar" aria-label="项目阶段依赖进度">
-            <span class="dag-progress mono">${esc(progressLabel)}</span>
-            ${stagesHtml}
-          </div>
-        `;
-      }
-
+      const FOLDED_OLD_RECEIPT_IDS = new Set([
+        'ctrun-flow-46ec2da56e0a61f89153438ccaae5e88eecc',
+        'ctrun-flow-fa8830b1c2f3a4965bd1a67af62f30a878c6',
+        'ctrun-flow-5f5248b981ff1f4605e828543a0c7fa61d53',
+      ]);
+      let oldReceiptGroupOpen = false;
       function renderProjectCanvas() {
         const ws = getWorkspaceById(state.activeProjectId);
         const runs = state.runs
@@ -9429,15 +10625,22 @@
         const statusLabel = status === 'run'
           ? projectBlueLabel(visibleStates.filter(([, st]) => st === 'running').length,
             visibleStates.filter(([, st]) => st === 'pending').length)
-          : '已验收 ' + visible.length + ' 张';
+          : '已通过 ' + visible.length + ' 张';
         const statusHtml = status ? `
           <div class="project-status-strip">
             <span class="mini-dot ${status}" aria-hidden="true"></span>
             <span role="status">${statusLabel} · 当前共 ${runs.length} 张小票</span>
             <button type="button" class="ctrl-btn" data-action="clear-project-status">清除筛选</button>
           </div>` : '';
-        const trackHtml = visible.length
-          ? `<div class="receipt-track" id="receiptTrack">${visible.map((r) => renderReceiptCard(r)).join('')}</div>`
+        const oldRuns = runs.filter(r => FOLDED_OLD_RECEIPT_IDS.has(r.id));
+        const visibleOld = visible.filter(r => FOLDED_OLD_RECEIPT_IDS.has(r.id));
+        const mainRuns = visible.filter(r => !FOLDED_OLD_RECEIPT_IDS.has(r.id));
+        const oldToggle = oldRuns.length ? `<button type="button" class="ctrl-btn" data-action="toggle-folded-old-receipts" aria-expanded="${oldReceiptGroupOpen}" aria-controls="foldedOldReceipts">旧票（${oldRuns.length}） · ${oldReceiptGroupOpen ? '收起' : '展开'}</button>` : '';
+        const renderedOld = oldReceiptGroupOpen && visibleOld.length
+          ? `<section id="foldedOldReceipts" class="folded-old-receipts-group" aria-label="旧票">${visibleOld.map(r => renderReceiptCard(r)).join('')}</section>`
+          : oldToggle ? '<div id="foldedOldReceipts" hidden></div>' : '';
+        const trackHtml = mainRuns.length || visibleOld.length
+          ? `<div class="receipt-track" id="receiptTrack" data-project-id="${esc(ws.id)}">${renderedOld}${mainRuns.map(r => renderReceiptCard(r)).join('')}</div>`
           : status
             ? `<div class="empty-canvas">没有符合当前筛选的小票。</div>`
             : `
@@ -9463,12 +10666,14 @@
               </div>
             </div>
             <div class="project-bar-right">
+              ${oldToggle}
               <button class="ctrl-btn" data-action="scroll-cards" data-dir="-1">◀ 上一张</button>
               <button class="ctrl-btn" data-action="scroll-cards" data-dir="1">下一张 ▶</button>
             </div>
           </div>
           ${statusHtml}
           ${trackHtml}
+          ${!mainRuns.length && !visibleOld.length ? renderedOld : ''}
         `;
       }
 
@@ -9610,7 +10815,7 @@
             if (!counts) return '';
             const total = tone === 'run' ? counts.running + counts.pending : counts.ok;
             if (!total) return '';
-            const label = tone === 'run' ? projectBlueLabel(counts.running, counts.pending) : '已验收 ' + total + ' 张';
+            const label = tone === 'run' ? projectBlueLabel(counts.running, counts.pending) : '已通过 ' + total + ' 张';
             return `<button type="button" class="nav-status-btn ${tone}" data-action="set-project-status"
               data-project="${esc(ws.id)}" data-tone="${tone}"
               aria-label="${esc(ws.name + '：' + label)}" title="${label}"
@@ -9635,7 +10840,8 @@
         }).join('');
 
         let canvasContent = '';
-        if (state.viewLayer === 'overview') canvasContent = renderOverview();
+        if (state.viewLayer === 'matters') canvasContent = focusPanel(false);
+        else if (state.viewLayer === 'overview') canvasContent = renderOverview();
         else if (state.viewLayer === 'wiki') canvasContent = renderWikiView();
         else canvasContent = renderProjectCanvas();
 
@@ -9643,6 +10849,7 @@
           <div class="wide-layout">
             <aside class="sidebar">
               <div class="sidebar-scroll">
+                <button class="nav-item ${state.viewLayer==='matters'?'active':''}" data-action="matter-home"><span class="nav-name">事项进度</span></button>
                 <button class="nav-item ${state.viewLayer === 'overview' ? 'active' : ''}" data-action="goto-overview">
                   <span class="nav-name">✦ 全局总览</span>
                   <span class="mono" style="font-size:11px;color:var(--fg-muted);">${workspaces.length}</span>
@@ -9691,7 +10898,7 @@
               <div class="inbox-zero-orb">✓</div>
               <div style="font-size:14px;font-weight:700;color:var(--fg-primary);">全部处理完毕 · 后台静默运转中</div>
               <div style="font-size:11.5px;color:var(--fg-secondary);max-width:250px;line-height:1.55;">
-                当前无报错阻塞、无待拍板审批，也无待验收小票。新出现 P0 异常时将自动弹性蹦出提醒。
+                当前队列暂无小票。
               </div>
             </div>
           `;
@@ -9745,7 +10952,7 @@
           <div class="hud-stage">
             <div class="hud-hint-bg">
               <strong style="color:var(--fg-primary);display:block;margin-bottom:5px;">窄轨 HUD · 优先级动态队列</strong>
-              P0 报错/审批自动弹性蹦出抢占焦点，P1 待验收顺位接棒，P2 正常执行静默折叠在底部，撕票或拍板后自动切入下一单。
+              P0 报错与审批，P1 待验收，P2 正常执行。
             </div>
             <div class="hud-frame">
               <div class="hud-queue-header">
@@ -10366,9 +11573,20 @@
 
       function renderAll() {
         const focused = document.activeElement?.closest('[data-action="set-project-status"]');
+        const stageScrollSnapshot = captureStageScrollState(document, state);
         captureReceiptScrolls();
         renderTopbarSync();
-        $('#stage').innerHTML = state.layoutMode === 'wide' ? renderWideLayout() : renderHudLayout();
+        $('#focusToggle').textContent=focusQueue?'事项':'小票';
+        const current = $('.focus-panel');
+        const onBoard=state.layoutMode==='wide'?state.viewLayer==='matters':!focusQueue;
+        const keepForm=onBoard && editingMatter && !!$('#focusEditor') && current?.classList.contains('compact')===(state.layoutMode==='hud');
+        const oldScroll=current?.dataset.page===(focusId||'home')?current.scrollTop:0;
+        if(!keepForm){
+          $('#stage').innerHTML = state.layoutMode === 'wide' ? renderWideLayout() : focusQueue ? renderHudLayout() : focusPanel(true);
+          restoreStageScrollState(document, state, stageScrollSnapshot);
+          const panel=$('.focus-panel');
+          if(panel){panel.dataset.page=focusId||'home';panel.scrollTop=oldScroll;}
+        }
         renderReceiptWall();
         renderDrawer();
         syncReceiptScrollAndRails();
@@ -10398,6 +11616,20 @@
       }, true);
 
       // ===== Event Delegation =====
+      document.addEventListener('change',async (e)=>{
+        const el=e.target;if(!el?.matches?.('input[data-rf-delegate-proof]'))return;
+        const file=el.files?.[0],runId=el.dataset.rfDelegateProof;el.value='';
+        if(!file||!state.connected)return;
+        try{
+          if(file.size>4096)throw new Error();
+          const packet=JSON.parse(await file.text());
+          if(packet?.grant?.rootRunId!==runId)throw new Error();
+          const r=await fetch(API_BASE+'/api/v6/control-tower/runs/'+encodeURIComponent(runId)+'/delegated-read',{
+            method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(packet)});
+          if(!r.ok||!(await r.json()).ok)throw new Error();
+          showToast('Dot 已代查收。未代签，未归档。');await fetchControlTowerData();
+        }catch{showToast('未确认代查收。请刷新小票并核对凭证，没有自动重试。')}
+      });
       document.addEventListener('click', (e) => {
         if (state.wikiDomainMenuOpen && !e.target.closest('.wiki-domain-more-wrap')) {
           state.wikiDomainMenuOpen = false;
@@ -10434,6 +11666,7 @@
         if (!actEl) return;
         const action = actEl.dataset.action;
 
+        if (action.startsWith('matter-')){ handleFocus(action,actEl);return; }
         if (action === 'goto-overview') {
           state.viewLayer = 'overview';
           state.drawerMode = null;
@@ -10487,6 +11720,12 @@
           openWikiPage(actEl.dataset.path, actEl.dataset.label);
           return;
         }
+        if (action === 'toggle-folded-old-receipts') {
+          oldReceiptGroupOpen = !oldReceiptGroupOpen;
+          renderAll();
+          $('#stage [data-action="toggle-folded-old-receipts"]')?.focus({preventScroll:true});
+          return;
+        }
         if (action === 'clear-project-status') {
           state.projectStatusFilter = '';
           renderAll();
@@ -10494,6 +11733,7 @@
           return;
         }
         if (action === 'enter-project' || action === 'set-project-status') {
+          captureStageScrollState(document, state);
           const project = String(actEl.dataset.project || '02');
           const tone = actEl.dataset.tone;
           const sameFilter = project === state.activeProjectId && state.viewLayer === 'project' &&
@@ -10506,10 +11746,6 @@
           state.drawerMode = null;
           renderAll();
           fetchProjectDag(state.activeProjectId);
-          return;
-        }
-        if (action === 'focus-dag-stage') {
-          focusReceiptByRunId(actEl.dataset.run, actEl.dataset.title);
           return;
         }
         if (action === 'set-filter') {
@@ -10746,6 +11982,53 @@
         }
         if (action === 'followup') {
           openFollowupModal(actEl.dataset.runId || actEl.dataset.run);
+          return;
+        }
+        if (action === 'retry-dsh-review' || action === 'new-dsh-review') {
+          e.stopPropagation();
+          actEl.disabled = true;
+          const url=API_BASE+'/api/v6/control-tower/runs/'+encodeURIComponent(actEl.dataset.run)+'/followup';
+          void (async()=>{
+          try {
+            const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'review',reviewAssignmentId:actEl.dataset.assignment,replaceUnknown:action==='new-dsh-review'})});
+            const body=await res.json().catch(()=>null);
+            if(!res.ok||!body?.ok)showToast(body?.error || '未确认重试结果，请刷新原票核对');
+            else showToast('已重新分配验收 · 等待开测回执');
+            await fetchControlTowerData();
+          } catch { showToast('重试响应未确认，请刷新原票核对；不会自动重发。'); }
+          finally { actEl.disabled = false; }
+          })();
+          return;
+        }
+        if (action === 'local-closeout') {
+          e.stopPropagation();
+          const runId = actEl.dataset.run;
+          if (!runId || actEl.disabled) return;
+          actEl.disabled = true;
+          (async () => {
+            try {
+              const res = await fetch(`${API_BASE}/api/v6/control-tower/runs/${encodeURIComponent(runId)}/technical-closeout`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  source: 'local_desktop_owner',
+                  commander: 'Owner',
+                  summary: '本机桌面确认交付已验收',
+                }),
+              });
+              const body = await res.json().catch(() => null);
+              if (!res.ok || !body?.ok) {
+                showToast((body && body.error) || `确认验收失败（HTTP ${res.status}）`);
+              } else {
+                showToast('✓ 已确认验收，现可撕下归档');
+              }
+              await fetchControlTowerData();
+            } catch (err) {
+              showToast(`确认验收失败：${err?.message || '请确认服务状态'}`);
+            } finally {
+              actEl.disabled = false;
+            }
+          })();
           return;
         }
         if (action === 'tear-run') {
@@ -11006,6 +12289,7 @@
       }
 
       function closeDispatchModal() {
+        if ($('#dispatchOrdinaryWatchCode')) $('#dispatchOrdinaryWatchCode').value = '';
         if ($('#dispatchOrdinaryWatchHelp')) $('#dispatchOrdinaryWatchHelp').open = false;
         const backdrop = $('#dispatchBackdrop');
         if (!backdrop) return;
@@ -11023,6 +12307,15 @@
         const promptEl = $('#dispatchPrompt');
         const prompt = (promptEl && (promptEl.innerText || promptEl.textContent || '').trim()) || '';
         const openNative = Boolean($('#dispatchOpenNative') && $('#dispatchOpenNative').checked);
+        const watchCode = ($('#dispatchOrdinaryWatchCode')?.value || '').trim();
+        if (watchCode && (!/^ow-[a-f0-9]{32}$/.test(watchCode) ||
+            dispatchModalState.wsMode!=='existing'||wsId!=='02'||normalizeAgent(dispatchModalState.agent)!=='Gemini'||
+            dispatchModalState.writeScope!=='read-only'||openNative||!title||!prompt)) {
+          showDispatchBanner('未派发', '试点需要有效授权码，以及匹配的 02、Gemini、只读、标题和任务书。请勿同时唤起原生端。', true);
+          return;
+        }
+
+
         if (dispatchModalState.wsMode === 'new' && !newFolderName) {
           showDispatchBanner('尚未提交', '请输入新项目文件夹名', true);
           if ($('#dispatchNewFolder')) $('#dispatchNewFolder').focus();
@@ -11045,20 +12338,19 @@
         if (tip) tip.textContent = `正在向 ${dispatchModalState.agent} 派发任务...`;
 
         try {
-          const res = await fetch('/api/v6/control-tower/dispatch', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              workspaceId: dispatchModalState.wsMode === 'existing' ? wsId : '',
-              newFolderName: dispatchModalState.wsMode === 'new' ? newFolderName : '',
-              agent: dispatchModalState.agent,
-              issuer: 'Ramon',
-              issuerSource: 'raya-app-manual',
-              title,
-              prompt,
-              writeScope: dispatchModalState.writeScope,
-              openNative
-            })
+          const body = watchCode ? {
+            ordinaryWatchIntent: watchCode, workspaceId: wsId, agent: 'Gemini', title, prompt,
+            writeScope: 'read-only', openNative: false
+          } : {
+            workspaceId: dispatchModalState.wsMode === 'existing' ? wsId : '',
+            newFolderName: dispatchModalState.wsMode === 'new' ? newFolderName : '',
+            agent: dispatchModalState.agent, issuer: 'Owner', issuerSource: 'raya-app-manual',
+            title, prompt, writeScope: dispatchModalState.writeScope, openNative
+          };
+          const pending = watchCode ? null : await retainManagedDispatchRequest('dispatch', body);
+          if (pending) body.requestId = pending.key;
+          const res = await fetch(watchCode ? '/api/v6/control-tower/ordinary-watch-dispatch' : '/api/v6/control-tower/dispatch', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
           });
           const data = await res.json().catch(() => null);
           if (!res.ok || data?.ok !== true) {
@@ -11069,14 +12361,18 @@
             return;
           }
 
+          if (data.runId) pending?.confirmed();
           if ($('#dispatchTitle')) $('#dispatchTitle').value = '';
           if (promptEl) promptEl.textContent = '';
           if ($('#dispatchNewFolder')) $('#dispatchNewFolder').value = '';
           if ($('#dispatchOpenNative')) $('#dispatchOpenNative').checked = false;
-          submittedRunId = data.runId;
+          if ($('#dispatchOrdinaryWatchCode')) $('#dispatchOrdinaryWatchCode').value = '';
+          submittedRunId = data.parentRunId || data.runId;
           closeDispatchModal();
-          const summary = [data.agent, title, openNative ? '已尝试唤起原生端' : ''];
-          showDispatchBanner('✓ 任务已提交', summary.filter(Boolean).join(' · '));
+          const replayed=data.a03Intent?.replayed===true;
+          const number=submittedRunId?'#R-'+String(submittedRunId).slice(-6).toUpperCase():'';
+          const summary = [number, data.agent, title, openNative && !replayed ? '已尝试唤起原生端' : ''];
+          showDispatchBanner(replayed ? '✓ 已确认原小票' : '✓ 任务已提交', summary.filter(Boolean).join(' · '));
           await fetchControlTowerData({ isSseUpdate: false });
         } catch (err) {
           const msg = ((err && err.message) || '网络异常') + '，请先核对小票再重试';
@@ -11232,7 +12528,12 @@
       }
 
       function ordinaryTechnicalFollowup(run) {
-        return false;
+        return run?.receiptFlow?.entryMode==='ordinary-technical-ui-v1'||(run?.receiptFlow?.entryMode==='local-receipt-v2'&&(run.receiptFlow.headerPhase==='returned'||run.receiptFlow.nodes?.some(n=>n.canRetryUnsent)));
+      }
+      function pendingReceiptReview(run) {
+        const rf=run?.receiptFlow;
+        if(rf?.entryMode!=='local-receipt-v2'||!['delivered_pending_review','testing'].includes(rf.headerPhase))return null;
+        return [...(rf.nodes||[])].reverse().find(n=>n.phase==='review_assigned'&&n.currentForAssignment)||null;
       }
       function openFollowupModal(runId) {
         const run = findFollowupTargetRun(runId);
@@ -11245,6 +12546,9 @@
         followupModalState.open = true;
         followupModalState.submitting = false;
         followupModalState.runId = String(run.id);
+        const review=pendingReceiptReview(run);
+        followupModalState.reviewTarget=review;
+        const canReview=review&&(review.reviewRetryAvailable||review.reviewNewAssignmentAvailable);
         const controlled=ordinaryTechnicalFollowup(run);
         setFollowupScope(controlled?'read-only':'workspace-write');
         setFollowupError('');
@@ -11263,7 +12567,25 @@
         backdrop.classList.add('open');
         backdrop.setAttribute('aria-hidden', 'false');
         const promptEl = $('#followupPrompt');
-        if (promptEl) setTimeout(() => promptEl.focus(), 20);
+        const options=$('#followupModal .dispatch-options-row');
+        if(options)options.hidden=Boolean(review);
+        if(promptEl){
+          promptEl.contentEditable=review?'false':'true';
+          if(review)promptEl.textContent=review.reviewNewAssignmentAvailable?
+            '新分配 DSH 验收：保留原 Gemini 交付和原验收标准，不重派开发。旧验收状态仍未知，可能重复产生验收用量；旧记录保留。':
+            review.reviewRetryAvailable?'重试 DSH 验收：保留原交付和标准，不重派开发。':
+            '本轮验收已在执行或连接中。请查看原票最新记录，不重复派发。';
+          else if(followupModalState.previousReview)promptEl.textContent='';
+          if(!review)setTimeout(()=>promptEl.focus(),20);
+        }
+        followupModalState.previousReview=Boolean(review);
+        if(review){
+          if(caption)caption.textContent='↳ 原票续发验收 · 保留原交付';
+          const bar=$('#followupContextBar');
+          if(bar)bar.innerHTML='<span class="run-code mono">'+escHtml(run.code||run.id)+'</span><span>DSH · 验收角色</span>';
+          if(tipEl)tipEl.textContent=canReview?'验收记录追加原票，收到真实回执才更新为正在验收或验收结论。':'正在等待原生回执，不会创建开发分支。';
+          if(submitBtn){submitBtn.disabled=!canReview;submitBtn.textContent=review.reviewNewAssignmentAvailable?'确认新分配验收':'重试本轮验收';}
+        }
       }
 
       function closeFollowupModal() {
@@ -11279,14 +12601,31 @@
         if (followupModalState.submitting || !followupModalState.runId) return;
         const promptEl = $('#followupPrompt');
         const prompt = (promptEl?.innerText || '').trim();
-        if (!prompt) {
+        if (!prompt && !followupModalState.reviewTarget) {
           setFollowupError('请输入要续发的指令内容');
           if (promptEl) promptEl.focus();
           return;
         }
         const run = findFollowupTargetRun(followupModalState.runId);
         const codeLabel = run?.code || followupModalState.runId;
+        const review=followupModalState.reviewTarget;
+        if(review&&!(review.reviewRetryAvailable||review.reviewNewAssignmentAvailable))return;
         const openNative = Boolean($('#followupOpenNative')?.checked);
+        const controlled=ordinaryTechnicalFollowup(run);
+        let returned=null;
+        if(controlled){
+          const flow=run.receiptFlow;
+          const returns=(flow.nodes||[]).filter(n=>n.phase==='review_returned'&&n.currentForWorkItem===true&&n.eventId&&!n.causedReworkRunId);
+          if((flow.bindingState==='verified'||flow.entryMode==='local-receipt-v2')&&flow.headerPhase==='returned'&&returns.length===1)returned=returns[0];
+          if(flow.entryMode==='local-receipt-v2'&&flow.headerPhase==='blocked'){
+            const retry=flow.nodes.filter(n=>n.canRetryUnsent)
+            if(retry.length===1)returned=retry[0]
+          }
+          if(!returned||followupModalState.writeScope!=='read-only'||openNative){
+            setFollowupError('须先有当前版本的正式退回，返工仅只读且不唤起原生端。未派发。');
+            return;
+          }
+        }
         const btn = $('#followupSubmitBtn');
         const tipEl = $('#followupStatusTip');
 
@@ -11299,8 +12638,14 @@
         if (tipEl) tipEl.textContent = `正在向 ${codeLabel} 原地续发指令…`;
 
         try {
-          const res = await fetch(`${API_BASE}/api/v6/control-tower/runs/${encodeURIComponent(followupModalState.runId)}/followup`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({prompt,writeScope:followupModalState.writeScope,openNative})
+          const target=controlled&&!review?'/api/v6/control-tower/dispatch':`${API_BASE}/api/v6/control-tower/runs/${encodeURIComponent(followupModalState.runId)}/followup`;
+          const body=review?{role:'review',reviewAssignmentId:review.assignmentId,replaceUnknown:Boolean(review.reviewNewAssignmentAvailable)}:controlled?{workspaceId:'02',agent:'Gemini',prompt,writeScope:'read-only',openNative:false,
+            title:`返工 · ${run.title||codeLabel}`.slice(0,80),...(run.receiptFlow.entryMode==='ordinary-technical-ui-v1'?{technicalReviewRequired:true}:{}),
+            parentRunId:followupModalState.runId,reworkOfEventId:returned.eventId,
+            ...(run.receiptFlow.entryMode==='local-receipt-v2'?{requestId:'rework-'+returned.eventId}:{})}:
+            {role:'execution',prompt,writeScope:followupModalState.writeScope,openNative};
+          const res = await fetch(target, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
           });
           let data = null;
           try {
@@ -11320,7 +12665,7 @@
             state.wallDetailRunId = null;
             state.drawerMode = null;
           }
-          showToast(controlled?`↳ 已向 ${codeLabel} 提交同票返工，待原生接单`:`↳ 已向 ${codeLabel} 原地续发指令`);
+          showToast(review?`↳ ${codeLabel} 已新分配验收，等待真实回执`:controlled?`↳ 已向 ${codeLabel} 提交同票返工，待原生接单`:`↳ 已向 ${codeLabel} 原地续发指令`);
           await fetchControlTowerData({ isSseUpdate: false });
         } catch (err) {
           setFollowupError(`网络异常：${err?.message || '请确认 8790 服务在线'}`);

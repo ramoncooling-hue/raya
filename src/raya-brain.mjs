@@ -378,8 +378,8 @@ export class RayaBrain {
       const shortName = String(ws.name || '').replace(/^\d+-/, '').trim()
       if (shortName.length >= 2 && raw.includes(shortName)) return ws.id
     }
-    if (/知识桥|路演|BP/i.test(raw)) return workspaces.find((w) => w.name.includes('知识桥'))?.id || '04'
-    if (/行业客户A|壳牌|EnterpriseAI|能源/i.test(raw)) return workspaces.find((w) => /壳牌|能源|EnterpriseAI/.test(w.name))?.id || '05'
+    if (/知识图谱桥|路演|BP/i.test(raw)) return workspaces.find((w) => w.name.includes('知识图谱桥'))?.id || '04'
+    if (/行业客户A|行业客户A|AICC|能源/i.test(raw)) return workspaces.find((w) => /行业客户A|能源|AICC/.test(w.name))?.id || '05'
     return fallbackWs || null
   }
 

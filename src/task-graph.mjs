@@ -1,3 +1,4 @@
+import {ensureA03IdentitySchema,a03RequestId,a03Hash,readA03Intent,commitA03Intent,a03IntentResult} from './store.mjs'
 // Raya 4.1 确定性任务图调度内核（SQLite 4 表 + 单事务幂等回执 + 版本波及复核）
 import crypto from 'node:crypto'
 
@@ -116,17 +117,21 @@ export class TaskGraph {
       CREATE INDEX IF NOT EXISTS idx_ct_runs_task ON ct_runs(task_id, created_at ASC);
       CREATE INDEX IF NOT EXISTS idx_ct_events_task ON ct_events(task_id, created_at ASC);
     `)
+    ensureA03IdentitySchema(this.db)
   }
 
   _inTransaction(fn) {
-    this.db.exec('BEGIN IMMEDIATE')
+    const nested = this.db.isTransaction === true
+    const savepoint = 'ct_graph_atomic_'+(this._txSerial=(this._txSerial||0)+1)
+    this.db.exec(nested?'SAVEPOINT '+savepoint:'BEGIN IMMEDIATE')
     try {
       const result = fn()
-      this.db.exec('COMMIT')
+      this.db.exec(nested?'RELEASE '+savepoint:'COMMIT')
       return result
     } catch (err) {
       try {
-        this.db.exec('ROLLBACK')
+        if(nested)this.db.exec('ROLLBACK TO '+savepoint+'; RELEASE '+savepoint)
+        else this.db.exec('ROLLBACK')
       } catch {
         // ignore rollback failure
       }
@@ -234,14 +239,17 @@ export class TaskGraph {
     return true
   }
 
-  submitPlan({ workspaceId, tasks = [], dependencies = [] } = {}) {
+  submitPlan({ workspaceId, tasks = [], dependencies = [], requestId = null, parentRunId, parentTaskId,
+    conversationId, convId, parentConversationId, issuer, issuerSource, issuer_source } = {}) {
     const wsId = String(workspaceId || '').trim()
+    const key = a03RequestId(requestId)
     if (!wsId) throw new Error('MISSING_WORKSPACE_ID')
     if (!Array.isArray(tasks)) throw new Error('INVALID_TASKS')
     if (!Array.isArray(dependencies)) throw new Error('INVALID_DEPENDENCIES')
 
     const normalizedTasks = tasks.map((t, idx) => {
-      const id = String(t.id || `ct-${wsId}-t${idx + 1}`).trim()
+      const id = String(t.id || (key ? `ct-${wsId}-a03-${a03Hash(key).slice(0,24)}-t${idx+1}` : `ct-${wsId}-t${idx + 1}`)).trim()
+      if (this.receiptFlowJournal?.tracks('',id)) throw new Error('FLOW_BOUND_TASK_IMMUTABLE')
       return {
         id,
         workspaceId: wsId,
@@ -294,6 +302,16 @@ export class TaskGraph {
     }
 
     const incomingEdges = [...edgeMap.values()]
+    const payload = key ? {
+      tasks:normalizedTasks.map(({dependsOn,...task})=>task),
+      edges:[...edgeMap.keys()].sort().map(k=>edgeMap.get(k)),
+      parentRunId:String(parentRunId||'').trim(),parentTaskId:String(parentTaskId||'').trim(),
+      conversationId:String(conversationId||convId||parentConversationId||'').trim(),
+      issuer:String(issuer||'').trim(),issuerSource:String(issuerSource||issuer_source||'').trim(),
+    } : null
+    return this._inTransaction(() => {
+    const claim = readA03Intent(this.db,'submit_plan',wsId,key,payload)
+    if (claim?.replayed) return a03IntentResult(claim,{ok:true,workspaceId:wsId,...claim.refs})
 
     // 合并本工作区既有任务与依赖进行全量 DFS 三色环路检测（发现环路直接抛错，绝不落库）
     const existingTasks = this.db
@@ -319,8 +337,7 @@ export class TaskGraph {
     }
 
     const now = new Date().toISOString()
-    return this._inTransaction(() => {
-      const selectExisting = this.db.prepare('SELECT id, status FROM ct_tasks WHERE id = ?')
+      const selectExisting = this.db.prepare('SELECT id, status, workspace_id FROM ct_tasks WHERE id = ?')
       const insertTask = this.db.prepare(`
         INSERT INTO ct_tasks (
           id, workspace_id, title, goal, assignee, status,
@@ -346,6 +363,7 @@ export class TaskGraph {
       for (const t of normalizedTasks) {
         const exists = selectExisting.get(t.id)
         if (exists) {
+          if (exists.workspace_id !== wsId) throw new Error('TASK_WORKSPACE_CONFLICT')
           updateTask.run(
             t.title,
             t.goal,
@@ -374,6 +392,13 @@ export class TaskGraph {
       }
 
       for (const e of incomingEdges) {
+        // Do not use a title or conflicting project reference as a parent.
+        // Preserve old dangling-dependency handling; the versioned interface
+        // requires both endpoints to be evidenced in the named workspace.
+        const from=selectExisting.get(e.taskId),to=selectExisting.get(e.dependsOnTaskId)
+        if (key && (!from||!to||from.workspace_id!==wsId||to.workspace_id!==wsId)) {
+          throw new Error('INVALID_A03_PLAN_DEPENDENCY')
+        }
         upsertDep.run(e.taskId, e.dependsOnTaskId, e.requiredArtifact, e.requiredVersion)
       }
 
@@ -393,18 +418,15 @@ export class TaskGraph {
         .all(wsId)
         .map((r) => r.id)
 
-      return {
-        ok: true,
-        workspaceId: wsId,
-        taskIds,
-        readyTaskIds,
-      }
+      return commitA03Intent(this.db,claim,{ok:true,workspaceId:wsId,taskIds,readyTaskIds},{taskIds,readyTaskIds})
     })
   }
 
-  startOrDispatchRun({ taskId, agent, sessionRef = '', runId = '' } = {}) {
+  startOrDispatchRun({ taskId, agent, sessionRef = '', runId = '', requestId = null } = {}) {
     const tid = String(taskId || '').trim()
+    const key = a03RequestId(requestId)
     if (!tid) throw new Error('MISSING_TASK_ID')
+    if (this.receiptFlowJournal?.tracks('',tid)) throw new Error('FLOW_BOUND_TASK_IMMUTABLE')
 
     const now = new Date().toISOString()
     return this._inTransaction(() => {
@@ -412,7 +434,16 @@ export class TaskGraph {
       if (!taskRow) throw new Error('TASK_NOT_FOUND')
 
       const resolvedAgent = String(agent || taskRow.assignee || 'Gemini').trim()
-      const newRunId = String(runId || '').trim() || genId('ctrun')
+      const requestedRunId=String(runId||'').trim()
+      const claim=readA03Intent(this.db,'start_run',taskRow.workspace_id,key,{
+        taskId:tid,agent:resolvedAgent,sessionRef:String(sessionRef||''),requestedRunId
+      })
+      if (claim?.replayed) return a03IntentResult(claim,{
+        ok:true,task:this._hydrateTask(taskRow),
+        run:this._hydrateRun(this.db.prepare('SELECT * FROM ct_runs WHERE id=? AND task_id=?').get(claim.refs.runId,tid)),
+        supersededRunId:claim.refs.supersededRunId
+      })
+      const newRunId = requestedRunId || genId('ctrun')
 
       // 记录当前所有上游 output_version 快照
       const upstreamRows = this.db
@@ -464,14 +495,13 @@ export class TaskGraph {
         )
         .run(newRunId, resolvedAgent, now, tid)
 
+      this.db.prepare(`INSERT INTO ct_a03_attempt_ids(workspace_id,run_id,logical_task_id,attempt_id,
+          request_id,payload_hash,evidence_state) VALUES(?,?,?,?,?,?,'pending_group')`)
+        .run(taskRow.workspace_id,newRunId,tid,newRunId,claim?.requestId||null,claim?.payloadHash||null)
       const run = this._hydrateRun(this.db.prepare('SELECT * FROM ct_runs WHERE id = ?').get(newRunId))
       const task = this._hydrateTask(this.db.prepare('SELECT * FROM ct_tasks WHERE id = ?').get(tid))
-      return {
-        ok: true,
-        run,
-        task,
-        supersededRunId: oldRunId,
-      }
+      return commitA03Intent(this.db,claim,{ok:true,task,run,supersededRunId:oldRunId},
+        {runId:newRunId,taskId:tid,supersededRunId:oldRunId})
     })
   }
 
@@ -542,11 +572,14 @@ export class TaskGraph {
       }
     }
 
+    if (activeRunRow?.id) this.db.prepare(`UPDATE ct_a03_attempt_ids SET output_version=?
+       WHERE workspace_id=? AND logical_task_id=? AND run_id=?`)
+       .run(nextVersion,taskRow.workspace_id,taskRow.id,activeRunRow.id)
     return { unlockedTaskIds, affectedReviewTaskIds, outputVersion: nextVersion }
   }
 
   recordEvent({
-    eventId,
+    eventId, requestId = null,
     runId = null,
     taskId = null,
     type,
@@ -562,7 +595,9 @@ export class TaskGraph {
     if (!VALID_EVENT_TYPES.has(evType)) {
       throw new Error(`INVALID_EVENT_TYPE:${evType}`)
     }
-    const evId = String(eventId || '').trim() || genId('ctev')
+    const requestedEventId=String(eventId||'').trim()
+    const evId = requestedEventId || genId('ctev')
+    const key = a03RequestId(requestId)
     const cleanRunId = runId ? String(runId).trim() : null
     const cleanArtifacts = Array.isArray(artifacts) ? artifacts.map(String).filter(Boolean) : []
     const cleanSummary = String(summary || '')
@@ -573,7 +608,7 @@ export class TaskGraph {
     return this._inTransaction(() => {
       // 1. 幂等去重
       const dup = this.db.prepare('SELECT event_id FROM ct_events WHERE event_id = ?').get(evId)
-      if (dup) {
+      if (dup && !key) {
         return { ok: true, deduplicated: true, eventId: evId }
       }
 
@@ -590,6 +625,23 @@ export class TaskGraph {
 
       const taskRow = this.db.prepare('SELECT * FROM ct_tasks WHERE id = ?').get(resolvedTaskId)
       if (!taskRow) throw new Error('TASK_NOT_FOUND')
+      if (key && cleanRunId && explicitRunRow?.task_id !== taskRow.id) throw new Error('INVALID_A03_EVENT_RUN')
+      const claim = readA03Intent(this.db,'record_event',taskRow.workspace_id,key,{
+        requestedEventId,runId:cleanRunId,taskId:taskRow.id,type:evType,blockId:String(blockId||''),
+        summary:cleanSummary,decision:cleanDecision,artifacts:cleanArtifacts,source:cleanSource,
+        outputRef:String(outputRef||'').trim(),outputVersion:String(outputVersion||'').trim(),
+      })
+      if (claim?.replayed) return a03IntentResult(claim,{ok:true,deduplicated:true,...claim.refs})
+      if (key && dup) throw new Error('A03_EVENT_ID_ALREADY_RECORDED')
+      const committed = result=>commitA03Intent(this.db,claim,result,{
+        eventId:result.eventId,taskId:taskRow.id,runId:result.run?.id||result.runId||null,
+        ...(result.staleRunIgnored?{staleRunIgnored:true}:{})
+      })
+
+      // Generic events never authorize formal sign-off for an enrolled workflow.
+      if (evType === 'accepted' && this.receiptFlowJournal?.tracks(cleanRunId || taskRow.current_run_id, taskRow.id)) {
+        throw new Error('FLOW_BUSINESS_AUTHORITY_REQUIRED')
+      }
 
       // 3. 防旧执行/迟到回执污染
       if (cleanRunId) {
@@ -616,13 +668,7 @@ export class TaskGraph {
               cleanSource,
               now,
             )
-          return {
-            ok: true,
-            staleRunIgnored: true,
-            eventId: evId,
-            taskId: taskRow.id,
-            runId: cleanRunId,
-          }
+          return committed({ok:true,staleRunIgnored:true,eventId:evId,taskId:taskRow.id,runId:cleanRunId})
         }
       }
 
@@ -787,16 +833,71 @@ export class TaskGraph {
         ? this._hydrateRun(this.db.prepare('SELECT * FROM ct_runs WHERE id = ?').get(activeRunId))
         : null
 
-      return {
-        ok: true,
-        eventId: evId,
-        task: updatedTask,
-        run: updatedRun,
-        unlockedTaskIds,
-        affectedReviewTaskIds,
-      }
+      return committed({ok:true,eventId:evId,task:updatedTask,run:updatedRun,unlockedTaskIds,affectedReviewTaskIds})
     })
   }
+
+  // Product identity read API. A legacy row without evidence is deliberately
+  // not adopted; display callers can keep using the canonical old aliases.
+  getA03Identity({ workspaceId, runId } = {}) {
+    const ws=String(workspaceId||'').trim(),rid=String(runId||'').trim()
+    if (!ws||!rid) return null
+    const row=this.db.prepare(`SELECT a.id AS run_id,a.task_id,t.workspace_id,t.current_run_id,
+      i.logical_task_id,i.attempt_id,i.root_task_id,i.parent_run_id,i.parent_task_id,i.issuer,
+      i.issuer_source,i.request_id,i.payload_hash,i.output_version,i.evidence_state
+      FROM ct_runs a JOIN ct_tasks t ON t.id=a.task_id
+      LEFT JOIN ct_a03_attempt_ids i ON i.run_id=a.id AND i.workspace_id=t.workspace_id
+      WHERE a.id=? AND t.workspace_id=?`).get(rid,ws)
+    if(!row) return null
+    return {schemaVersion:1,workspaceId:ws,runId:row.run_id,logicalTaskId:row.logical_task_id||row.task_id,
+      attemptId:row.attempt_id||row.run_id,current:row.current_run_id===rid,
+      rootTaskId:row.root_task_id||null,parentRunId:row.parent_run_id||null,parentTaskId:row.parent_task_id||null,
+      issuer:row.issuer||null,issuerSource:row.issuer_source||null,requestId:row.request_id||null,
+      payloadHash:row.payload_hash||null,outputVersion:row.output_version||null,
+      identityEvidence:row.evidence_state||'legacy_unverified'}
+  }
+
+  getA03Request({ workspaceId, operation, requestId } = {}) {
+    const key=a03RequestId(requestId)
+    if(!key||!['submit_plan','start_run','record_event'].includes(operation))return null
+    const r=this.db.prepare(`SELECT workspace_id,payload_hash,result_refs FROM ct_a03_request_intents
+      WHERE operation=? AND workspace_id=? AND request_id=?`)
+      .get(operation,String(workspaceId||'').trim(),key)
+    return r?{schemaVersion:1,workspaceId:r.workspace_id,operation,requestId:key,payloadHash:r.payload_hash,
+      refs:JSON.parse(r.result_refs)}:null
+  }
+
+  bindA03DispatchGroup(workspaceId,runId,taskId) {
+    if(!this.db.isTransaction) throw new Error('A03_GROUP_TRANSACTION_REQUIRED')
+    const resolved=this.db.prepare(`SELECT g.*,i.evidence_state FROM ct_receipt_groups g
+      JOIN ct_a03_attempt_ids i ON i.workspace_id=g.workspace_id AND i.run_id=g.run_id
+        AND i.logical_task_id=g.task_id
+      WHERE g.workspace_id=? AND g.run_id=? AND g.task_id=?`).get(workspaceId,runId,taskId)
+    if(resolved?.evidence_state!=='pending_group') return false
+    const pRun=resolved.parent_run_id||null,pTask=resolved.parent_task_id||null
+    const isOriginal=(!pRun&&!pTask)||(pRun===runId&&(!pTask||pTask===taskId))
+    let root=isOriginal?taskId:null, boundParentRun=null, boundParentTask=null
+    if(!isOriginal && pRun && pRun!==runId){
+      const parent=this.getA03Identity({workspaceId,runId:pRun})
+      if(parent&&(!pTask||pTask===parent.logicalTaskId)){
+        boundParentRun=pRun;boundParentTask=parent.logicalTaskId
+        root=parent.rootTaskId
+        if(!root&&parent.identityEvidence==='legacy_unverified'){
+          const evidence=this.db.prepare(`SELECT task_id,run_id FROM ct_receipt_groups
+            WHERE workspace_id=? AND task_id=? AND run_id=?
+              AND COALESCE(parent_run_id,'') IN ('',run_id)
+              AND COALESCE(parent_task_id,'') IN ('',task_id)`).get(workspaceId,boundParentTask,pRun)
+          if(evidence)root=evidence.task_id
+        }
+      }
+    }
+    this.db.prepare(`UPDATE ct_a03_attempt_ids SET root_task_id=?,parent_run_id=?,parent_task_id=?,
+      issuer=?,issuer_source=?,evidence_state=? WHERE workspace_id=? AND run_id=? AND logical_task_id=?`)
+      .run(root,boundParentRun,boundParentTask,resolved.issuer||null,resolved.issuer_source||null,
+        root?'proven':'unverified_parent',workspaceId,runId,taskId)
+    return true
+  }
+
 
   getWorkspaceDag(workspaceId) {
     const wsId = String(workspaceId || '').trim()
@@ -946,7 +1047,7 @@ export class TaskGraph {
     }
   }
 
-  listAllTaskReceipts() {
+  listAllTaskReceipts({includeCancelledReceipt=null}={}) {
     const taskRows = this.db.prepare('SELECT * FROM ct_tasks ORDER BY updated_at DESC, rowid DESC').all()
     if (taskRows.length === 0) return []
     const runRows = this.db.prepare('SELECT * FROM ct_runs ORDER BY created_at ASC, rowid ASC').all()
@@ -972,7 +1073,8 @@ export class TaskGraph {
     for (const r of runRows) {
       const hr = this._hydrateRun(r)
       const task = taskMap.get(hr.taskId)
-      if (!task || task.status === 'cancelled') continue
+      if (!task || (task.status === 'cancelled' &&
+          (typeof includeCancelledReceipt!=='function'||includeCancelledReceipt(task,hr)!==true))) continue
       const runEvents = [...(eventsByRun.get(hr.id) || [])]
       if (task.currentRunId === hr.id) {
         for (const te of eventsByTaskNoRun.get(task.id) || []) {
