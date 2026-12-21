@@ -193,6 +193,17 @@
       --wall-lesson-edit-bg: #ffffff;
       --wall-lesson-edit-border: rgba(184, 74, 39, 0.42);
 
+      --heat-0: #eef2f7;
+      --heat-1: #dbeafe;
+      --heat-2: #93c5fd;
+      --heat-3: #3b82f6;
+      --heat-4: #1d4ed8;
+      --heat-cell-border: rgba(15, 23, 42, 0.08);
+      --heat-cell-hover: rgba(37, 99, 235, 0.45);
+      --heat-warn-bg: rgba(217, 119, 6, 0.12);
+      --heat-warn-ink: #b45309;
+      --heat-drawer-bg: #f8fafc;
+
       --ease: cubic-bezier(0.16, 1, 0.3, 1);
       --spring: cubic-bezier(0.22, 1.28, 0.36, 1);
       --t-fast: 160ms;
@@ -385,6 +396,17 @@
       --wall-lesson-tip-border: rgba(52, 211, 153, 0.28);
       --wall-lesson-edit-bg: #12151e;
       --wall-lesson-edit-border: rgba(243, 166, 124, 0.46);
+
+      --heat-0: rgba(148, 163, 184, 0.10);
+      --heat-1: rgba(59, 130, 246, 0.24);
+      --heat-2: rgba(59, 130, 246, 0.46);
+      --heat-3: rgba(59, 130, 246, 0.72);
+      --heat-4: #60a5fa;
+      --heat-cell-border: rgba(148, 163, 184, 0.16);
+      --heat-cell-hover: rgba(96, 165, 250, 0.65);
+      --heat-warn-bg: rgba(251, 191, 36, 0.14);
+      --heat-warn-ink: #fbbf24;
+      --heat-drawer-bg: rgba(22, 26, 36, 0.96);
 
       --ease: cubic-bezier(0.16, 1, 0.3, 1);
       --spring: cubic-bezier(0.22, 1.28, 0.36, 1);
@@ -5575,6 +5597,329 @@
 
 #focusStages{white-space:pre-wrap;min-height:110px;overflow-wrap:anywhere}
 .matter-summary,.focus-box p{white-space:pre-line}
+
+    /* ===== 15-Day Subproject Blue Heatmap ===== */
+    .heatmap-card {
+      background: var(--bg-paper);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-card);
+    }
+    .heatmap-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .heatmap-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .heatmap-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg-primary);
+    }
+    .heatmap-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .heatmap-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+    }
+    .heatmap-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--fg-secondary);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all var(--t-fast) var(--ease);
+    }
+    .heatmap-seg-btn:hover:not(:disabled) {
+      color: var(--fg-primary);
+      background: var(--bg-hover);
+    }
+    .heatmap-seg-btn.active {
+      background: var(--bg-paper);
+      color: var(--fg-primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+    .heatmap-seg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .heatmap-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--fg-muted);
+      padding-left: 4px;
+    }
+    .heatmap-legend-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      border: 1px solid var(--heat-cell-border);
+    }
+    .heatmap-lvl-0 { background: var(--heat-0); }
+    .heatmap-lvl-1 { background: var(--heat-1); }
+    .heatmap-lvl-2 { background: var(--heat-2); }
+    .heatmap-lvl-3 { background: var(--heat-3); }
+    .heatmap-lvl-4 { background: var(--heat-4); }
+    .heatmap-matrix {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .heatmap-grid-row {
+      display: grid;
+      grid-template-columns: 196px minmax(360px, 1fr) 96px;
+      align-items: center;
+      gap: 10px;
+      min-width: 680px;
+    }
+    .heatmap-head-row {
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 11px;
+      color: var(--fg-muted);
+    }
+    .heatmap-date-cols,
+    .heatmap-cell-cols {
+      display: grid;
+      grid-template-columns: repeat(15, minmax(18px, 1fr));
+      gap: 4px;
+      align-items: center;
+    }
+    .heatmap-date-col {
+      text-align: center;
+      font-size: 10px;
+      line-height: 1.25;
+      color: var(--fg-muted);
+      padding: 2px 0;
+      border-radius: 4px;
+    }
+    .heatmap-date-col.is-today {
+      color: var(--accent);
+      font-weight: 700;
+      background: var(--accent-soft);
+    }
+    .heatmap-proj-row {
+      padding: 4px;
+      border-radius: 8px;
+      transition: background var(--t-fast) var(--ease);
+    }
+    .heatmap-proj-row:hover {
+      background: var(--bg-hover);
+    }
+    .heatmap-proj-row.is-selected {
+      background: var(--accent-soft);
+    }
+    .heatmap-proj-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      padding: 2px 4px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--fg-primary);
+    }
+    .heatmap-proj-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--fg-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .heatmap-parent-badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--fg-muted);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 1px 5px;
+      flex-shrink: 0;
+    }
+    .heatmap-cell {
+      width: 100%;
+      height: 22px;
+      border-radius: 5px;
+      border: 1px solid var(--heat-cell-border);
+      cursor: pointer;
+      padding: 0;
+      transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+    }
+    .heatmap-cell:hover {
+      transform: scale(1.08);
+      border-color: var(--heat-cell-hover);
+    }
+    .heatmap-cell.is-selected {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+      border-color: var(--accent);
+    }
+    .heatmap-status-cell {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .heatmap-status-tag {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      color: var(--fg-secondary);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+    }
+    .heatmap-status-tag.is-active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+    .heatmap-status-tag.is-warn {
+      color: var(--heat-warn-ink);
+      background: var(--heat-warn-bg);
+      border-color: transparent;
+    }
+    .heatmap-drawer {
+      margin-top: 4px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--heat-drawer-bg);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .heatmap-drawer-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .heatmap-drawer-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .heatmap-drawer-brief {
+      font-size: 12px;
+      color: var(--fg-secondary);
+      margin-top: 3px;
+      line-height: 1.5;
+    }
+    .heatmap-drawer-acts {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .heatmap-loops {
+      background: var(--bg-paper);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .heatmap-loops-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--fg-primary);
+    }
+    .heatmap-loops-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .heatmap-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .heatmap-timeline-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+    }
+    .heatmap-timeline-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .heatmap-timeline-title {
+      color: var(--fg-primary);
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+    .heatmap-empty {
+      padding: 18px;
+      text-align: center;
+      color: var(--fg-muted);
+      font-size: 12px;
+    }
+    .overview-focus-wrap .focus-panel {
+      height: auto;
+      overflow: visible;
+      padding: 0;
+    }
+    .overview-focus-wrap .focus-inner {
+      max-width: none;
+      padding: 0;
+    }
+    .overview-focus-wrap .focus-bar {
+      margin-bottom: 10px;
+    }
+    .overview-focus-wrap .focus-bar h1 {
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
@@ -5855,7 +6200,7 @@
         connected: false,
         layoutMode: window.innerWidth <= 520 ? 'hud' : 'wide',
         narrowFloating: localStorage.getItem('raya4-narrow-floating') !== '0',
-        viewLayer: 'matters',   // 'overview' | 'project' | 'wiki'
+        viewLayer: 'overview',  // 'overview' | 'project' | 'wiki'
         activeProjectId: '02',
         agentFilter: 'ALL',
         projectStatusFilter: '', // sidebar ticket-state filter; presentation only
@@ -5905,7 +6250,16 @@
         wikiSelectedId: '',
         wikiDomainMenuOpen: false,
         wikiSelectedPage: null,  // { relPath, title, content, loading, error }
-        wikiHitNodes: []
+        wikiHitNodes: [],
+        // 15-day subproject blue heatmap state
+        heatmap: null,
+        heatmapLoading: false,
+        heatmapError: '',
+        heatmapOffsetDays: 0,
+        heatmapSort: 'heat',      // 'heat' | 'idle'
+        heatmapSelectedProjectId: null,
+        heatmapSelectedDate: null,
+        heatmapDrawerScope: 'day' // 'day' | 'all'
       };
 
       document.documentElement.setAttribute('data-theme', state.theme);
@@ -6740,6 +7094,9 @@
 
           if (state.viewLayer === 'project' && state.activeProjectId) {
             await fetchProjectDag(state.activeProjectId, { skipRender: true });
+          }
+          if (state.viewLayer === 'overview' && !state.heatmapLoading && (!state.heatmap || !isSseUpdate)) {
+            fetchProjectHeatmap({ silent: true });
           }
 
           const nextSig = computeControlTowerDataSignature({
@@ -10428,7 +10785,7 @@ function handleFocus(action,el) {
    focusId='';editingMatter=false;
  }else if(action==='matter-cancel'){editingMatter=false}
  else {editingMatter=action==='matter-edit'||action==='matter-new';focusId=el.dataset.matter||''}
- if(state.layoutMode==='wide')state.viewLayer='matters';
+ if(state.layoutMode==='wide')state.viewLayer='overview';
  state.wallOpen=false;state.drawerMode=null;
  const plan=focusPlans.find(p=>p.id===focusId);
  if(plan&&(action==='matter-open'||(action==='matter-save'&&!focusSnaps.has(snapKey(plan))))){
@@ -10443,6 +10800,222 @@ document.addEventListener('change',e=>{
  renderAll();
 });
 document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.preventDefault();handleFocus('matter-save',e.target)}});
+
+      async function fetchProjectHeatmap({ silent = false } = {}) {
+        state.heatmapLoading = true;
+        state.heatmapError = '';
+        if (!silent) renderAll();
+        try {
+          const offset = Math.max(0, Number(state.heatmapOffsetDays) || 0);
+          const res = await fetch(`${API_BASE}/api/v6/control-tower/project-heatmap?days=15&offset=${offset}`, { cache: 'no-store' });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data || !data.ok) {
+            throw new Error((data && data.error) || `HTTP ${res.status}`);
+          }
+          state.heatmap = data;
+          state.heatmapError = '';
+        } catch (err) {
+          state.heatmapError = String((err && err.message) || err || '热力图加载失败');
+        } finally {
+          state.heatmapLoading = false;
+          if (state.viewLayer === 'overview') renderAll();
+        }
+      }
+
+      async function openHeatmapArtifact(filePath) {
+        if (!filePath) return;
+        try {
+          const res = await fetch(`${API_BASE}/api/v6/fs/open`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ path: filePath })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            showToast(`打开失败：${(data && data.error) || res.status}`);
+            return;
+          }
+          showToast('📄 已打开产出文件');
+        } catch (err) {
+          showToast(`打开失败：${String((err && err.message) || err)}`);
+        }
+      }
+
+      function renderProjectHeatmapSection() {
+        const hm = state.heatmap;
+        const offset = Math.max(0, Number(state.heatmapOffsetDays) || 0);
+        const sortMode = state.heatmapSort === 'idle' ? 'idle' : 'heat';
+        const summary = hm?.summary;
+        const summaryText = summary
+          ? `共 ${summary.totalProjects} 个子项目 · 近 15 天活跃 ${summary.activeProjects15d} 个 · ${summary.stagnantProjects} 个超过 7 天未动`
+          : (state.heatmapLoading ? '正在扫描各工作区子项目与工单记录…' : (state.heatmapError ? `加载失败：${state.heatmapError}` : '等待本机热力图数据…'));
+
+        const toolbarHtml = `
+          <div class="heatmap-toolbar">
+            <div class="heatmap-title-group">
+              <span class="heatmap-title">✦ 15 天具体子项目进度热力图</span>
+              <span class="chip neutral mono">${esc(summaryText)}</span>
+            </div>
+            <div class="heatmap-controls">
+              <div class="heatmap-seg" role="group" aria-label="热力图排序">
+                <button type="button" class="heatmap-seg-btn ${sortMode === 'heat' ? 'active' : ''}" data-action="heatmap-sort" data-sort="heat">热度优先</button>
+                <button type="button" class="heatmap-seg-btn ${sortMode === 'idle' ? 'active' : ''}" data-action="heatmap-sort" data-sort="idle">久未推进优先</button>
+              </div>
+              <div class="heatmap-seg" role="group" aria-label="时间窗翻页">
+                <button type="button" class="heatmap-seg-btn" data-action="heatmap-page" data-delta="15">‹ 前 15 天</button>
+                <button type="button" class="heatmap-seg-btn" data-action="heatmap-page" data-delta="0" ${offset === 0 ? 'disabled' : ''}>回到今天</button>
+                <button type="button" class="heatmap-seg-btn" data-action="heatmap-page" data-delta="-15" ${offset === 0 ? 'disabled' : ''}>后 15 天 ›</button>
+              </div>
+              <div class="heatmap-legend" title="当日推进事件强度：0 / 1 / 2-3 / 4-5 / 6+">
+                <span>少</span>
+                <span class="heatmap-legend-swatch heatmap-lvl-0"></span>
+                <span class="heatmap-legend-swatch heatmap-lvl-1"></span>
+                <span class="heatmap-legend-swatch heatmap-lvl-2"></span>
+                <span class="heatmap-legend-swatch heatmap-lvl-3"></span>
+                <span class="heatmap-legend-swatch heatmap-lvl-4"></span>
+                <span>多</span>
+              </div>
+            </div>
+          </div>
+        `;
+
+        if (!hm || !Array.isArray(hm.projects) || hm.projects.length === 0) {
+          return `
+            <section class="heatmap-card">
+              ${toolbarHtml}
+              <div class="heatmap-empty">${esc(state.heatmapLoading ? '正在聚合各子项目 15 天推进热力图…' : (state.heatmapError || '暂未发现子项目记录'))}</div>
+            </section>
+          `;
+        }
+
+        const dates = Array.isArray(hm.window?.dates) ? hm.window.dates : [];
+        const projects = [...hm.projects];
+        if (sortMode === 'idle') {
+          projects.sort((a, b) => {
+            const ia = a.idleDays === null || a.idleDays === undefined ? 9999 : Number(a.idleDays);
+            const ib = b.idleDays === null || b.idleDays === undefined ? 9999 : Number(b.idleDays);
+            if (ib !== ia) return ib - ia;
+            if (a.heatScore !== b.heatScore) return a.heatScore - b.heatScore;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
+          });
+        }
+
+        const headHtml = `
+          <div class="heatmap-grid-row heatmap-head-row">
+            <span>子项目</span>
+            <div class="heatmap-date-cols">
+              ${dates.map((d) => `<span class="heatmap-date-col mono ${d.isToday ? 'is-today' : ''}" title="${esc(d.date)}">${esc(d.shortLabel)}</span>`).join('')}
+            </div>
+            <span style="text-align:right;">最近推进</span>
+          </div>
+        `;
+
+        const rowsHtml = projects.map((p) => {
+          const isRowSel = state.heatmapSelectedProjectId === p.id;
+          const idle = p.idleDays;
+          let statusLabel = '⚠ 暂无记录';
+          let statusCls = 'is-warn';
+          if (idle === 0) {
+            statusLabel = '今日活跃';
+            statusCls = 'is-active';
+          } else if (typeof idle === 'number' && idle < 7) {
+            statusLabel = `${idle} 天前`;
+            statusCls = '';
+          } else if (typeof idle === 'number' && idle >= 7) {
+            statusLabel = `⚠ ${idle} 天未动`;
+            statusCls = 'is-warn';
+          }
+
+          const cellsHtml = (p.cells || []).map((c) => {
+            const isCellSel = isRowSel && state.heatmapSelectedDate === c.date;
+            const firstTitle = c.items && c.items[0] ? `：${c.items[0].title}` : '';
+            const tip = `${p.name} · ${c.date} · ${c.count} 条推进${firstTitle}`;
+            return `<button type="button" class="heatmap-cell heatmap-lvl-${Number(c.level) || 0} ${isCellSel ? 'is-selected' : ''}" data-action="heatmap-select-cell" data-project-id="${esc(p.id)}" data-date="${esc(c.date)}" title="${esc(tip)}" aria-label="${esc(tip)}"></button>`;
+          }).join('');
+
+          return `
+            <div class="heatmap-grid-row heatmap-proj-row ${isRowSel ? 'is-selected' : ''}">
+              <button type="button" class="heatmap-proj-btn" data-action="heatmap-select-project" data-project-id="${esc(p.id)}" title="${esc(p.name)}（${esc(p.parentName || p.parentCode || '')}）">
+                ${p.parentCode ? `<span class="heatmap-parent-badge mono">${esc(p.parentCode)}</span>` : ''}
+                <span class="heatmap-proj-name">${esc(p.name)}</span>
+              </button>
+              <div class="heatmap-cell-cols">${cellsHtml}</div>
+              <div class="heatmap-status-cell"><span class="heatmap-status-tag ${statusCls}">${esc(statusLabel)}</span></div>
+            </div>
+          `;
+        }).join('');
+
+        let drawerHtml = '';
+        const selProj = state.heatmapSelectedProjectId ? projects.find((p) => p.id === state.heatmapSelectedProjectId) : null;
+        if (selProj) {
+          const scope = state.heatmapSelectedDate && state.heatmapDrawerScope === 'day' ? 'day' : 'all';
+          const dayCell = state.heatmapSelectedDate ? (selProj.cells || []).find((c) => c.date === state.heatmapSelectedDate) : null;
+          const allItems = [];
+          for (let i = (selProj.cells || []).length - 1; i >= 0; i -= 1) {
+            const cell = selProj.cells[i];
+            for (const it of (cell.items || [])) allItems.push(it);
+          }
+          const visibleItems = scope === 'day' ? (dayCell ? (dayCell.items || []) : []) : allItems;
+          const openLoops = Array.isArray(selProj.openLoops) ? selProj.openLoops : [];
+
+          drawerHtml = `
+            <div class="heatmap-drawer">
+              <div class="heatmap-drawer-head">
+                <div style="min-width:0;flex:1;">
+                  <div class="heatmap-drawer-title">
+                    ${selProj.parentCode ? `<span class="heatmap-parent-badge mono">${esc(selProj.parentCode)}</span>` : ''}
+                    <span>${esc(selProj.name)}</span>
+                    <span class="chip neutral mono">近 15 天 ${Number(selProj.total15d || 0)} 条推进 · ${Number(selProj.activeDays15d || 0)} 天活跃</span>
+                  </div>
+                  ${selProj.briefSummary ? `<div class="heatmap-drawer-brief">${esc(selProj.briefSummary)}</div>` : ''}
+                </div>
+                <div class="heatmap-drawer-acts">
+                  ${state.heatmapSelectedDate ? `
+                    <div class="heatmap-seg">
+                      <button type="button" class="heatmap-seg-btn ${scope === 'day' ? 'active' : ''}" data-action="heatmap-scope" data-scope="day">仅看 ${esc(state.heatmapSelectedDate.slice(5))}</button>
+                      <button type="button" class="heatmap-seg-btn ${scope === 'all' ? 'active' : ''}" data-action="heatmap-scope" data-scope="all">近 15 天全部 (${allItems.length})</button>
+                    </div>
+                  ` : ''}
+                  ${selProj.workspaceId ? `<button type="button" class="ctrl-btn" data-action="enter-project" data-project="${esc(selProj.workspaceId)}">进入工作区画布 ↗</button>` : ''}
+                  <button type="button" class="ctrl-btn" data-action="heatmap-close-drawer">✕</button>
+                </div>
+              </div>
+              ${openLoops.length > 0 ? `
+                <div class="heatmap-loops">
+                  <div class="heatmap-loops-title">上次停在哪（未闭环事项）</div>
+                  <ul class="heatmap-loops-list">
+                    ${openLoops.map((loop) => `<li>${esc(loop)}</li>`).join('')}
+                  </ul>
+                </div>
+              ` : ''}
+              <div class="heatmap-timeline">
+                ${visibleItems.length > 0 ? visibleItems.map((it) => `
+                  <div class="heatmap-timeline-item">
+                    <div class="heatmap-timeline-main">
+                      <span class="mono" style="color:var(--fg-muted);font-size:11px;">${esc(it.date)}</span>
+                      ${it.agent ? `<span class="chip neutral">${esc(it.agent)}</span>` : ''}
+                      ${it.status ? `<span class="chip run">${esc(it.status)}</span>` : ''}
+                      <span class="heatmap-timeline-title">${esc(it.title)}</span>
+                    </div>
+                    ${it.artifactPath ? `<button type="button" class="ctrl-btn" data-action="heatmap-open-artifact" data-path="${esc(it.artifactPath)}" style="flex-shrink:0;">打开产出 ↗</button>` : ''}
+                  </div>
+                `).join('') : `<div class="heatmap-empty">${scope === 'day' ? `${esc(state.heatmapSelectedDate)} 当日无推进记录` : '当前 15 天窗口内暂无推进记录'}</div>`}
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <section class="heatmap-card">
+            ${toolbarHtml}
+            <div class="heatmap-matrix">
+              ${headHtml}
+              ${rowsHtml}
+            </div>
+            ${drawerHtml}
+          </section>
+        `;
+      }
 
       function renderOverview() {
         const pulse = state.overview?.pulse || FALLBACK_OVERVIEW.pulse;
@@ -10598,6 +11171,8 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
                 </section>
               </div>
 
+              ${renderProjectHeatmapSection()}
+
               <section class="overview-section">
                 <div class="overview-section-head">
                   <span class="overview-section-title">✦ 活跃项目</span>
@@ -10607,6 +11182,14 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
               </section>
 
               ${idleGridHtml}
+
+              <section class="overview-section overview-focus-wrap">
+                <div class="overview-section-head">
+                  <span class="overview-section-title">📌 关注事项与交接摘要</span>
+                  <span class="overview-section-sub mono">里程碑跟踪 · 本机快照交接</span>
+                </div>
+                ${focusPanel(false)}
+              </section>
             </div>
           </div>
         `;
@@ -10855,8 +11438,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
         }).join('');
 
         let canvasContent = '';
-        if (state.viewLayer === 'matters') canvasContent = focusPanel(false);
-        else if (state.viewLayer === 'overview') canvasContent = renderOverview();
+        if (state.viewLayer === 'overview' || state.viewLayer === 'matters') canvasContent = renderOverview();
         else if (state.viewLayer === 'wiki') canvasContent = renderWikiView();
         else canvasContent = renderProjectCanvas();
 
@@ -10864,8 +11446,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
           <div class="wide-layout">
             <aside class="sidebar">
               <div class="sidebar-scroll">
-                <button class="nav-item ${state.viewLayer==='matters'?'active':''}" data-action="matter-home"><span class="nav-name">事项进度</span></button>
-                <button class="nav-item ${state.viewLayer === 'overview' ? 'active' : ''}" data-action="goto-overview">
+                <button class="nav-item ${state.viewLayer === 'overview' || state.viewLayer === 'matters' ? 'active' : ''}" data-action="goto-overview">
                   <span class="nav-name">✦ 全局总览</span>
                   <span class="mono" style="font-size:11px;color:var(--fg-muted);">${workspaces.length}</span>
                 </button>
@@ -11593,7 +12174,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
         renderTopbarSync();
         $('#focusToggle').textContent=focusQueue?'事项':'小票';
         const current = $('.focus-panel');
-        const onBoard=state.layoutMode==='wide'?state.viewLayer==='matters':!focusQueue;
+        const onBoard=state.layoutMode==='wide'?state.viewLayer==='overview':!focusQueue;
         const keepForm=onBoard && editingMatter && !!$('#focusEditor') && current?.classList.contains('compact')===(state.layoutMode==='hud');
         const oldScroll=current?.dataset.page===(focusId||'home')?current.scrollTop:0;
         if(!keepForm){
@@ -11682,9 +12263,64 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
         const action = actEl.dataset.action;
 
         if (action.startsWith('matter-')){ handleFocus(action,actEl);return; }
+        if (action === 'heatmap-sort') {
+          state.heatmapSort = actEl.dataset.sort === 'idle' ? 'idle' : 'heat';
+          renderAll();
+          return;
+        }
+        if (action === 'heatmap-page') {
+          const delta = Number(actEl.dataset.delta);
+          state.heatmapOffsetDays = delta === 0 ? 0 : Math.max(0, (Number(state.heatmapOffsetDays) || 0) + delta);
+          state.heatmapSelectedDate = null;
+          fetchProjectHeatmap();
+          return;
+        }
+        if (action === 'heatmap-select-project') {
+          const pid = actEl.dataset.projectId || '';
+          if (state.heatmapSelectedProjectId === pid && !state.heatmapSelectedDate) {
+            state.heatmapSelectedProjectId = null;
+          } else {
+            state.heatmapSelectedProjectId = pid;
+            state.heatmapSelectedDate = null;
+            state.heatmapDrawerScope = 'all';
+          }
+          renderAll();
+          return;
+        }
+        if (action === 'heatmap-select-cell') {
+          const pid = actEl.dataset.projectId || '';
+          const dt = actEl.dataset.date || '';
+          if (state.heatmapSelectedProjectId === pid && state.heatmapSelectedDate === dt) {
+            state.heatmapSelectedProjectId = null;
+            state.heatmapSelectedDate = null;
+          } else {
+            state.heatmapSelectedProjectId = pid;
+            state.heatmapSelectedDate = dt;
+            state.heatmapDrawerScope = 'day';
+          }
+          renderAll();
+          return;
+        }
+        if (action === 'heatmap-scope') {
+          state.heatmapDrawerScope = actEl.dataset.scope === 'day' ? 'day' : 'all';
+          renderAll();
+          return;
+        }
+        if (action === 'heatmap-close-drawer') {
+          state.heatmapSelectedProjectId = null;
+          state.heatmapSelectedDate = null;
+          renderAll();
+          return;
+        }
+        if (action === 'heatmap-open-artifact') {
+          e.stopPropagation();
+          openHeatmapArtifact(actEl.dataset.path || '');
+          return;
+        }
         if (action === 'goto-overview') {
           state.viewLayer = 'overview';
           state.drawerMode = null;
+          if (!state.heatmap && !state.heatmapLoading) fetchProjectHeatmap({ silent: true });
           renderAll();
           return;
         }
@@ -12151,6 +12787,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
       });
       $('#btnRefresh').addEventListener('click', () => {
         fetchControlTowerData();
+        if (state.viewLayer === 'overview') fetchProjectHeatmap({ silent: true });
         if (state.viewLayer === 'wiki') loadWikiGraph(true);
         showToast('↻ 已刷新控制塔实况');
       });
@@ -12221,6 +12858,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='focusEditor'){e.prevent
       renderAll();
       syncNativeWindowMode(state.layoutMode === 'hud' ? 'narrow' : 'wide');
       fetchControlTowerData();
+      fetchProjectHeatmap({ silent: true });
       fetchWallLessons();
       // ===== 统一新建/绑定文件夹派单通道弹窗 =====
       const DISPATCH_AGENTS = [

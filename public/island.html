@@ -1399,12 +1399,13 @@
       word-break: break-word;
     }
 
-    /* Minimalist single-line channel footer (no fake quota rings/percentages) */
+    /* Bottom footer: left 3 mini official logos + right Codex logo & real 5h/weekly quota */
     .channel-footer {
       display: flex;
       align-items: center;
-      gap: 6px;
-      height: 24px;
+      justify-content: space-between;
+      gap: 10px;
+      height: 30px;
       padding: 0 14px;
       border-top: 1px solid rgba(255, 255, 255, 0.06);
       background: rgba(0, 0, 0, 0.22);
@@ -1412,20 +1413,85 @@
       color: rgba(148, 163, 184, 0.72);
       white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
     }
 
-    .ch-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
+    .footer-agents {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       flex-shrink: 0;
     }
 
-    .ch-busy { background: var(--accent-run); }
-    .ch-ready { background: var(--accent-ready); }
-    .ch-cooldown { background: var(--accent-decision); }
-    .ch-offline { background: var(--accent-blocked); }
+    .footer-codex-group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      min-width: 0;
+      flex-shrink: 1;
+    }
+
+    .footer-agent-chip {
+      position: relative;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 2.5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+
+    .footer-agent-chip:hover {
+      transform: translateY(-0.5px);
+    }
+
+    .footer-agent-chip.is-offline {
+      opacity: 0.45;
+    }
+
+    .footer-agent-chip img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .footer-agent-dot {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      border: 1.5px solid #000000;
+      box-sizing: content-box;
+    }
+
+    .footer-agent-dot.is-ready { background: #34D399; }
+    .footer-agent-dot.is-busy {
+      background: #5B8CFF;
+      animation: breathe 1.8s ease-in-out infinite;
+    }
+    .footer-agent-dot.is-cooldown { background: #F5A524; }
+    .footer-agent-dot.is-offline { background: #64748B; }
+
+    .footer-quota {
+      font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: rgba(203, 213, 225, 0.72);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .footer-quota.is-warn { color: #F6B74E; }
+    .footer-quota.is-danger { color: #F87171; }
 
     .feedback-bar {
       display: none;
@@ -1475,7 +1541,6 @@
             <span id="syncMeta" class="sync-meta">同步中…</span>
           </div>
           <div class="deck-tools">
-            <button id="pinBtn" class="icon-btn" type="button" title="固定展开">📌</button>
             <button id="refreshBtn" class="icon-btn" type="button" title="立即刷新">↻</button>
             <div id="moreWrap" class="more-wrap">
               <button id="moreBtn" class="icon-btn" type="button" title="更多选项">⋯</button>
@@ -1535,7 +1600,6 @@
         deckPanel: document.getElementById('deckPanel'),
         headerDot: document.getElementById('headerDot'),
         syncMeta: document.getElementById('syncMeta'),
-        pinBtn: document.getElementById('pinBtn'),
         refreshBtn: document.getElementById('refreshBtn'),
         moreBtn: document.getElementById('moreBtn'),
         moreMenu: document.getElementById('moreMenu'),
@@ -1560,6 +1624,7 @@
           counts: { decision: 0, running: 0, ready: 0, totalActive: 0 },
           items: [],
           channels: [],
+          quotas: { codex: null },
         },
         tickerIndex: 0,
         tickerHoverPaused: false,
@@ -2027,8 +2092,6 @@
         els.syncMeta.textContent = state.online
           ? (state.lastSyncAt ? `同步于 ${formatClock(state.lastSyncAt)}` : '已连接')
           : '离线';
-        els.pinBtn.classList.toggle('active', state.pinned);
-
         els.offlineBanner.classList.toggle('visible', !state.online);
         if (!state.online) {
           els.offlineSince.textContent = state.lastSyncAt
@@ -2235,40 +2298,76 @@
         `;
       }
 
+      const FOOTER_LEFT_AGENTS = [
+        { name: 'Antigravity', key: 'antigravity' },
+        { name: 'Gemini', key: 'gemini' },
+        { name: 'DSH', key: 'dsh' },
+      ];
+
       function renderChannels() {
         const channels = Array.isArray(state.data.channels) ? state.data.channels : [];
-        if (channels.length === 0) {
-          els.channelFooter.innerHTML = `<span class="ch-dot ch-ready"></span><span>通道状态随实时任务更新</span>`;
-          return;
-        }
-        const activeParts = [];
-        let readyCount = 0;
-        let hasBusy = false;
-        let hasOfflineOrCooldown = false;
+        const chMap = new Map();
         for (const ch of channels) {
-          if (ch.state === 'busy') {
-            hasBusy = true;
-            activeParts.push(`${ch.agent} ${ch.running} 运行中`);
-          } else if (ch.state === 'cooldown') {
-            hasOfflineOrCooldown = true;
-            activeParts.push(`${ch.agent} 冷却中`);
-          } else if (ch.state === 'offline') {
-            hasOfflineOrCooldown = true;
-            activeParts.push(`${ch.agent} 离线`);
-          } else {
-            readyCount += 1;
+          if (ch && ch.agent) chMap.set(String(ch.agent).toLowerCase(), ch);
+        }
+        const codexQuota = state.data.quotas?.codex || null;
+        const hasCodexQuota = Boolean(
+          codexQuota && (codexQuota.fiveHourRemainingPct != null || codexQuota.weeklyRemainingPct != null)
+        );
+
+        const renderFooterChip = ({ name, key }, extraTips = []) => {
+          const ch = chMap.get(key) || null;
+          const rawState = ch ? String(ch.state || 'ready') : (channels.length > 0 ? 'offline' : 'ready');
+          const dotState = (rawState === 'busy' || rawState === 'running') ? 'busy'
+            : (rawState === 'cooldown' ? 'cooldown'
+              : (rawState === 'offline' ? 'offline' : 'ready'));
+          let statusLabel = '在岗就绪';
+          if (dotState === 'busy') statusLabel = `执行中（${Math.max(1, Number(ch?.running || 1))}）`;
+          else if (dotState === 'cooldown') statusLabel = ch?.cooldownSec ? `冷却中（${ch.cooldownSec}s）` : '冷却中';
+          else if (dotState === 'offline') statusLabel = '未接入 / 离线';
+
+          const tipParts = [name, statusLabel];
+          if (ch && Number(ch.doneToday) > 0) tipParts.push(`今日 ${ch.doneToday} 步`);
+          if (extraTips.length > 0) tipParts.push(...extraTips);
+          return `
+            <span class="footer-agent-chip ${dotState === 'offline' ? 'is-offline' : ''}" title="${escapeHtml(tipParts.join(' · '))}">
+              <img src="/assets/icons/${key}.png" alt="${escapeHtml(name)}" />
+              <span class="footer-agent-dot is-${dotState}"></span>
+            </span>
+          `;
+        };
+
+        const iconsHtml = FOOTER_LEFT_AGENTS.map((agent) => renderFooterChip(agent)).join('');
+
+        const codexExtraTips = [];
+        let quotaHtml = '';
+        if (hasCodexQuota) {
+          const parts = [];
+          const nums = [];
+          if (codexQuota.fiveHourRemainingPct != null) {
+            parts.push(`5h ${codexQuota.fiveHourRemainingPct}%`);
+            nums.push(codexQuota.fiveHourRemainingPct);
+            codexExtraTips.push(`5h 剩 ${codexQuota.fiveHourRemainingPct}%`);
           }
+          if (codexQuota.weeklyRemainingPct != null) {
+            parts.push(`周 ${codexQuota.weeklyRemainingPct}%`);
+            nums.push(codexQuota.weeklyRemainingPct);
+            codexExtraTips.push(`周剩 ${codexQuota.weeklyRemainingPct}%`);
+          }
+          const minPct = nums.length > 0 ? Math.min(...nums) : 100;
+          const levelClass = minPct <= 10 ? 'is-danger' : (minPct <= 25 ? 'is-warn' : '');
+          const tipDetails = [];
+          if (codexQuota.fiveHourResetsAt) tipDetails.push(`5h 重置：${formatClock(codexQuota.fiveHourResetsAt)}`);
+          if (codexQuota.weeklyResetsAt) tipDetails.push(`周重置：${formatClock(codexQuota.weeklyResetsAt)}`);
+          if (codexQuota.sampledAt) tipDetails.push(`采样：${formatClock(codexQuota.sampledAt)}`);
+          codexExtraTips.push(...tipDetails);
+          quotaHtml = `<span class="footer-quota ${levelClass}" title="${escapeHtml(tipDetails.join(' · ') || 'Codex 本地实时余量')}">${escapeHtml(parts.join(' · '))}</span>`;
         }
-        const dotClass = hasBusy ? 'ch-busy' : (hasOfflineOrCooldown ? 'ch-cooldown' : 'ch-ready');
-        let summaryText = '';
-        if (activeParts.length === 0) {
-          summaryText = `${readyCount} 通道就绪`;
-        } else if (readyCount > 0) {
-          summaryText = `${activeParts.join(' · ')} · 其余 ${readyCount} 通道就绪`;
-        } else {
-          summaryText = activeParts.join(' · ');
-        }
-        els.channelFooter.innerHTML = `<span class="ch-dot ${dotClass}"></span><span>${escapeHtml(summaryText)}</span>`;
+
+        const codexChipHtml = renderFooterChip({ name: 'Codex', key: 'codex' }, codexExtraTips);
+        const codexGroupHtml = `<div class="footer-codex-group">${codexChipHtml}${quotaHtml}</div>`;
+
+        els.channelFooter.innerHTML = `<div class="footer-agents">${iconsHtml}</div>${codexGroupHtml}`;
       }
 
       async function fetchState() {
@@ -2289,6 +2388,7 @@
             counts: payload.counts || { decision: 0, running: 0, ready: 0, totalActive: nextItems.length },
             items: nextItems,
             channels: Array.isArray(payload.channels) ? payload.channels : [],
+            quotas: payload.quotas || { codex: null },
           };
 
           renderLeftWing();
@@ -2617,12 +2717,6 @@
         } else {
           setMode('expanded');
         }
-      });
-
-      els.pinBtn.addEventListener('click', () => {
-        state.pinned = !state.pinned;
-        els.pinBtn.classList.toggle('active', state.pinned);
-        restartTicker();
       });
 
       els.refreshBtn.addEventListener('click', () => {

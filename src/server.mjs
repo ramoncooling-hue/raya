@@ -33,7 +33,20 @@ import { PipelineRunner } from './pipeline-runner.mjs'
 import { OrchestrationEngine, OrchestrationError } from './orchestration-engine.mjs'
 import { OntoThinkBridge } from './ontothink-bridge.mjs'
 import { ControlTower } from './control-tower.mjs'
-import { buildIslandState } from './island-state.mjs'
+import { buildIslandState, readLocalCodexQuota } from './island-state.mjs'
+import { buildProjectHeatmap } from './project-heatmap.mjs'
+
+const CODEX_QUOTA_CACHE_TTL_MS = 30_000
+let codexQuotaCache = { expiresAt: 0, value: null }
+
+function getCachedLocalCodexQuota() {
+  if (process.env.RAYA_DISABLE_HOME_QUOTA_SCAN === '1') return null
+  const now = Date.now()
+  if (now < codexQuotaCache.expiresAt) return codexQuotaCache.value
+  const value = readLocalCodexQuota({ nowMs: now })
+  codexQuotaCache = { expiresAt: now + CODEX_QUOTA_CACHE_TTL_MS, value }
+  return value
+}
 import { captureLedger, verifiedLedgerInsert } from './dispatch-ledger.mjs'
 import { makeRayaDshReviewLauncher } from './raya-dsh-review-launcher.mjs'
 import { LocalReceiptV2 } from './local-receipt-v2.mjs'
@@ -3209,6 +3222,14 @@ export function createRayaServer({
       if (req.method === 'GET' && pathname === '/api/v6/control-tower/overview') {
         return json(res, 200, { ok: true, ...controlTower.getOverview() }, req)
       }
+      if (req.method === 'GET' && pathname === '/api/v6/control-tower/project-heatmap') {
+        const days = Number(url.searchParams.get('days') || 15)
+        const offsetDays = Number(url.searchParams.get('offset') || 0)
+        const workspaces = registry.listWorkspaces()
+        const runs = controlTower.listRuns({ includeArchived: true, limit: 500 }).runs || []
+        const payload = buildProjectHeatmap({ workspaces, runs, days, offsetDays, now: new Date() })
+        return json(res, 200, payload, req)
+      }
       if (req.method === 'GET' && pathname === '/api/v6/control-tower/island-state') {
         if (!isLoopbackRemote(req)) {
           return json(res, 403, { ok: false, code: 'LOCAL_ONLY', error: '顶部灵动岛状态仅限本机回环访问' }, req)
@@ -3226,6 +3247,7 @@ export function createRayaServer({
             try { return gateway.continuity.read(wsId, mId) } catch { return null }
           },
           now: new Date(),
+          codexQuota: getCachedLocalCodexQuota(),
         })
         return json(res, 200, { ok: true, ...state }, req)
       }

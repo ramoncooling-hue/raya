@@ -18,6 +18,8 @@
 - **Multi-Branch QA Closeout & Disposed-Failure Folding**: Evidence-bound technical closeout for multi-branch work, graceful folding of disposed historical failures while preserving audit facts, plus fixes for unmatched auto-review deadlocks and legacy-accepted archive unlocking.
 - **DSH Read-Only Review Verification**: Native ACP delivery-fingerprint verification and clearer error feedback for DSH read-only review.
 - **Zero-Flicker Canvas & Scroll Anchoring**: Preserve scroll position precisely across horizontal receipt canvases and multi-view redraws, preventing tear-off jumps to the first card and SSE duplicate-redraw flicker.
+- **15-Day Concrete Sub-Project Blue Heatmap**: Dynamically discovers concrete sub-projects under each workspace (`产品板块/*`, `业务板块/*`, `projects/*`, `modules/*`) and renders a 15-day blue intensity heatmap sorted by activity heat, with today-column highlight, status tags (`今日活跃` / `N 天前` / `⚠ N 天未动`), and an expandable breakpoint drawer showing each sub-project's progress timeline plus its open loops (`上次停在哪`). The standalone `事项进度` sidebar entry is merged into `✦ 全局总览`, and light/dark themes use pure CSS tokens (zero bare hex).
+- **No Default 10-Minute Timeout for Gemini Long Tasks**: GeminiDock dispatches now pass `--timeout 0` (`timeoutMin = 0`) and `limitExecution: false`, so long-running tasks are no longer falsely marked as timed out after 10 minutes; real exits and failures are still surfaced normally.
 
 ---
 
@@ -39,6 +41,11 @@ See all active projects, 5-Agent load bars, and pulse KPIs at a glance. Active w
 ![Global Control Tower - Light](./docs/screenshots/01-overview-light.png)
 
 ![Global Control Tower - Dark](./docs/screenshots/05-overview-dark.png)
+
+### 1.1 15-Day Concrete Sub-Project Blue Heatmap
+The overview embeds a 15-day concrete sub-project blue heatmap with 5 intensity levels, a highlighted today column, `今日活跃 / N 天前 / ⚠ N 天未动` status tags, and an expandable breakpoint drawer listing the sub-project progress timeline and open loops (`上次停在哪`).
+
+![15-Day Project Heatmap Overview](docs/screenshots/09-project-heatmap-overview.png)
 
 ### 2. Four-Color Thermal Receipts & Atomic DAG Pipelines
 Every Agent execution prints a tactile thermal receipt:

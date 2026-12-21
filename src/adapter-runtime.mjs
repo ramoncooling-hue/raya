@@ -134,7 +134,7 @@ export function parseGeminiDockBriefRunKey(briefPath) {
 
 // GeminiDock（gemini-app-run）参数组装：新派发用 --dir/--brief/--timeout；
 // 同工作区续聊通过 --conv-id 复用既有对话（binary basename 区分，不走 ACP 分支）。
-export function buildGeminiDockArgs({ cwd, briefPath, resumeSid = null, timeoutMin = 10 }) {
+export function buildGeminiDockArgs({ cwd, briefPath, resumeSid = null, timeoutMin = 0 }) {
   const args = ['--dir', cwd, '--brief', briefPath, '--timeout', String(timeoutMin)]
   if (resumeSid) args.push('--conv-id', String(resumeSid))
   return args
@@ -880,7 +880,7 @@ export class AdapterRuntime {
       now: Date.now(),
     })
     const resumeSid = sameWorkspaceCwd ? session.externalSid || null : null
-    const args = buildGeminiDockArgs({ cwd, briefPath, resumeSid, timeoutMin: 10 })
+    const args = buildGeminiDockArgs({ cwd, briefPath, resumeSid, timeoutMin: 0 })
     const supervised=turnBinding?.supervisionMode===SUPERVISION_MODE
     const approved=supervised?approvedSupervisedGemini(binary,{configPath:this.geminiSupervisionConfigPath}):null
     let ordinaryWait=null
@@ -923,7 +923,7 @@ export class AdapterRuntime {
       emitStep({
         op: 'THOUGHT',
         target: 'GeminiDock 任务书派发',
-        detail: `已写入临时任务书 ${briefPath}（cwd: ${cwd}${resumeSid ? `，续聊: ${resumeSid}` : ''}，${ordinaryWait ? '普通票按原频率回收，静默 30 分钟额外只读查验' : supervised ? '仅查验运行' : 'timeout: '+args[args.indexOf('--timeout')+1]+' 分钟'}）`,
+        detail: `已写入临时任务书 ${briefPath}（cwd: ${cwd}${resumeSid ? `，续聊: ${resumeSid}` : ''}，${ordinaryWait ? '普通票按原频率回收，静默 30 分钟额外只读查验' : supervised ? '仅查验运行' : (args[args.indexOf('--timeout')+1] === '0' ? '不按时长自动判超时' : 'timeout: '+args[args.indexOf('--timeout')+1]+' 分钟')}）`,
       })
 
       const launch = (waits=0) => {
@@ -936,7 +936,7 @@ export class AdapterRuntime {
       let timedOut = false
       this.#registerChild(session.id, child, onSpawn, () => {
         timedOut = true
-      }, {limitExecution:!supervised&&!ordinaryWait,ordinaryWait:Boolean(ordinaryWait)})
+      }, {limitExecution:false,ordinaryWait:Boolean(ordinaryWait)})
 
       const ch=ordinaryWait?ordinaryChildChannel(child,{onCheckpoint:detail=>emitStep({op:'OBSERVE',target:'GeminiDock 普通任务巡检',detail}),
         onConfirmedStop:ack=>onOrdinaryStop?.({...ack,runId:bindingRunId,taskId:turnBinding.taskId})===true}):null

@@ -29,17 +29,17 @@ const waitFor = async (predicate, { timeoutMs = 3000, intervalMs = 10 } = {}) =>
 // ─────────────────────────────────────────────────────────────
 // 1. buildGeminiDockArgs 纯函数
 // ─────────────────────────────────────────────────────────────
-test('final-mile 1.1: buildGeminiDockArgs 新派发参数（--dir/--brief/--timeout 10，无 --conv-id）', () => {
+test('final-mile 1.1: buildGeminiDockArgs 新派发参数（--dir/--brief/--timeout 0，无 --conv-id）', () => {
   assert.deepEqual(
     buildGeminiDockArgs({ cwd: '/tmp/proj', briefPath: '/tmp/brief.md' }),
-    ['--dir', '/tmp/proj', '--brief', '/tmp/brief.md', '--timeout', '10'],
+    ['--dir', '/tmp/proj', '--brief', '/tmp/brief.md', '--timeout', '0'],
   )
 })
 
 test('final-mile 1.2: buildGeminiDockArgs 带 resumeSid 时追加 --conv-id 支持追问续聊', () => {
   assert.deepEqual(
     buildGeminiDockArgs({ cwd: '/tmp/proj', briefPath: '/tmp/brief.md', resumeSid: 'conv-abc-123' }),
-    ['--dir', '/tmp/proj', '--brief', '/tmp/brief.md', '--timeout', '10', '--conv-id', 'conv-abc-123'],
+    ['--dir', '/tmp/proj', '--brief', '/tmp/brief.md', '--timeout', '0', '--conv-id', 'conv-abc-123'],
   )
 })
 
@@ -116,7 +116,7 @@ test('final-mile 2.1: gemini-app-run 分支写入临时 brief、读 result.md �
       assert.ok(steps.some((s) => String(s.target).includes('GeminiDock')), '必须打上 GeminiDock 分支步骤标记')
 
       const args = JSON.parse(readFileSync(logPath, 'utf8').trim())
-      assert.deepEqual(args.slice(0, 6), ['--dir', dir, '--brief', args[3], '--timeout', '10'])
+      assert.deepEqual(args.slice(0, 6), ['--dir', dir, '--brief', args[3], '--timeout', '0'])
       const briefPath = args[3]
       assert.match(path.basename(briefPath), /^raya-gemini-brief-\d+\.md$/)
       assert.equal(existsSync(briefPath), false, '临时任务书运行结束后必须被清理')

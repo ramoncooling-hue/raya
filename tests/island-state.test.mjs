@@ -6,6 +6,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import {
   buildIslandState,
+  readLocalCodexQuota,
   formatShortName,
   formatCardTitle,
   distillLiveAction,
@@ -270,6 +271,9 @@ test('GET /island and GET /api/v6/control-tower/island-state serve production UI
     assert.ok(html.includes('renderAgentIcon'), 'expected Agent icon renderer in public/island.html')
     assert.ok(html.includes('group-header'), 'expected status group headers in public/island.html')
     assert.ok(html.includes('formatMMSS'), 'expected MM:SS live timer formatter in public/island.html')
+    assert.ok(!html.includes('pinBtn'), 'pinBtn must be removed from public/island.html')
+    assert.ok(html.includes('footer-agent-chip'), 'expected 5 mini official logo chips in footer')
+    assert.ok(html.includes('fiveHourRemainingPct') && html.includes('5h '), 'expected Codex 5h quota rendering in footer')
     assert.ok(html.includes('/assets/icons/dsh.png'), 'expected official dsh icon in public/island.html')
     assert.ok(html.includes('/assets/icons/codex.png'), 'expected official codex icon in public/island.html')
     assert.ok(html.includes('/assets/icons/gemini.png'), 'expected official gemini icon in public/island.html')
@@ -667,4 +671,51 @@ test('buildIslandState shows active DSH while running, then returns activeAgent 
     }),
     '全部图标已替换为官方资源'
   )
+})
+
+test('readLocalCodexQuota parses real rate_limits from newest jsonl and safely returns null on empty or missing dir', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'raya-codex-quota-test-'))
+  try {
+    const emptyDir = path.join(tmp, 'empty')
+    fs.mkdirSync(emptyDir, { recursive: true })
+    assert.equal(readLocalCodexQuota({ sessionsDir: emptyDir }), null)
+    assert.equal(readLocalCodexQuota({ sessionsDir: path.join(tmp, 'non-existent') }), null)
+
+    const sessionDayDir = path.join(tmp, 'sessions', '2026', '12', '21')
+    fs.mkdirSync(sessionDayDir, { recursive: true })
+    const jsonlPath = path.join(sessionDayDir, 'rollout-20261221-test.jsonl')
+    const lines = [
+      JSON.stringify({ timestamp: '2026-12-21T14:00:00.000Z', type: 'session_meta', payload: { id: 's1' } }),
+      JSON.stringify({
+        timestamp: '2026-12-21T14:20:00.000Z',
+        type: 'event_msg',
+        payload: {
+          type: 'token_count',
+          rate_limits: {
+            primary: { used_percent: 17, resets_at: 1797868800 },
+            secondary: { used_percent: 51, resets_at: 1798473600 },
+          },
+        },
+      }),
+      JSON.stringify({ timestamp: '2026-12-21T14:21:00.000Z', type: 'event_msg', payload: { type: 'agent_message' } }),
+    ]
+    fs.writeFileSync(jsonlPath, `${lines.join('\n')}\n`, 'utf8')
+
+    const quota = readLocalCodexQuota({ sessionsDir: path.join(tmp, 'sessions') })
+    assert.ok(quota, 'expected parsed Codex quota')
+    assert.equal(quota.agent, 'Codex')
+    assert.equal(quota.source, 'local-codex-session')
+    assert.equal(quota.fiveHourRemainingPct, 83)
+    assert.equal(quota.weeklyRemainingPct, 49)
+    assert.equal(quota.fiveHourUsedPct, 17)
+    assert.equal(quota.weeklyUsedPct, 51)
+    assert.equal(quota.fiveHourResetsAt, new Date(1797868800 * 1000).toISOString())
+    assert.equal(quota.weeklyResetsAt, new Date(1798473600 * 1000).toISOString())
+    assert.equal(quota.sampledAt, '2026-12-21T14:20:00.000Z')
+
+    const state = buildIslandState({ runs: [], codexQuota: quota })
+    assert.deepEqual(state.quotas, { codex: quota })
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
 })

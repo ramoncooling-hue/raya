@@ -4,6 +4,10 @@
  * into the three-bucket Island UI model (decision / running / ready).
  */
 
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
 const DECISION_STATUSES = new Set([
   'waiting_approval',
   'pending_approval',
@@ -309,6 +313,96 @@ function buildFallbackHandoff(run, nodes) {
   return text ? truncate(text, 240) : null
 }
 
+export function readLocalCodexQuota({ sessionsDir, nowMs } = {}) {
+  void nowMs
+  const rootDir = sessionsDir || path.join(os.homedir(), '.codex', 'sessions')
+  try {
+    if (!fs.existsSync(rootDir)) return null
+    const jsonlFiles = []
+    const walk = (dir) => {
+      let entries
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const ent of entries) {
+        const fullPath = path.join(dir, ent.name)
+        if (ent.isDirectory()) {
+          walk(fullPath)
+        } else if (ent.isFile() && ent.name.endsWith('.jsonl')) {
+          try {
+            const st = fs.statSync(fullPath)
+            jsonlFiles.push({ filePath: fullPath, mtimeMs: st.mtimeMs })
+          } catch {
+            // Ignore unreadable file
+          }
+        }
+      }
+    }
+    walk(rootDir)
+    if (jsonlFiles.length === 0) return null
+    jsonlFiles.sort((a, b) => b.mtimeMs - a.mtimeMs)
+    const recent = jsonlFiles.slice(0, 5)
+
+    const toRemaining = (bucket) => (
+      typeof bucket?.used_percent === 'number' && Number.isFinite(bucket.used_percent)
+        ? Math.max(0, Math.min(100, Math.round(100 - bucket.used_percent)))
+        : null
+    )
+    const toUsed = (bucket) => (
+      typeof bucket?.used_percent === 'number' && Number.isFinite(bucket.used_percent)
+        ? Math.round(bucket.used_percent)
+        : null
+    )
+    const toResetIso = (bucket) => {
+      if (bucket?.resets_at == null) return null
+      const num = Number(bucket.resets_at)
+      if (!Number.isFinite(num)) return null
+      const d = new Date(num > 1e12 ? num : num * 1000)
+      return Number.isNaN(d.getTime()) ? null : d.toISOString()
+    }
+
+    for (const { filePath } of recent) {
+      let content
+      try {
+        content = fs.readFileSync(filePath, 'utf8')
+      } catch {
+        continue
+      }
+      const lines = content.split('\n').reverse()
+      for (const line of lines) {
+        if (!line || !line.includes('"rate_limits"')) continue
+        let obj
+        try {
+          obj = JSON.parse(line)
+        } catch {
+          continue
+        }
+        const rateLimits = obj?.payload?.rate_limits || obj?.rate_limits || null
+        if (!rateLimits || typeof rateLimits !== 'object') continue
+        const primary = rateLimits.primary || null
+        const secondary = rateLimits.secondary || null
+        if (!primary && !secondary) continue
+        return {
+          agent: 'Codex',
+          source: 'local-codex-session',
+          fiveHourRemainingPct: toRemaining(primary),
+          weeklyRemainingPct: toRemaining(secondary),
+          fiveHourUsedPct: toUsed(primary),
+          weeklyUsedPct: toUsed(secondary),
+          fiveHourResetsAt: toResetIso(primary),
+          weeklyResetsAt: toResetIso(secondary),
+          sampledAt: obj?.timestamp || null,
+        }
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 function buildChannels(overview) {
   const loads = Array.isArray(overview?.agentLoads) ? overview.agentLoads : []
   return loads
@@ -322,12 +416,16 @@ function buildChannels(overview) {
       } else if (running > 0) {
         state = 'busy'
       }
-      return {
+      const item = {
         agent: String(entry.agent),
         state,
         running,
         doneToday,
       }
+      if (entry.cooldownSec != null && Number.isFinite(Number(entry.cooldownSec))) {
+        item.cooldownSec = Math.max(0, Math.round(Number(entry.cooldownSec)))
+      }
+      return item
     })
 }
 
@@ -339,6 +437,7 @@ export function buildIslandState({
   readSnapshot = null,
   now = new Date(),
   maxAgeHours = 24,
+  codexQuota = null,
 } = {}) {
   const nowMs = now instanceof Date
     ? now.getTime()
@@ -791,5 +890,8 @@ export function buildIslandState({
     },
     items,
     channels: buildChannels(overview),
+    quotas: {
+      codex: codexQuota || null,
+    },
   }
 }
